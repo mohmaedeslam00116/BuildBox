@@ -162,7 +162,7 @@ fun ApkInstallAndPermissionsSheet(
                     Icon(
                         imageVector = Icons.Rounded.VerifiedUser,
                         contentDescription = null,
-                        tint = extended.success,
+                        tint = extended.semanticSuccess,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
@@ -204,7 +204,7 @@ fun ApkInstallAndPermissionsSheet(
                             Icon(
                                 imageVector = if (state.hasInstallPermission) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
                                 contentDescription = null,
-                                tint = if (state.hasInstallPermission) extended.success else extended.warning,
+                                tint = if (state.hasInstallPermission) extended.semanticSuccess else extended.semanticWarning,
                                 modifier = Modifier.size(20.dp)
                             )
                             Column {
@@ -216,7 +216,7 @@ fun ApkInstallAndPermissionsSheet(
                                 Text(
                                     text = if (state.hasInstallPermission) "مفعّلة وجاهزة للتثبيت" else "مطلوب لتثبيت ملفات APK",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (state.hasInstallPermission) extended.success else extended.warning
+                                    color = if (state.hasInstallPermission) extended.semanticSuccess else extended.semanticWarning
                                 )
                             }
                         }
@@ -245,7 +245,7 @@ fun ApkInstallAndPermissionsSheet(
                                 Icon(
                                     imageVector = if (state.hasNotificationPermission) Icons.Rounded.CheckCircle else Icons.Rounded.NotificationsActive,
                                     contentDescription = null,
-                                    tint = if (state.hasNotificationPermission) extended.success else MaterialTheme.colorScheme.primary,
+                                    tint = if (state.hasNotificationPermission) extended.semanticSuccess else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Column {
@@ -257,7 +257,7 @@ fun ApkInstallAndPermissionsSheet(
                                     Text(
                                         text = if (state.hasNotificationPermission) "مفعّلة" else "لتنبيهك فور جاهزية الـ APK",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (state.hasNotificationPermission) extended.success else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (state.hasNotificationPermission) extended.semanticSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -361,7 +361,7 @@ fun ApkInstallAndPermissionsSheet(
                         .height(52.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (state.hasInstallPermission) MaterialTheme.colorScheme.primary else extended.warning
+                        containerColor = if (state.hasInstallPermission) MaterialTheme.colorScheme.primary else extended.semanticWarning
                     )
                 ) {
                     Icon(

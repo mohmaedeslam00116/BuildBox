@@ -438,7 +438,7 @@ fun HomeDashboardScreen(
                             }
 
                             uploadState.zipInfo?.let { info ->
-                                val bg = if (info.hasExistingWorkflow) extended.successBg.copy(alpha = 0.45f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                                val bg = if (info.hasExistingWorkflow) extended.semanticSuccessBg.copy(alpha = 0.45f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                                 val fg = if (info.hasExistingWorkflow) extended.onSuccessBg else MaterialTheme.colorScheme.onErrorContainer
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
@@ -518,7 +518,7 @@ fun HomeDashboardScreen(
                                     "ملاحظة: المستودع العام لا يرفع مفتاح التوقيع الموحّد حفاظاً على أمانه."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isPrivate) extended.success else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isPrivate) extended.semanticSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

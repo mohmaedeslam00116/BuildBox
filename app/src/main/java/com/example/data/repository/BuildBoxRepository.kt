@@ -766,7 +766,7 @@ class BuildBoxRepository(
 
             val filesToUpload = rawFiles.toMutableMap()
             val isRepoPrivate = runCatching {
-                gitHubApi.getRepository(auth, owner, repo).body()?.isPrivate == true
+                gitHubApi.getRepository(auth, owner, repo).body()?.private == true
             }.getOrDefault(false)
             if (isRepoPrivate) {
                 onStepProgress("جاري تطبيق مفتاح التوقيع الموحّد للحساب...")
@@ -1215,10 +1215,11 @@ class BuildBoxRepository(
             val token = preferences.tokenFlow.first()
                 ?: throw IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً.")
             val auth = "Bearer $token"
-            val profile = preferences.userProfileFlow.first()
-                ?: fetchAndSaveGitHubUser(token).getOrNull()
+            val cachedLogin = preferences.userProfile.first()?.login
+            val login = (cachedLogin ?: gitHubApi.getAuthenticatedUser(auth).body()?.login)
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
                 ?: throw IllegalStateException("تعذّر قراءة بيانات حساب GitHub.")
-            val login = profile.login.trim().ifBlank { "user" }
             val safeLogin = login.lowercase().replace(Regex("[^a-z0-9_-]"), "_")
             val fileName = "account-$safeLogin-unified.jks"
             val dir = File(context.filesDir, "keystores").apply { mkdirs() }
@@ -1264,7 +1265,7 @@ class BuildBoxRepository(
                         body = CreateRepoRequestDto(
                             name = repoName,
                             description = "BuildBox Unified Account Signing Key (Private)",
-                            isPrivate = true,
+                            private = true,
                             autoInit = true
                         )
                     )
@@ -1370,7 +1371,7 @@ class BuildBoxRepository(
             "${stepIndent}- name: Setup BuildBox Unified Signing Key",
             "${stepIndent}  run: |",
             "${stepIndent}    mkdir -p ~/.android",
-            "${stepIndent}    if [ -f ".buildbox/debug.keystore" ]; then cp .buildbox/debug.keystore ~/.android/debug.keystore; fi"
+            "${stepIndent}    if [ -f .buildbox/debug.keystore ]; then cp .buildbox/debug.keystore ~/.android/debug.keystore; fi"
         )
         lines.addAll(insertIdx, stepLines)
         return lines.joinToString("\n")

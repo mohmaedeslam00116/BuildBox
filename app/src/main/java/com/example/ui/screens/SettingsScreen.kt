@@ -343,7 +343,7 @@ fun SettingsScreen(
                                     Text(
                                         text = if (hasInstallPerm) "مفعّلة وجاهزة" else "مطلوبة لتثبيت ملفات APK",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (hasInstallPerm) extended.success else extended.warning
+                                        color = if (hasInstallPerm) extended.semanticSuccess else extended.semanticWarning
                                     )
                                 }
                                 FilledTonalButton(
@@ -377,7 +377,7 @@ fun SettingsScreen(
                                         Text(
                                             text = if (hasNotifPerm) "مفعّلة" else "غير مفعّلة",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (hasNotifPerm) extended.success else MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (hasNotifPerm) extended.semanticSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     if (!hasNotifPerm) {

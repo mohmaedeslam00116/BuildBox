@@ -148,13 +148,13 @@ fun KeystoreManagerScreen(
                                     modifier = Modifier
                                         .size(46.dp)
                                         .clip(CircleShape)
-                                        .background(extended.success.copy(alpha = 0.16f)),
+                                        .background(extended.semanticSuccess.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.VerifiedUser,
                                         contentDescription = null,
-                                        tint = extended.success
+                                        tint = extended.semanticSuccess
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
