@@ -2,36 +2,35 @@ name: Build APK
 
 on:
   push:
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-
-      - name: Clean duplicate legacy icon resources
-        run: rm -f app/src/main/res/drawable/ic_buildbox_foreground_1796655550912.*
-
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: android-actions/setup-android@v3
+          distribution: "temurin"
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
         with:
-          packages: platform-tools
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.3.1"
-
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
-
+          flutter-version: "3.24.3"
+          channel: "stable"
+      - name: Generate Android platform files & clean tests
+        run: |
+          flutter create --platforms=android .
+          rm -rf test
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ] && ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "$MANIFEST"
+          fi
+      - run: flutter pub get
+      - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: BuildBox-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: bynbuild-buildbox-debug-apk
+          path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
