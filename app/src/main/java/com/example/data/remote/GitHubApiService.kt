@@ -126,6 +126,29 @@ data class CreateBlobResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class GitTreeListResponseDto(
+    val sha: String = "",
+    val truncated: Boolean = false,
+    val tree: List<GitTreeItemDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class GitTreeItemDto(
+    val path: String = "",
+    val mode: String = "100644",
+    val type: String = "blob",
+    val sha: String = "",
+    val size: Long? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class DeleteFileRequestDto(
+    val message: String,
+    val sha: String,
+    val branch: String
+)
+
+@JsonClass(generateAdapter = true)
 data class GitTreeEntryDto(
     val path: String,
     val mode: String = "100644",
@@ -304,6 +327,24 @@ interface GitHubApiService {
         @Path("path", encoded = true) path: String,
         @Body body: PutFileRequestDto
     ): Response<PutFileResponseDto>
+
+    @GET("repos/{owner}/{repo}/git/trees/{tree_sha}")
+    suspend fun getGitTreeRecursive(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("tree_sha", encoded = true) treeSha: String,
+        @Query("recursive") recursive: Int = 1
+    ): Response<GitTreeListResponseDto>
+
+    @retrofit2.http.HTTP(method = "DELETE", path = "repos/{owner}/{repo}/contents/{path}", hasBody = true)
+    suspend fun deleteFileContent(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Body body: DeleteFileRequestDto
+    ): Response<Unit>
 
     @GET("repos/{owner}/{repo}/git/ref/heads/{branch}")
     suspend fun getBranchRef(

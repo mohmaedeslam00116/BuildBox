@@ -20,6 +20,7 @@ import com.example.data.model.LocalProjectZipInfo
 import com.example.data.model.OAuthDeviceFlowPrompt
 import com.example.data.model.ProjectFramework
 import com.example.data.remote.GitHubApiService
+import com.example.data.remote.GitTreeItemDto
 import com.example.data.repository.BuildBoxRepository
 import com.example.data.workflow.WorkflowYamlGenerator
 import com.example.ui.theme.ThemeMode
@@ -101,6 +102,20 @@ data class NewProjectUploadUiState(
     val errorMessage: String? = null
 )
 
+data class RepoFilesUiState(
+    val isLoadingFiles: Boolean = false,
+    val files: List<GitTreeItemDto> = emptyList(),
+    val searchQuery: String = "",
+    val isUpdatingZip: Boolean = false,
+    val zipProgress: String? = null,
+    val openedFilePath: String? = null,
+    val openedFileContent: String = "",
+    val openedFileSha: String? = null,
+    val isLoadingFileContent: Boolean = false,
+    val isSavingFile: Boolean = false,
+    val error: String? = null
+)
+
 class BuildBoxViewModel(application: Application) : AndroidViewModel(application) {
     private val database = BuildBoxDatabase.getInstance(application)
     private val preferences = PreferencesManager(application)
@@ -157,6 +172,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
 
     private val _newProjectUploadState = MutableStateFlow(NewProjectUploadUiState())
     val newProjectUploadState: StateFlow<NewProjectUploadUiState> = _newProjectUploadState.asStateFlow()
+
+    private val _repoFilesState = MutableStateFlow(RepoFilesUiState())
+    val repoFilesState: StateFlow<RepoFilesUiState> = _repoFilesState.asStateFlow()
 
     private val _wizardDraft = MutableStateFlow(WizardDraft())
     val wizardDraft: StateFlow<WizardDraft> = _wizardDraft.asStateFlow()
@@ -599,6 +617,159 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 },
                 onFailure = { err ->
                     _actionError.value = err.message ?: "فشل إعادة البناء."
+                }
+            )
+        }
+    }
+
+    fun openGitHubRepoAsProject(repo: GitHubRepoItem, onReady: () -> Unit) {
+        viewModelScope.launch {
+            val existing = projects.value.firstOrNull { it.repoFullName.equals(repo.fullName, ignoreCase = true) }
+            val project = existing ?: ProjectEntity(
+                id = "repo-" + repo.fullName.lowercase().replace(Regex("[^a-z0-9]+"), "-"),
+                name = repo.name,
+                repoFullName = repo.fullName,
+                branch = repo.defaultBranch.ifBlank { "main" },
+                framework = ProjectFramework.CUSTOM_REPO,
+                packageName = "com.buildbox.${repo.name.lowercase().replace(Regex("[^a-z0-9]"), "")}",
+                versionName = "1.0.0",
+                versionCode = 1,
+                buildType = BuildOutputType.DEBUG_APK,
+                signApp = false,
+                keystoreName = "",
+                sdkVersion = "",
+                envVars = "",
+                autoBuildOnPush = true,
+                autoGenerateWorkflow = false,
+                customWorkflowYaml = null,
+                iconKey = if (repo.isPrivate) "lock" else "cloud_download",
+                updatedAtMillis = System.currentTimeMillis()
+            )
+            repository.saveProject(project)
+            _selectedProjectId.value = project.id
+            onReady()
+            syncProjectRuns(project)
+            loadProjectFiles(project)
+        }
+    }
+
+    fun syncProjectRuns(project: ProjectEntity) {
+        viewModelScope.launch {
+            repository.syncRepoRunsFromGitHub(project)
+        }
+    }
+
+    fun loadProjectFiles(project: ProjectEntity) {
+        viewModelScope.launch {
+            _repoFilesState.update { it.copy(isLoadingFiles = true, error = null) }
+            val res = repository.fetchRepoFiles(project.repoFullName, project.branch)
+            res.fold(
+                onSuccess = { list ->
+                    _repoFilesState.update { it.copy(isLoadingFiles = false, files = list, error = null) }
+                },
+                onFailure = { err ->
+                    _repoFilesState.update { it.copy(isLoadingFiles = false, error = err.message ?: "تعذّر جلب الملفات") }
+                }
+            )
+        }
+    }
+
+    fun updateFileSearch(query: String) {
+        _repoFilesState.update { it.copy(searchQuery = query) }
+    }
+
+    fun openRepoFile(project: ProjectEntity, path: String) {
+        viewModelScope.launch {
+            _repoFilesState.update { it.copy(openedFilePath = path, isLoadingFileContent = true, error = null) }
+            val res = repository.readRepoFileText(project.repoFullName, project.branch, path)
+            res.fold(
+                onSuccess = { (content, sha) ->
+                    _repoFilesState.update {
+                        it.copy(
+                            isLoadingFileContent = false,
+                            openedFileContent = content,
+                            openedFileSha = sha
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _repoFilesState.update {
+                        it.copy(
+                            isLoadingFileContent = false,
+                            openedFilePath = null,
+                            error = err.message ?: "تعذّر فتح الملف"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun closeRepoFile() {
+        _repoFilesState.update {
+            it.copy(openedFilePath = null, openedFileContent = "", openedFileSha = null)
+        }
+    }
+
+    fun saveRepoFile(
+        project: ProjectEntity,
+        path: String,
+        content: String,
+        commitMessage: String,
+        existingSha: String?,
+        onSaved: () -> Unit
+    ) {
+        viewModelScope.launch {
+            _repoFilesState.update { it.copy(isSavingFile = true, error = null) }
+            val res = repository.saveRepoFile(project.repoFullName, project.branch, path, content, commitMessage, existingSha)
+            res.fold(
+                onSuccess = {
+                    _repoFilesState.update { it.copy(isSavingFile = false, openedFilePath = null) }
+                    loadProjectFiles(project)
+                    Toast.makeText(getApplication(), "تم حفظ $path في المستودع", Toast.LENGTH_SHORT).show()
+                    onSaved()
+                },
+                onFailure = { err ->
+                    _repoFilesState.update { it.copy(isSavingFile = false, error = err.message ?: "فشل حفظ الملف") }
+                }
+            )
+        }
+    }
+
+    fun deleteRepoFile(project: ProjectEntity, path: String, sha: String) {
+        viewModelScope.launch {
+            _repoFilesState.update { it.copy(isSavingFile = true, error = null) }
+            val res = repository.deleteRepoFile(project.repoFullName, project.branch, path, sha)
+            res.fold(
+                onSuccess = {
+                    _repoFilesState.update { it.copy(isSavingFile = false, openedFilePath = null) }
+                    loadProjectFiles(project)
+                    Toast.makeText(getApplication(), "تم حذف $path", Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { err ->
+                    _repoFilesState.update { it.copy(isSavingFile = false, error = err.message ?: "فشل حذف الملف") }
+                }
+            )
+        }
+    }
+
+    fun uploadZipUpdateForProject(project: ProjectEntity, zipUri: Uri, onStarted: (BuildRunEntity) -> Unit) {
+        viewModelScope.launch {
+            _repoFilesState.update { it.copy(isUpdatingZip = true, zipProgress = "جاري تحضير التحديث...", error = null) }
+            val res = repository.updateExistingRepoFromZip(project, zipUri) { msg ->
+                _repoFilesState.update { it.copy(zipProgress = msg) }
+            }
+            res.fold(
+                onSuccess = { run ->
+                    _repoFilesState.update { it.copy(isUpdatingZip = false, zipProgress = null) }
+                    _activeBuildRunId.value = run.id
+                    loadProjectFiles(project)
+                    onStarted(run)
+                },
+                onFailure = { err ->
+                    _repoFilesState.update {
+                        it.copy(isUpdatingZip = false, zipProgress = null, error = err.message ?: "فشل رفع التحديث")
+                    }
                 }
             )
         }

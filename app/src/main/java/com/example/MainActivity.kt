@@ -35,6 +35,7 @@ import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.KeystoreManagerScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.ProjectDetailsScreen
+import com.example.ui.screens.ProjectsListScreen
 import com.example.ui.screens.SelectRepositoryBranchScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SplashScreen
@@ -48,6 +49,7 @@ object BuildBoxRoutes {
     const val CONNECT_GITHUB = "connect_github"
     const val HOME = "home"
     const val PROJECTS = "projects"
+    const val PROJECT_DETAILS = "project_details"
     const val BUILDS = "builds"
     const val SETTINGS = "settings"
     const val CREATE_PROJECT = "create_project"
@@ -112,6 +114,7 @@ fun BuildBoxApp(
     val keystores by viewModel.keystores.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val repoPickerState by viewModel.repoPickerState.collectAsStateWithLifecycle()
+    val repoFilesState by viewModel.repoFilesState.collectAsStateWithLifecycle()
     val newProjectUploadState by viewModel.newProjectUploadState.collectAsStateWithLifecycle()
     val wizardDraft by viewModel.wizardDraft.collectAsStateWithLifecycle()
     val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
@@ -262,20 +265,32 @@ fun BuildBoxApp(
             }
 
             composable(BuildBoxRoutes.HOME) {
-                val summary = remember(buildRuns) { viewModel.buildStatusSummary() }
                 HomeDashboardScreen(
                     userProfile = userProfile,
-                    buildRuns = buildRuns,
-                    summary = summary,
+                    uploadState = newProjectUploadState,
                     strings = strings,
                     onNavigateTab = ::navigateBottomTab,
                     onOpenSettings = { navigateBottomTab(BottomTab.SETTINGS) },
-                    onStartNewBuild = {
-                        viewModel.startNewWizard()
-                        navController.navigate(BuildBoxRoutes.CREATE_PROJECT)
+                    onDisconnect = {
+                        viewModel.disconnectGitHub {
+                            navController.navigate(BuildBoxRoutes.CONNECT_GITHUB) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
                     },
-                    onSeeAllBuilds = { navigateBottomTab(BottomTab.BUILDS) },
-                    onOpenBuildRun = { run -> openBuildRunScreen(run.id, run.status) }
+                    onPickZipUri = viewModel::inspectSelectedZip,
+                    onCreateRepoAndBuild = { repoName, isPrivate ->
+                        viewModel.createNewRepoAndBuild(
+                            repoName = repoName,
+                            description = "",
+                            isPrivate = isPrivate,
+                            framework = wizardDraft.framework,
+                            buildType = com.example.data.model.BuildOutputType.DEBUG_APK,
+                            useExistingWorkflowIfPresent = true
+                        ) {
+                            navController.navigate(BuildBoxRoutes.PROJECT_DETAILS)
+                        }
+                    }
                 )
             }
 
@@ -457,34 +472,56 @@ fun BuildBoxApp(
             }
 
             composable(BuildBoxRoutes.PROJECTS) {
+                ProjectsListScreen(
+                    repoState = repoPickerState,
+                    strings = strings,
+                    onNavigateTab = ::navigateBottomTab,
+                    onLoadRepositories = viewModel::loadRepositories,
+                    onSearchChange = viewModel::updateRepoSearch,
+                    onSelectRepo = { repo ->
+                        viewModel.openGitHubRepoAsProject(repo) {
+                            navController.navigate(BuildBoxRoutes.PROJECT_DETAILS)
+                        }
+                    },
+                    onReconnectGitHub = {
+                        navController.navigate(BuildBoxRoutes.CONNECT_GITHUB)
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.PROJECT_DETAILS) {
                 val projectRuns = remember(buildRuns, selectedProject) {
                     buildRuns.filter { it.projectId == selectedProject?.id }
                 }
                 ProjectDetailsScreen(
-                    projects = projects,
                     selectedProject = selectedProject,
                     projectBuilds = projectRuns,
-                    strings = strings,
-                    onSelectProject = viewModel::selectProject,
-                    onNavigateTab = ::navigateBottomTab,
+                    activeBuildRun = activeBuildRun,
+                    repoFilesState = repoFilesState,
+                    onBack = { navController.popBackStack() },
+                    onSelectRun = { run -> viewModel.selectBuildRun(run.id) },
                     onTriggerBuild = { proj ->
-                        viewModel.triggerBuildForProject(proj) {
-                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS)
-                        }
+                        viewModel.triggerBuildForProject(proj) {}
                     },
-                    onToggleAutoBuild = viewModel::toggleAutoBuildOnPush,
-                    onOpenArtifact = { run -> openBuildRunScreen(run.id, run.status) },
-                    onOpenWorkflowEditor = { proj ->
-                        viewModel.openProjectConfigInWizard(proj)
-                        navController.navigate(BuildBoxRoutes.WORKFLOW_PREVIEW)
+                    onRerunBuild = { run ->
+                        viewModel.rerunBuild(run) {}
                     },
-                    onOpenBuildConfig = { proj ->
-                        viewModel.openProjectConfigInWizard(proj)
-                        navController.navigate(BuildBoxRoutes.BUILD_CONFIG)
+                    onCancelBuild = viewModel::cancelBuild,
+                    onDeleteBuild = viewModel::deleteBuildRun,
+                    onDownloadArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = false) },
+                    onInstallArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = true) },
+                    onShareArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = true) },
+                    onSyncRuns = viewModel::syncProjectRuns,
+                    onLoadFiles = viewModel::loadProjectFiles,
+                    onSearchFiles = viewModel::updateFileSearch,
+                    onOpenFile = viewModel::openRepoFile,
+                    onCloseFile = viewModel::closeRepoFile,
+                    onSaveFile = { proj, path, content, msg, sha ->
+                        viewModel.saveRepoFile(proj, path, content, msg, sha) {}
                     },
-                    onCreateNewProject = {
-                        viewModel.startNewWizard()
-                        navController.navigate(BuildBoxRoutes.CREATE_PROJECT)
+                    onDeleteFile = viewModel::deleteRepoFile,
+                    onUploadZipUpdate = { proj, uri ->
+                        viewModel.uploadZipUpdateForProject(proj, uri) {}
                     }
                 )
             }

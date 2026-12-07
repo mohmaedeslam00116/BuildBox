@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,20 +30,48 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.StopCircle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,55 +80,100 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.BuildRunEntity
 import com.example.data.local.ProjectEntity
 import com.example.data.model.BuildStatus
-import com.example.data.workflow.WorkflowYamlGenerator
-import com.example.ui.BuildBoxStrings
-import com.example.ui.components.BottomTab
-import com.example.ui.components.BuildBoxBottomBar
+import com.example.data.remote.GitTreeItemDto
+import com.example.ui.RepoFilesUiState
 import com.example.ui.components.BuildBoxCard
-import com.example.ui.components.PrimaryPillButton
-import com.example.ui.components.ProjectIconBadge
+import com.example.ui.components.BuildStatusBadge
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
+import com.example.ui.theme.SemanticSuccess
 
 private enum class ProjectDetailTab(val label: String) {
-    BUILDS("عمليات البناء"),
-    WORKFLOW("ملف البناء"),
-    SETTINGS("الإعدادات")
+    BUILD("البناء"),
+    FILES("الملفات")
 }
 
+private data class ParsedStep(
+    val statusTag: String,
+    val name: String
+)
+
+private sealed interface BrowserEntry {
+    data class Folder(val name: String, val fullPath: String, val childCount: Int) : BrowserEntry
+    data class FileItem(val name: String, val dto: GitTreeItemDto) : BrowserEntry
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectDetailsScreen(
-    projects: List<ProjectEntity>,
     selectedProject: ProjectEntity?,
     projectBuilds: List<BuildRunEntity>,
-    strings: BuildBoxStrings,
-    onSelectProject: (String) -> Unit,
-    onNavigateTab: (BottomTab) -> Unit,
+    activeBuildRun: BuildRunEntity?,
+    repoFilesState: RepoFilesUiState,
+    onBack: () -> Unit,
+    onSelectRun: (BuildRunEntity) -> Unit,
     onTriggerBuild: (ProjectEntity) -> Unit,
-    onToggleAutoBuild: (String, Boolean) -> Unit,
-    onOpenArtifact: (BuildRunEntity) -> Unit,
-    onOpenWorkflowEditor: (ProjectEntity) -> Unit,
-    onOpenBuildConfig: (ProjectEntity) -> Unit,
-    onCreateNewProject: () -> Unit
+    onRerunBuild: (BuildRunEntity) -> Unit,
+    onCancelBuild: (String) -> Unit,
+    onDeleteBuild: (String) -> Unit,
+    onDownloadArtifact: (BuildRunEntity) -> Unit,
+    onInstallArtifact: (BuildRunEntity) -> Unit,
+    onShareArtifact: (BuildRunEntity) -> Unit,
+    onSyncRuns: (ProjectEntity) -> Unit,
+    onLoadFiles: (ProjectEntity) -> Unit,
+    onSearchFiles: (String) -> Unit,
+    onOpenFile: (ProjectEntity, String) -> Unit,
+    onCloseFile: () -> Unit,
+    onSaveFile: (ProjectEntity, String, String, String, String?) -> Unit,
+    onDeleteFile: (ProjectEntity, String, String) -> Unit,
+    onUploadZipUpdate: (ProjectEntity, Uri) -> Unit
 ) {
     val extended = BuildBoxTheme.extended
-    var activeTab by remember { mutableStateOf(ProjectDetailTab.BUILDS) }
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+
+    var activeTab by remember { mutableStateOf(ProjectDetailTab.BUILD) }
+    var currentFolder by remember { mutableStateOf("") }
+    var showNewFileDialog by remember { mutableStateOf(false) }
+    var newFilePath by remember { mutableStateOf("") }
+    var newFileContent by remember { mutableStateOf("") }
+    var confirmDeleteFile by remember { mutableStateOf(false) }
+
+    val displayedRun = remember(projectBuilds, activeBuildRun) {
+        if (activeBuildRun != null && projectBuilds.any { it.id == activeBuildRun.id }) {
+            activeBuildRun
+        } else {
+            projectBuilds.firstOrNull()
+        }
+    }
+
+    LaunchedEffect(selectedProject?.id) {
+        currentFolder = ""
+        if (selectedProject != null) {
+            onSyncRuns(selectedProject)
+            onLoadFiles(selectedProject)
+        }
+    }
+
+    val zipUpdateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null && selectedProject != null) {
+            onUploadZipUpdate(selectedProject, uri)
+        }
+    }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            BuildBoxBottomBar(
-                selectedTab = BottomTab.PROJECTS,
-                strings = strings,
-                onSelectTab = onNavigateTab
-            )
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -104,75 +183,18 @@ fun ProjectDetailsScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             if (selectedProject == null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 560.dp)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "لا توجد مشاريع بعد",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "أنشئ مشروعاً جديداً برفع ملف ZIP أو استورد مستودع GitHub للبدء.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                    PrimaryPillButton(
-                        text = strings.createProject,
-                        leadingIcon = Icons.Rounded.Add,
-                        onClick = onCreateNewProject
-                    )
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("لم يتم تحديد مشروع")
                 }
             } else {
-                val successArtifacts = projectBuilds.filter { it.status == BuildStatus.SUCCESS }
-                val avgSecs = projectBuilds.map { it.elapsedSeconds }.average().takeIf { !it.isNaN() }?.toInt() ?: 128
-
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 560.dp),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Project switcher if more than 1 project
-                    if (projects.size > 1) {
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                projects.forEach { proj ->
-                                    val selected = proj.id == selectedProject.id
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else extended.surfaceLowest,
-                                        border = if (selected) null else BorderStroke(1.dp, extended.outlineVariant),
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable { onSelectProject(proj.id) }
-                                    ) {
-                                        Text(
-                                            text = proj.name,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Project Header
+                    // Top Bar (like reference 1507.jpg & 1511.jpg)
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -181,196 +203,317 @@ fun ProjectDetailsScreen(
                         ) {
                             Row(
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                ProjectIconBadge(iconKey = selectedProject.iconKey, size = 48.dp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = selectedProject.name,
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${selectedProject.repoFullName} · ${selectedProject.branch}",
-                                        style = CodeTypography.CodeSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                IconButton(onClick = onBack) {
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع")
                                 }
+                                Text(
+                                    text = selectedProject.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = { onTriggerBuild(selectedProject) },
-                                shape = RoundedCornerShape(28.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                modifier = Modifier
-                                    .height(44.dp)
-                                    .testTag("project_quick_build_button")
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("بناء الآن", style = MaterialTheme.typography.labelMedium)
+                            IconButton(onClick = {
+                                onSyncRuns(selectedProject)
+                                onLoadFiles(selectedProject)
+                            }) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = "تحديث")
                             }
                         }
                     }
 
-                    // Quick Stats
+                    // Two clean segmented tabs: البناء | الملفات (like reference 1507.jpg & 1511.jpg)
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = extended.surfaceLow,
+                            border = BorderStroke(1.dp, extended.outlineVariant)
                         ) {
-                            StatCard(
-                                label = "عمليات البناء",
-                                value = projectBuilds.size.coerceAtLeast(1).toString(),
-                                modifier = Modifier.weight(1f)
-                            )
-                            StatCard(
-                                label = "متوسط الوقت",
-                                value = "${avgSecs / 60}m ${avgSecs % 60}s",
-                                modifier = Modifier.weight(1f)
-                            )
-                            StatCard(
-                                label = "Version",
-                                value = selectedProject.versionName,
-                                isMono = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    // Auto-build on push Toggle
-                    item {
-                        BuildBoxCard {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "بناء تلقائي عند الرفع (Push)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Trigger APK build on every commit to ${selectedProject.branch}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = selectedProject.autoBuildOnPush,
-                                    onCheckedChange = { onToggleAutoBuild(selectedProject.id, it) }
-                                )
-                            }
-                        }
-                    }
-
-                    // Tabs: Builds / Workflow / Settings
-                    item {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.fillMaxWidth()) {
                                 ProjectDetailTab.entries.forEach { tab ->
                                     val selected = activeTab == tab
-                                    Column(
+                                    Surface(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
                                             .clickable { activeTab = tab },
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
                                     ) {
                                         Box(
-                                            modifier = Modifier.height(48.dp),
+                                            modifier = Modifier.padding(vertical = 10.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = tab.label,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (selected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(2.dp)
-                                                .background(
-                                                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-                                                )
-                                        )
                                     }
                                 }
                             }
-                            HorizontalDivider(color = extended.outlineVariant)
                         }
                     }
 
-                    when (activeTab) {
-                        ProjectDetailTab.BUILDS -> {
-                            item {
+                    if (repoFilesState.isUpdatingZip && repoFilesState.zipProgress != null) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Text(
+                                        text = repoFilesState.zipProgress,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (repoFilesState.error != null) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.errorContainer
+                            ) {
                                 Text(
-                                    text = "Downloadable Artifacts",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    text = repoFilesState.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp)
                                 )
                             }
-                            if (successArtifacts.isEmpty()) {
-                                item {
-                                    BuildBoxCard {
-                                        Text(
-                                            text = "No completed artifacts yet. Tap Build above to compile an APK or AAB.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(16.dp)
-                                        )
-                                    }
-                                }
-                            } else {
-                                items(successArtifacts, key = { it.id }) { artifactRun ->
-                                    BuildBoxCard(onClick = { onOpenArtifact(artifactRun) }) {
+                        }
+                    }
+
+                    if (activeTab == ProjectDetailTab.BUILD) {
+                        // Status Banner
+                        if (displayedRun != null) {
+                            item {
+                                BuildBoxCard {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
+                                            if (displayedRun.status == BuildStatus.RUNNING) {
+                                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                                            }
+                                            Column {
                                                 Text(
-                                                    text = artifactRun.artifactName,
-                                                    style = CodeTypography.CodeMedium,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    text = when (displayedRun.status) {
+                                                        BuildStatus.RUNNING -> "قيد التشغيل"
+                                                        BuildStatus.SUCCESS -> "نجح البناء ✅"
+                                                        BuildStatus.FAILED -> "فشل البناء ❌"
+                                                        BuildStatus.CANCELLED -> "تم الإيقاف"
+                                                    },
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
                                                 )
                                                 Text(
-                                                    text = "${artifactRun.artifactSizeMb} · ${artifactRun.buildType.label}",
-                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    text = "المحاولة #${displayedRun.runNumber} · ${displayedRun.commitSha} · ${displayedRun.branch}",
+                                                    style = CodeTypography.CodeSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(44.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                                contentAlignment = Alignment.Center
+                                        }
+                                        val mins = displayedRun.elapsedSeconds / 60
+                                        val secs = displayedRun.elapsedSeconds % 60
+                                        Text(
+                                            text = String.format(java.util.Locale.US, "%02d:%02d", mins, secs),
+                                            style = CodeTypography.CodeSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Download / Install / Share APK when Success
+                            if (displayedRun.status == BuildStatus.SUCCESS) {
+                                item {
+                                    BuildBoxCard {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Text(
+                                                text = "${displayedRun.artifactName} (${displayedRun.artifactSizeMb})",
+                                                style = CodeTypography.CodeSmall,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Download,
-                                                    contentDescription = "Download ${artifactRun.artifactName}",
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.size(20.dp)
+                                                Button(
+                                                    onClick = { onInstallArtifact(displayedRun) },
+                                                    modifier = Modifier.weight(1f),
+                                                    shape = RoundedCornerShape(14.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("تثبيت APK")
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onDownloadArtifact(displayedRun) },
+                                                    shape = RoundedCornerShape(14.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.Download, contentDescription = "تنزيل", modifier = Modifier.size(18.dp))
+                                                }
+                                                OutlinedButton(
+                                                    onClick = { onShareArtifact(displayedRun) },
+                                                    shape = RoundedCornerShape(14.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.Share, contentDescription = "مشاركة", modifier = Modifier.size(18.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Real GitHub Actions Steps Card (like reference 1507.jpg)
+                            val stepsSection = displayedRun.logsText.substringBefore("\n--- سجل البناء الكامل ---")
+                            val parsedSteps = stepsSection.lines().mapNotNull { line ->
+                                val match = Regex("""^(?:\[\d+:\d+\]\s*)?\[(تم|خطأ|جاري|انتظار|تخطي|OK|ERROR|RUN|WAIT)\]\s+(.+)$""").find(line.trim())
+                                if (match != null) ParsedStep(match.groupValues[1], match.groupValues[2]) else null
+                            }
+                            if (parsedSteps.isNotEmpty()) {
+                                item {
+                                    BuildBoxCard {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Text(
+                                                text = "خطوات البناء",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            parsedSteps.forEach { step ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = step.name,
+                                                        style = CodeTypography.CodeSmall,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    when (step.statusTag) {
+                                                        "تم", "OK" -> Icon(
+                                                            Icons.Rounded.CheckCircle,
+                                                            contentDescription = "تم",
+                                                            tint = SemanticSuccess,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        "خطأ", "ERROR" -> Icon(
+                                                            Icons.Rounded.Error,
+                                                            contentDescription = "خطأ",
+                                                            tint = MaterialTheme.colorScheme.error,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        "جاري", "RUN" -> CircularProgressIndicator(
+                                                            modifier = Modifier.size(16.dp),
+                                                            strokeWidth = 2.dp
+                                                        )
+                                                        else -> Icon(
+                                                            Icons.Rounded.RadioButtonUnchecked,
+                                                            contentDescription = "انتظار",
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Full Failure Logs Card (shown automatically on failure!)
+                            val fullLogBody = if (displayedRun.logsText.contains("--- سجل البناء الكامل ---")) {
+                                displayedRun.logsText.substringAfter("--- سجل البناء الكامل ---\n")
+                            } else if (displayedRun.status == BuildStatus.FAILED) {
+                                displayedRun.logsText
+                            } else {
+                                ""
+                            }
+                            if (fullLogBody.isNotBlank()) {
+                                item {
+                                    BuildBoxCard {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "سجل البناء الكامل",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.error
+                                                )
+                                                TextButton(onClick = {
+                                                    clipboard.setText(AnnotatedString(fullLogBody))
+                                                    Toast.makeText(context, "تم نسخ السجل الكامل", Toast.LENGTH_SHORT).show()
+                                                }) {
+                                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("نسخ السجل")
+                                                }
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = extended.codeBg
+                                            ) {
+                                                Text(
+                                                    text = fullLogBody,
+                                                    style = CodeTypography.CodeSmall,
+                                                    color = extended.codeText,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .heightIn(max = 360.dp)
+                                                        .padding(12.dp)
                                                 )
                                             }
                                         }
@@ -379,70 +522,338 @@ fun ProjectDetailsScreen(
                             }
                         }
 
-                        ProjectDetailTab.WORKFLOW -> {
-                            item {
-                                val yaml = selectedProject.customWorkflowYaml
-                                    ?: WorkflowYamlGenerator.generate(selectedProject)
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = extended.codeBg
+                        // Actions Card (like reference 1507.jpg)
+                        item {
+                            BuildBoxCard {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    Text(
+                                        text = "الإجراءات",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            text = ".github/workflows/buildbox.yml",
-                                            style = CodeTypography.CodeSmall,
-                                            color = Color(0xFF94A3B8)
-                                        )
-                                        Text(
-                                            text = yaml,
-                                            style = CodeTypography.CodeSmall,
-                                            color = extended.codeText
-                                        )
                                         OutlinedButton(
-                                            onClick = { onOpenWorkflowEditor(selectedProject) },
-                                            shape = RoundedCornerShape(28.dp),
-                                            border = BorderStroke(1.dp, Color(0xFF334155))
+                                            onClick = { onTriggerBuild(selectedProject) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(14.dp)
                                         ) {
-                                            Text("Open Full Workflow Editor", color = Color(0xFFF1F5F9))
+                                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("ابدأ بناء")
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                if (displayedRun != null) onRerunBuild(displayedRun) else onTriggerBuild(selectedProject)
+                                            },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("إعادة التشغيل")
+                                        }
+                                    }
+                                    if (displayedRun != null) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            if (displayedRun.status == BuildStatus.RUNNING) {
+                                                OutlinedButton(
+                                                    onClick = { onCancelBuild(displayedRun.id) },
+                                                    modifier = Modifier.weight(1f),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                                ) {
+                                                    Icon(Icons.Rounded.StopCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("إيقاف")
+                                                }
+                                            }
+                                            OutlinedButton(
+                                                onClick = { onDeleteBuild(displayedRun.id) },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(14.dp)
+                                            ) {
+                                                Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("حذف التشغيلة")
+                                            }
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${selectedProject.repoFullName}/actions"))
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("فتح في GitHub")
+                                    }
+                                }
+                            }
+                        }
+
+                        // Run History Card (like reference 1507.jpg)
+                        item {
+                            BuildBoxCard {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "سجل التشغيلات",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (projectBuilds.isEmpty()) {
+                                        Text(
+                                            text = "لا توجد تشغيلات سابقة لهذا المستودع.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        projectBuilds.forEach { run ->
+                                            val isSelected = run.id == displayedRun?.id
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else extended.surfaceLow,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable { onSelectRun(run) }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(12.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = "#${run.runNumber} · ${run.commitSha}",
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                        Text(
+                                                            text = run.branch,
+                                                            style = CodeTypography.CodeSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
+                                                    BuildStatusBadge(status = run.status)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // FILES TAB (like reference 1511.jpg)
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        newFilePath = if (currentFolder.isBlank()) "" else "$currentFolder/"
+                                        newFileContent = ""
+                                        showNewFileDialog = true
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("إضافة")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        zipUpdateLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("رفع ZIP")
+                                }
+                            }
+                        }
+
+                        item {
+                            OutlinedTextField(
+                                value = repoFilesState.searchQuery,
+                                onValueChange = onSearchFiles,
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("ابحث عن ملف أو مجلد...") },
+                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                        }
+
+                        // Breadcrumb Navigation (like reference 1511.jpg)
+                        if (repoFilesState.searchQuery.isBlank()) {
+                            item {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (currentFolder.isBlank()) MaterialTheme.colorScheme.primaryContainer else extended.surfaceLow,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { currentFolder = "" }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.Rounded.Home, contentDescription = "الجذر", modifier = Modifier.size(16.dp))
+                                            Text("/", style = CodeTypography.CodeSmall)
+                                        }
+                                    }
+                                    if (currentFolder.isNotBlank()) {
+                                        val segments = currentFolder.split("/")
+                                        segments.forEachIndexed { idx, seg ->
+                                            val targetPath = segments.take(idx + 1).joinToString("/")
+                                            Text("/", style = CodeTypography.CodeSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (idx == segments.lastIndex) MaterialTheme.colorScheme.primaryContainer else extended.surfaceLow,
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable { currentFolder = targetPath }
+                                            ) {
+                                                Text(
+                                                    text = seg,
+                                                    style = CodeTypography.CodeSmall,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
 
-                        ProjectDetailTab.SETTINGS -> {
+                        if (repoFilesState.isLoadingFiles) {
                             item {
-                                BuildBoxCard {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        } else if (repoFilesState.searchQuery.isNotBlank()) {
+                            // Flat search results
+                            val matched = repoFilesState.files.filter {
+                                it.path.contains(repoFilesState.searchQuery, ignoreCase = true)
+                            }
+                            items(matched, key = { it.path }) { item ->
+                                FileRowCard(
+                                    name = item.path,
+                                    sizeBytes = item.size,
+                                    onClick = { onOpenFile(selectedProject, item.path) }
+                                )
+                            }
+                        } else {
+                            // Folder Browser at currentFolder
+                            val prefix = if (currentFolder.isBlank()) "" else "$currentFolder/"
+                            val underPrefix = repoFilesState.files.filter { it.path.startsWith(prefix) }
+                            val folderCounts = linkedMapOf<String, Int>()
+                            val directFiles = mutableListOf<BrowserEntry.FileItem>()
+
+                            for (item in underPrefix) {
+                                val rel = item.path.removePrefix(prefix)
+                                if (rel.contains("/")) {
+                                    val folderName = rel.substringBefore("/")
+                                    folderCounts[folderName] = (folderCounts[folderName] ?: 0) + 1
+                                } else if (rel.isNotBlank()) {
+                                    directFiles.add(BrowserEntry.FileItem(rel, item))
+                                }
+                            }
+
+                            val folders = folderCounts.entries.map { (name, count) ->
+                                BrowserEntry.Folder(name, prefix + name, count)
+                            }.sortedBy { it.name.lowercase() }
+
+                            val sortedFiles = directFiles.sortedBy { it.name.lowercase() }
+
+                            items(folders, key = { "folder_${it.fullPath}" }) { folder ->
+                                BuildBoxCard(onClick = { currentFolder = folder.fullPath }) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "Package: ${selectedProject.packageName}",
-                                            style = CodeTypography.CodeMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "Framework: ${selectedProject.framework.title} (${selectedProject.sdkVersion})",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Text(
-                                            text = "Keystore: ${selectedProject.keystoreName}",
-                                            style = CodeTypography.CodeMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        PrimaryPillButton(
-                                            text = "Edit Build Configuration",
-                                            leadingIcon = Icons.Rounded.Tune,
-                                            onClick = { onOpenBuildConfig(selectedProject) },
-                                            modifier = Modifier.fillMaxWidth()
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Folder,
+                                                contentDescription = null,
+                                                tint = Color(0xFFFFB300),
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = folder.name,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "${folder.childCount} ملف",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
+                            }
+
+                            items(sortedFiles, key = { "file_${it.dto.path}" }) { fileEntry ->
+                                FileRowCard(
+                                    name = fileEntry.name,
+                                    sizeBytes = fileEntry.dto.size,
+                                    onClick = { onOpenFile(selectedProject, fileEntry.dto.path) }
+                                )
                             }
                         }
                     }
@@ -450,38 +861,186 @@ fun ProjectDetailsScreen(
             }
         }
     }
+
+    // Create New File Dialog
+    if (showNewFileDialog && selectedProject != null) {
+        AlertDialog(
+            onDismissRequest = { showNewFileDialog = false },
+            title = { Text("إنشاء ملف جديد") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newFilePath,
+                        onValueChange = { newFilePath = it },
+                        label = { Text("مسار الملف (مثال: lib/main.dart)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newFileContent,
+                        onValueChange = { newFileContent = it },
+                        label = { Text("محتوى الملف") },
+                        textStyle = CodeTypography.CodeSmall,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 160.dp, max = 280.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showNewFileDialog = false
+                        onSaveFile(selectedProject, newFilePath, newFileContent, "feat: add $newFilePath", null)
+                    },
+                    enabled = newFilePath.isNotBlank() && !repoFilesState.isSavingFile
+                ) {
+                    Text("حفظ ورفع")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewFileDialog = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // File Viewer & Editor Sheet
+    val openedPath = repoFilesState.openedFilePath
+    if (openedPath != null && selectedProject != null) {
+        var editedText by remember(openedPath, repoFilesState.openedFileContent) {
+            mutableStateOf(repoFilesState.openedFileContent)
+        }
+        var commitMsg by remember(openedPath) { mutableStateOf("update: $openedPath") }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+        ModalBottomSheet(onDismissRequest = onCloseFile, sheetState = sheetState) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = openedPath,
+                        style = CodeTypography.CodeMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (repoFilesState.openedFileSha != null) {
+                        IconButton(onClick = { confirmDeleteFile = true }) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "حذف الملف", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+                if (repoFilesState.isLoadingFileContent) {
+                    Box(modifier = Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = editedText,
+                        onValueChange = { editedText = it },
+                        textStyle = CodeTypography.CodeSmall,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 380.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    OutlinedTextField(
+                        value = commitMsg,
+                        onValueChange = { commitMsg = it },
+                        label = { Text("رسالة التعديل") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Button(
+                        onClick = {
+                            onSaveFile(selectedProject, openedPath, editedText, commitMsg, repoFilesState.openedFileSha)
+                        },
+                        enabled = !repoFilesState.isSavingFile,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp)
+                    ) {
+                        if (repoFilesState.isSavingFile) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                        } else {
+                            Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text("حفظ ورفع التعديل")
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+
+    if (confirmDeleteFile && openedPath != null && selectedProject != null && repoFilesState.openedFileSha != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteFile = false },
+            title = { Text("تأكيد حذف الملف") },
+            text = { Text("هل أنت متأكد من حذف $openedPath من المستودع؟") },
+            confirmButton = {
+                Button(onClick = {
+                    confirmDeleteFile = false
+                    onDeleteFile(selectedProject, openedPath, repoFilesState.openedFileSha)
+                }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteFile = false }) { Text("إلغاء") }
+            }
+        )
+    }
 }
 
 @Composable
-private fun StatCard(
-    label: String,
-    value: String,
-    isMono: Boolean = false,
-    modifier: Modifier = Modifier
+private fun FileRowCard(
+    name: String,
+    sizeBytes: Long?,
+    onClick: () -> Unit
 ) {
-    val extended = BuildBoxTheme.extended
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = extended.surfaceLowest,
-        border = BorderStroke(1.dp, extended.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+    BuildBoxCard(onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            val isCode = name.endsWith(".kt") || name.endsWith(".dart") || name.endsWith(".yml") ||
+                name.endsWith(".yaml") || name.endsWith(".kts") || name.endsWith(".xml")
+            Icon(
+                imageVector = if (isCode) Icons.Rounded.Code else Icons.Rounded.Description,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
             )
-            Text(
-                text = value,
-                style = if (isMono) CodeTypography.CodeMedium else MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = CodeTypography.CodeSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (sizeBytes != null && sizeBytes > 0) {
+                    val sizeText = if (sizeBytes >= 1024) "${sizeBytes / 1024} كيلوبايت" else "$sizeBytes بايت"
+                    Text(
+                        text = sizeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

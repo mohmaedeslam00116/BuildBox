@@ -20,6 +20,8 @@ import com.example.data.remote.CreateBlobRequestDto
 import com.example.data.remote.CreateCommitRequestDto
 import com.example.data.remote.CreateRepoRequestDto
 import com.example.data.remote.CreateTreeRequestDto
+import com.example.data.remote.DeleteFileRequestDto
+import com.example.data.remote.GitTreeItemDto
 import com.example.data.remote.GitHubApiService
 import com.example.data.remote.GitHubOAuthService
 import com.example.data.remote.GitTreeEntryDto
@@ -525,6 +527,308 @@ class BuildBoxRepository(
         }
     }
 
+    suspend fun syncRepoRunsFromGitHub(project: ProjectEntity): Result<List<BuildRunEntity>> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = project.repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        val owner = parts[0]
+        val repo = parts[1]
+        val auth = "Bearer $token"
+
+        runCatching {
+            val resp = gitHubApi.listWorkflowRuns(auth, owner, repo, 15)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("تعذّر جلب سجل التشغيلات (${resp.code()})")
+            }
+            val ghRuns = resp.body()?.workflowRuns.orEmpty()
+            val mapped = ghRuns.map { ghRun ->
+                val status = when {
+                    ghRun.status != "completed" -> BuildStatus.RUNNING
+                    ghRun.conclusion == "success" -> BuildStatus.SUCCESS
+                    ghRun.conclusion == "cancelled" -> BuildStatus.CANCELLED
+                    else -> BuildStatus.FAILED
+                }
+                val jobsResp = runCatching { gitHubApi.listWorkflowRunJobs(auth, owner, repo, ghRun.id) }.getOrNull()
+                val steps = jobsResp?.body()?.jobs?.firstOrNull()?.steps.orEmpty()
+                val completedSteps = steps.count { it.status == "completed" }
+                val totalSteps = steps.size.coerceAtLeast(1)
+                val pct = if (ghRun.status == "completed") 100 else ((completedSteps.toFloat() / totalSteps) * 95f).toInt().coerceIn(5, 95)
+
+                var downloadUrl: String? = null
+                var artifactName = "${project.name}-#${ghRun.runNumber}.apk"
+                var artifactSize = if (status == BuildStatus.SUCCESS) "جاهز" else "-"
+                if (status == BuildStatus.SUCCESS) {
+                    val artResp = runCatching { gitHubApi.listRunArtifacts(auth, owner, repo, ghRun.id) }.getOrNull()
+                    val firstArt = artResp?.body()?.artifacts?.firstOrNull()
+                    if (firstArt != null) {
+                        downloadUrl = firstArt.archiveDownloadUrl
+                        artifactName = "${firstArt.name}.apk"
+                        val mb = firstArt.sizeInBytes / (1024.0 * 1024.0)
+                        artifactSize = String.format(java.util.Locale.US, "%.1f MB", mb.coerceAtLeast(0.1))
+                    }
+                }
+
+                val stepLines = steps.joinToString("\n") { step ->
+                    val tag = when (step.conclusion) {
+                        "success" -> "تم"
+                        "failure" -> "خطأ"
+                        "skipped" -> "تخطي"
+                        else -> if (step.status == "in_progress") "جاري" else "انتظار"
+                    }
+                    "[$tag] ${step.name}"
+                }
+                val logs = if (status == BuildStatus.FAILED) {
+                    val failedJobId = jobsResp?.body()?.jobs?.firstOrNull()?.id
+                    val full = if (failedJobId != null) fetchFullJobLogs(auth, owner, repo, failedJobId) else null
+                    if (!full.isNullOrBlank()) stepLines + "\n--- سجل البناء الكامل ---\n" + full else stepLines
+                } else {
+                    stepLines
+                }
+
+                val entity = BuildRunEntity(
+                    id = "gh-${project.id}-${ghRun.id}",
+                    projectId = project.id,
+                    projectName = project.name,
+                    repoFullName = project.repoFullName,
+                    branch = ghRun.headBranch.ifBlank { project.branch },
+                    versionName = project.versionName,
+                    versionCode = project.versionCode,
+                    buildType = project.buildType,
+                    status = status,
+                    runNumber = ghRun.runNumber,
+                    githubRunId = ghRun.id,
+                    commitSha = ghRun.headSha.take(7).ifBlank { "HEAD" },
+                    elapsedSeconds = 0,
+                    progressPercent = pct,
+                    currentStepIndex = completedSteps,
+                    artifactName = artifactName,
+                    artifactSizeMb = artifactSize,
+                    artifactDownloadUrl = downloadUrl,
+                    errorHeadline = if (status == BuildStatus.FAILED) "فشل البناء في المحاولة #${ghRun.runNumber}" else null,
+                    errorDetail = if (status == BuildStatus.FAILED) "انتهت المحاولة بالحالة: ${ghRun.conclusion ?: "failure"}" else null,
+                    errorSuggestion = null,
+                    logsText = logs,
+                    startedAtMillis = System.currentTimeMillis(),
+                    finishedAtMillis = if (status != BuildStatus.RUNNING) System.currentTimeMillis() else null,
+                    iconKey = project.iconKey
+                )
+                buildRunDao.upsert(entity)
+                if (status == BuildStatus.RUNNING && activeMonitorJobs[entity.id]?.isActive != true) {
+                    startRealGitHubPolling(entity, auth, owner, repo)
+                }
+                entity
+            }
+            mapped
+        }
+    }
+
+    suspend fun fetchRepoFiles(repoFullName: String, branch: String): Result<List<GitTreeItemDto>> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        runCatching {
+            val resp = gitHubApi.getGitTreeRecursive("Bearer $token", parts[0], parts[1], branch, 1)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("تعذّر جلب ملفات المستودع (${resp.code()})")
+            }
+            resp.body()?.tree.orEmpty()
+                .filter { it.type == "blob" }
+                .sortedBy { it.path }
+        }
+    }
+
+    suspend fun readRepoFileText(repoFullName: String, branch: String, path: String): Result<Pair<String, String?>> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        runCatching {
+            val resp = gitHubApi.getFileContent("Bearer $token", parts[0], parts[1], path, branch)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("تعذّر قراءة الملف (${resp.code()})")
+            }
+            val dto = resp.body() ?: throw IllegalStateException("استجابة فارغة للملف")
+            val rawB64 = dto.content.orEmpty().replace("\n", "").replace("\r", "")
+            val decoded = if (rawB64.isNotBlank()) String(Base64.decode(rawB64, Base64.DEFAULT), Charsets.UTF_8) else ""
+            decoded to dto.sha
+        }
+    }
+
+    suspend fun saveRepoFile(
+        repoFullName: String,
+        branch: String,
+        path: String,
+        content: String,
+        commitMessage: String,
+        existingSha: String?
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        val cleanPath = path.trim().trimStart('/')
+        if (cleanPath.isBlank()) return@withContext Result.failure(IllegalArgumentException("يرجى إدخال مسار صالح للملف."))
+        runCatching {
+            val auth = "Bearer $token"
+            val shaToUse = existingSha ?: runCatching {
+                val getResp = gitHubApi.getFileContent(auth, parts[0], parts[1], cleanPath, branch)
+                if (getResp.isSuccessful) getResp.body()?.sha else null
+            }.getOrNull()
+            val encoded = Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            val resp = gitHubApi.putFileContent(
+                authHeader = auth,
+                owner = parts[0],
+                repo = parts[1],
+                path = cleanPath,
+                body = PutFileRequestDto(
+                    message = commitMessage.ifBlank { "update: $cleanPath" },
+                    content = encoded,
+                    branch = branch,
+                    sha = shaToUse
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("فشل حفظ الملف (${resp.code()}): ${resp.message()}")
+            }
+        }
+    }
+
+    suspend fun deleteRepoFile(
+        repoFullName: String,
+        branch: String,
+        path: String,
+        sha: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        runCatching {
+            val resp = gitHubApi.deleteFileContent(
+                authHeader = "Bearer $token",
+                owner = parts[0],
+                repo = parts[1],
+                path = path,
+                body = DeleteFileRequestDto(
+                    message = "delete: $path",
+                    sha = sha,
+                    branch = branch
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("فشل حذف الملف (${resp.code()})")
+            }
+        }
+    }
+
+    suspend fun updateExistingRepoFromZip(
+        project: ProjectEntity,
+        zipUri: Uri,
+        onStepProgress: (String) -> Unit
+    ): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = project.repoFullName.split("/")
+        if (parts.size != 2) {
+            return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        }
+        val owner = parts[0]
+        val repo = parts[1]
+        val branch = project.branch.ifBlank { "main" }
+        val auth = "Bearer $token"
+
+        runCatching {
+            onStepProgress("جاري قراءة ملفات التحديث من الهاتف...")
+            val rawFiles = readZipEntries(zipUri)
+            if (rawFiles.isEmpty()) {
+                throw IllegalStateException("ملف الـ ZIP فارغ أو لا يحتوي على ملفات صالحة.")
+            }
+
+            val refResp = gitHubApi.getBranchRef(auth, owner, repo, branch)
+            val headCommitSha = refResp.body()?.obj?.sha
+                ?: throw IllegalStateException("تعذّر الوصول إلى الفرع $branch")
+            val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
+
+            val entries = mutableListOf<GitTreeEntryDto>()
+            val totalFiles = rawFiles.size
+            var uploadedCount = 0
+            for ((path, bytes) in rawFiles) {
+                uploadedCount++
+                if (uploadedCount == 1 || uploadedCount % 5 == 0 || uploadedCount == totalFiles) {
+                    onStepProgress("جاري رفع التحديثات ($uploadedCount / $totalFiles)...")
+                }
+                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                val blobResp = gitHubApi.createBlob(auth, owner, repo, CreateBlobRequestDto(content = b64, encoding = "base64"))
+                val blobSha = blobResp.body()?.sha
+                    ?: throw IllegalStateException("فشل رفع الملف $path (${blobResp.code()})")
+                entries.add(GitTreeEntryDto(path = path, sha = blobSha))
+            }
+
+            onStepProgress("جاري حفظ التحديث وتشغيل البناء...")
+            val newTreeSha = gitHubApi.createTree(auth, owner, repo, CreateTreeRequestDto(baseTree = baseTreeSha, tree = entries)).body()?.sha
+                ?: throw IllegalStateException("فشل إنشاء شجرة التحديث")
+            val newCommitSha = gitHubApi.createCommit(
+                auth, owner, repo,
+                CreateCommitRequestDto(
+                    message = "update: project files uploaded via BuildBox",
+                    tree = newTreeSha,
+                    parents = listOf(headCommitSha)
+                )
+            ).body()?.sha ?: throw IllegalStateException("فشل إنشاء الـ Commit")
+
+            val updateRefResp = gitHubApi.updateBranchRef(auth, owner, repo, branch, UpdateRefRequestDto(sha = newCommitSha, force = true))
+            if (!updateRefResp.isSuccessful) {
+                throw IllegalStateException("فشل تحديث الفرع $branch (${updateRefResp.code()})")
+            }
+
+            val workflowKey = rawFiles.keys.firstOrNull {
+                it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+            }?.substringAfterLast("/") ?: "build.yml"
+
+            delay(1500L)
+            runCatching {
+                gitHubApi.dispatchWorkflow(auth, owner, repo, workflowKey, WorkflowDispatchRequestDto(ref = branch))
+            }
+
+            projectDao.upsert(project.copy(updatedAtMillis = System.currentTimeMillis()))
+            val nextRunNumber = (buildRunDao.observeAll().first().maxOfOrNull { it.runNumber } ?: 0) + 1
+            val runId = UUID.randomUUID().toString()
+            val newRun = BuildRunEntity(
+                id = runId,
+                projectId = project.id,
+                projectName = project.name,
+                repoFullName = project.repoFullName,
+                branch = branch,
+                versionName = project.versionName,
+                versionCode = project.versionCode,
+                buildType = project.buildType,
+                status = BuildStatus.RUNNING,
+                runNumber = nextRunNumber,
+                githubRunId = null,
+                commitSha = newCommitSha.take(7),
+                elapsedSeconds = 2,
+                progressPercent = 10,
+                currentStepIndex = 0,
+                artifactName = "${project.name.lowercase()}-update.apk",
+                artifactSizeMb = "قيد الانتظار",
+                artifactDownloadUrl = null,
+                errorHeadline = null,
+                errorDetail = null,
+                errorSuggestion = null,
+                logsText = "[00:01] تم رفع $totalFiles ملفاً محدثاً إلى ${project.repoFullName}
+[00:02] بانتظار خادم GitHub Actions...",
+                startedAtMillis = System.currentTimeMillis(),
+                finishedAtMillis = null,
+                iconKey = project.iconKey
+            )
+            buildRunDao.upsert(newRun)
+            startRealGitHubPolling(newRun, auth, owner, repo)
+            newRun
+        }
+    }
+
     suspend fun saveProject(project: ProjectEntity) = withContext(Dispatchers.IO) {
         projectDao.upsert(project)
     }
@@ -691,7 +995,7 @@ class BuildBoxRepository(
                         if (failedJobId != null) {
                             val fullLogs = fetchFullJobLogs(auth, owner, repo, failedJobId)
                             if (!fullLogs.isNullOrBlank()) {
-                                detailedLogs = fullLogs
+                                detailedLogs = logLines + "\n--- سجل البناء الكامل ---\n" + fullLogs
                             }
                         }
                     }

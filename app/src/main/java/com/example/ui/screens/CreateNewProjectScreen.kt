@@ -216,21 +216,32 @@ fun CreateNewProjectScreen(
                                 .widthIn(max = 520.dp)
                                 .testTag("create_repo_and_build_button")
                         )
+                        var showAdvancedCreate by remember { mutableStateOf(false) }
                         TextButton(
-                            onClick = onImportExistingRepo,
+                            onClick = { showAdvancedCreate = !showAdvancedCreate },
                             enabled = !uploadState.isUploading
                         ) {
                             Text(
-                                text = "أو استيراد مستودع موجود على GitHub",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                text = if (showAdvancedCreate) "إخفاء الخيارات المتقدمة" else "خيارات متقدمة",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
+                        }
+                        AnimatedVisibility(visible = showAdvancedCreate) {
+                            OutlinedButton(
+                                onClick = onImportExistingRepo,
+                                enabled = !uploadState.isUploading,
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp)
+                            ) {
+                                Text("استيراد مستودع موجود على GitHub")
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
