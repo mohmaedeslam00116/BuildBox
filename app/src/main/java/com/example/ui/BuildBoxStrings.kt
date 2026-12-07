@@ -69,7 +69,7 @@ fun stringsFor(isArabic: Boolean): BuildBoxStrings {
             totalBuilds = "إجمالي البناء",
             successRate = "نسبة النجاح",
             lastBuild = "آخر بناء",
-            startNewBuild = "ابدأ بناء جديد",
+            startNewBuild = "إنشاء وبناء مشروع",
             createProject = "إنشاء مشروع",
             recentBuilds = "عمليات البناء الأخيرة",
             seeAll = "عرض الكل",
@@ -86,7 +86,7 @@ fun stringsFor(isArabic: Boolean): BuildBoxStrings {
             keystoreManager = "إدارة المفاتيح",
             storageAndCache = "التخزين والذاكرة",
             aboutAndHelp = "حول ومساعدة",
-            disconnect = "فصل الحساب"
+            disconnect = "تسجيل الخروج"
         )
     }
 }

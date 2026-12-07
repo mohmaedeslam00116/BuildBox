@@ -16,11 +16,14 @@ import com.example.data.model.BuildOutputType
 import com.example.data.model.BuildStatus
 import com.example.data.model.GitHubRepoItem
 import com.example.data.model.GitHubUserProfile
+import com.example.data.model.LocalProjectZipInfo
+import com.example.data.model.OAuthDeviceFlowPrompt
 import com.example.data.model.ProjectFramework
 import com.example.data.remote.GitHubApiService
 import com.example.data.repository.BuildBoxRepository
 import com.example.data.workflow.WorkflowYamlGenerator
 import com.example.ui.theme.ThemeMode
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,21 +40,21 @@ data class WizardDraft(
     val framework: ProjectFramework = ProjectFramework.FLUTTER,
     val selectedRepo: GitHubRepoItem? = null,
     val branch: String = "main",
-    val appName: String = "MyShop App",
-    val packageName: String = "com.tariqdev.myshop",
-    val versionName: String = "1.4.2",
-    val versionCode: String = "15",
-    val buildType: BuildOutputType = BuildOutputType.RELEASE_APK,
-    val signApp: Boolean = true,
-    val keystoreName: String = "myshop-release.jks",
+    val appName: String = "تطبيق جديد",
+    val packageName: String = "com.buildbox.app",
+    val versionName: String = "1.0.0",
+    val versionCode: String = "1",
+    val buildType: BuildOutputType = BuildOutputType.DEBUG_APK,
+    val signApp: Boolean = false,
+    val keystoreName: String = "buildbox-upload.jks",
     val sdkVersion: String = "3.24.3 (stable)",
-    val envVars: String = "API_ENV=production",
+    val envVars: String = "",
     val autoGenerateWorkflow: Boolean = true,
     val manualYaml: String = "",
-    val iconKey: String = "storefront"
+    val iconKey: String = "flutter_dash"
 ) {
     fun toProjectEntity(): ProjectEntity {
-        val repoFull = selectedRepo?.fullName ?: "tariq-dev/myshop-app"
+        val repoFull = selectedRepo?.fullName ?: "owner/repo"
         return ProjectEntity(
             id = existingProjectId ?: UUID.randomUUID().toString(),
             name = appName.ifBlank { "BuildBox App" },
@@ -78,7 +81,7 @@ data class WizardDraft(
 data class RepoPickerUiState(
     val isLoading: Boolean = false,
     val repos: List<GitHubRepoItem> = emptyList(),
-    val branches: List<String> = listOf("main", "develop", "release/v1.4"),
+    val branches: List<String> = listOf("main", "develop"),
     val searchQuery: String = "",
     val error: String? = null,
     val tokenExpired: Boolean = false
@@ -86,6 +89,15 @@ data class RepoPickerUiState(
 
 data class AuthUiState(
     val isConnecting: Boolean = false,
+    val oauthPrompt: OAuthDeviceFlowPrompt? = null,
+    val errorMessage: String? = null
+)
+
+data class NewProjectUploadUiState(
+    val isInspecting: Boolean = false,
+    val isUploading: Boolean = false,
+    val progressMessage: String? = null,
+    val zipInfo: LocalProjectZipInfo? = null,
     val errorMessage: String? = null
 )
 
@@ -99,6 +111,8 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         gitHubApi = GitHubApiService.create()
     )
 
+    private var oauthPollingJob: Job? = null
+
     val hasCompletedOnboarding: StateFlow<Boolean?> = preferences.hasCompletedOnboarding
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -108,11 +122,17 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     val userProfile: StateFlow<GitHubUserProfile?> = preferences.userProfile
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val oauthClientId: StateFlow<String> = preferences.oauthClientId
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    val oauthScopes: StateFlow<String> = preferences.oauthScopes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
     val themeMode: StateFlow<ThemeMode> = preferences.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
 
     val isArabicRtl: StateFlow<Boolean> = preferences.isArabicRtl
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
     val notifyFinished: StateFlow<Boolean> = preferences.notifyBuildFinished
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -134,6 +154,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
 
     private val _repoPickerState = MutableStateFlow(RepoPickerUiState())
     val repoPickerState: StateFlow<RepoPickerUiState> = _repoPickerState.asStateFlow()
+
+    private val _newProjectUploadState = MutableStateFlow(NewProjectUploadUiState())
+    val newProjectUploadState: StateFlow<NewProjectUploadUiState> = _newProjectUploadState.asStateFlow()
 
     private val _wizardDraft = MutableStateFlow(WizardDraft())
     val wizardDraft: StateFlow<WizardDraft> = _wizardDraft.asStateFlow()
@@ -161,6 +184,49 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun startOAuthLogin(clientId: String, onSuccess: () -> Unit) {
+        oauthPollingJob?.cancel()
+        viewModelScope.launch {
+            _authState.value = AuthUiState(isConnecting = true)
+            val startRes = repository.startOAuthDeviceFlow(clientId)
+            startRes.fold(
+                onSuccess = { prompt ->
+                    _authState.value = AuthUiState(isConnecting = true, oauthPrompt = prompt)
+                    oauthPollingJob = viewModelScope.launch {
+                        val pollRes = repository.pollOAuthDeviceToken(prompt)
+                        pollRes.fold(
+                            onSuccess = {
+                                _authState.value = AuthUiState(isConnecting = false, oauthPrompt = null)
+                                loadRepositories()
+                                onSuccess()
+                            },
+                            onFailure = { err ->
+                                _authState.value = AuthUiState(
+                                    isConnecting = false,
+                                    oauthPrompt = null,
+                                    errorMessage = err.message ?: "فشل تسجيل الدخول عبر GitHub OAuth."
+                                )
+                            }
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _authState.value = AuthUiState(
+                        isConnecting = false,
+                        oauthPrompt = null,
+                        errorMessage = err.message ?: "تعذّر بدء مصادقة OAuth."
+                    )
+                }
+            )
+        }
+    }
+
+    fun cancelOAuthLogin() {
+        oauthPollingJob?.cancel()
+        oauthPollingJob = null
+        _authState.value = AuthUiState(isConnecting = false, oauthPrompt = null)
+    }
+
     fun connectWithToken(token: String, onSuccess: () -> Unit) {
         viewModelScope.launch {
             _authState.value = AuthUiState(isConnecting = true)
@@ -174,25 +240,16 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 onFailure = { err ->
                     _authState.value = AuthUiState(
                         isConnecting = false,
-                        errorMessage = err.message ?: "Unable to connect to GitHub."
+                        errorMessage = err.message ?: "تعذّر الاتصال بحساب GitHub."
                     )
                 }
             )
         }
     }
 
-    fun enterDemoWorkspace(onSuccess: () -> Unit) {
-        viewModelScope.launch {
-            _authState.value = AuthUiState(isConnecting = true)
-            repository.enableDemoWorkspace()
-            _authState.value = AuthUiState(isConnecting = false)
-            loadRepositories()
-            onSuccess()
-        }
-    }
-
     fun disconnectGitHub(onDone: () -> Unit) {
         viewModelScope.launch {
+            oauthPollingJob?.cancel()
             repository.disconnectGitHub()
             onDone()
         }
@@ -203,9 +260,81 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startNewWizard() {
-        val selectedKeystore = keystores.value.firstOrNull { it.isSelected }?.fileName ?: "myshop-release.jks"
+        val selectedKeystore = keystores.value.firstOrNull { it.isSelected }?.fileName ?: "buildbox-upload.jks"
         _wizardDraft.value = WizardDraft(keystoreName = selectedKeystore)
-        loadRepositories()
+        _newProjectUploadState.value = NewProjectUploadUiState()
+    }
+
+    fun inspectSelectedZip(uri: Uri) {
+        viewModelScope.launch {
+            _newProjectUploadState.update { it.copy(isInspecting = true, errorMessage = null) }
+            val result = repository.inspectProjectZip(uri)
+            result.fold(
+                onSuccess = { info ->
+                    _newProjectUploadState.value = NewProjectUploadUiState(
+                        isInspecting = false,
+                        zipInfo = info
+                    )
+                    _wizardDraft.update { it.copy(framework = info.detectedFramework) }
+                },
+                onFailure = { err ->
+                    _newProjectUploadState.value = NewProjectUploadUiState(
+                        isInspecting = false,
+                        errorMessage = err.message ?: "تعذّر فحص ملف المشروع."
+                    )
+                }
+            )
+        }
+    }
+
+    fun createNewRepoAndBuild(
+        repoName: String,
+        description: String,
+        isPrivate: Boolean,
+        framework: ProjectFramework,
+        buildType: BuildOutputType,
+        useExistingWorkflowIfPresent: Boolean,
+        onStarted: (BuildRunEntity) -> Unit
+    ) {
+        val zipInfo = _newProjectUploadState.value.zipInfo
+        if (zipInfo == null) {
+            _newProjectUploadState.update { it.copy(errorMessage = "يرجى اختيار ملف مشروع (.zip) من هاتفك أولاً.") }
+            return
+        }
+        viewModelScope.launch {
+            _newProjectUploadState.update {
+                it.copy(isUploading = true, errorMessage = null, progressMessage = "جاري التحضير...")
+            }
+            val result = repository.createRepoUploadAndBuild(
+                zipUri = Uri.parse(zipInfo.uriString),
+                repoName = repoName,
+                description = description,
+                isPrivate = isPrivate,
+                framework = framework,
+                buildType = buildType,
+                useExistingWorkflowIfPresent = useExistingWorkflowIfPresent,
+                onStepProgress = { msg ->
+                    _newProjectUploadState.update { it.copy(progressMessage = msg) }
+                }
+            )
+            result.fold(
+                onSuccess = { run ->
+                    _newProjectUploadState.update { it.copy(isUploading = false, progressMessage = null) }
+                    _selectedProjectId.value = run.projectId
+                    _activeBuildRunId.value = run.id
+                    onStarted(run)
+                },
+                onFailure = { err ->
+                    _newProjectUploadState.update {
+                        it.copy(
+                            isUploading = false,
+                            progressMessage = null,
+                            errorMessage = err.message ?: "فشل إنشاء المستودع وبدء البناء."
+                        )
+                    }
+                }
+            )
+        }
     }
 
     fun openProjectConfigInWizard(project: ProjectEntity) {
@@ -214,7 +343,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             name = project.repoFullName.substringAfterLast("/"),
             isPrivate = true,
             language = if (project.framework == ProjectFramework.FLUTTER) "Dart" else "Kotlin",
-            updatedLabel = "Synced",
+            updatedLabel = "متزامن",
             defaultBranch = project.branch,
             branches = listOf(project.branch, "main", "develop").distinct()
         )
@@ -243,13 +372,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             it.copy(
                 framework = framework,
                 sdkVersion = framework.defaultSdk,
-                iconKey = when (framework) {
-                    ProjectFramework.FLUTTER -> "flutter_dash"
-                    ProjectFramework.REACT_NATIVE -> "javascript"
-                    ProjectFramework.KOTLIN_NATIVE -> "android"
-                    ProjectFramework.CAPACITOR -> "language"
-                    ProjectFramework.CUSTOM_REPO -> "cloud_download"
-                }
+                iconKey = framework.iconKey
             )
         }
     }
@@ -278,7 +401,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     _repoPickerState.update {
                         it.copy(
                             isLoading = false,
-                            error = if (expired) "GitHub token expired" else (err.message ?: "Failed to load repositories"),
+                            error = if (expired) "انتهت صلاحية جلسة GitHub" else (err.message ?: "فشل جلب المستودعات"),
                             tokenExpired = expired
                         )
                     }
@@ -379,7 +502,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     onStarted(run)
                 },
                 onFailure = { err ->
-                    _actionError.value = err.message ?: "Failed to start build."
+                    _actionError.value = err.message ?: "فشل بدء البناء."
                 }
             )
         }
@@ -395,7 +518,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     onStarted(run)
                 },
                 onFailure = { err ->
-                    _actionError.value = err.message ?: "Failed to trigger build."
+                    _actionError.value = err.message ?: "فشل تشغيل البناء."
                 }
             )
         }
@@ -414,8 +537,8 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     versionName = buildRun.versionName,
                     versionCode = buildRun.versionCode + 1,
                     buildType = buildRun.buildType,
-                    signApp = true,
-                    keystoreName = keystores.value.firstOrNull { it.isSelected }?.fileName ?: "myshop-release.jks",
+                    signApp = false,
+                    keystoreName = keystores.value.firstOrNull { it.isSelected }?.fileName ?: "buildbox-upload.jks",
                     sdkVersion = "3.24.3 (stable)",
                     envVars = "",
                     autoBuildOnPush = true,
@@ -431,7 +554,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     onStarted(run)
                 },
                 onFailure = { err ->
-                    _actionError.value = err.message ?: "Retry failed."
+                    _actionError.value = err.message ?: "فشل إعادة البناء."
                 }
             )
         }
@@ -472,7 +595,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     onCreated()
                 },
                 onFailure = { err ->
-                    _actionError.value = err.message ?: "Failed to create keystore."
+                    _actionError.value = err.message ?: "فشل إنشاء ملف Keystore."
                 }
             )
         }
@@ -489,7 +612,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         val ctx = getApplication<Application>()
         val path = keystore.filePath
         if (path.isNullOrBlank() || !File(path).exists()) {
-            Toast.makeText(ctx, "Keystore saved in app vault: ${keystore.fileName}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "المفتاح محفوظ في خزنة التطبيق: ${keystore.fileName}", Toast.LENGTH_SHORT).show()
             return
         }
         runCatching {
@@ -499,38 +622,44 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            ctx.startActivity(Intent.createChooser(intent, "Export ${keystore.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ctx.startActivity(Intent.createChooser(intent, "تصدير ${keystore.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
-            Toast.makeText(ctx, "Exported to ${keystore.fileName}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "تعذّر تصدير ${keystore.fileName}", Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun downloadOrShareArtifact(buildRun: BuildRunEntity, isShare: Boolean) {
+    fun downloadOrShareArtifact(buildRun: BuildRunEntity, isShare: Boolean, installAfterDownload: Boolean = false) {
         val ctx = getApplication<Application>()
         viewModelScope.launch {
-            val url = buildRun.artifactDownloadUrl
-            if (!url.isNullOrBlank() && !isShare) {
-                runCatching {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    ctx.startActivity(intent)
-                }
-                return@launch
-            }
-            val file = repository.createArtifactPreviewFile(buildRun)
-            if (isShare) {
-                runCatching {
+            Toast.makeText(ctx, "جاري تنزيل الحزمة من GitHub...", Toast.LENGTH_SHORT).show()
+            val res = repository.downloadAndExtractArtifact(buildRun)
+            res.fold(
+                onSuccess = { file ->
                     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "*/*"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        putExtra(Intent.EXTRA_TEXT, "BuildBox ${buildRun.projectName} v${buildRun.versionName} (${buildRun.artifactName})")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (isShare) {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_TEXT, "تطبيق ${buildRun.projectName} (${file.name})")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        ctx.startActivity(Intent.createChooser(shareIntent, "مشاركة ${file.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } else if (installAfterDownload && file.name.endsWith(".apk")) {
+                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        runCatching { ctx.startActivity(installIntent) }.onFailure {
+                            _actionError.value = "تعذّر فتح المثبت. تم حفظ الملف في: ${file.name}"
+                        }
+                    } else {
+                        Toast.makeText(ctx, "تم تنزيل ${file.name} بنجاح", Toast.LENGTH_LONG).show()
                     }
-                    ctx.startActivity(Intent.createChooser(shareIntent, "Share ${buildRun.artifactName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                },
+                onFailure = { err ->
+                    _actionError.value = err.message ?: "فشل تنزيل الحزمة من GitHub."
                 }
-            } else {
-                Toast.makeText(ctx, "Saved ${buildRun.artifactName} (${buildRun.artifactSizeMb})", Toast.LENGTH_SHORT).show()
-            }
+            )
         }
     }
 
@@ -570,11 +699,11 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         val rate = if (finished == 0) 100 else ((successCount * 100f) / finished).toInt()
         val latest = runs.firstOrNull()
         val lastLabel = when {
-            latest == null -> "None"
-            latest.status == BuildStatus.RUNNING -> "Running"
+            latest == null -> "لا يوجد"
+            latest.status == BuildStatus.RUNNING -> "قيد التشغيل"
             else -> {
                 val mins = ((System.currentTimeMillis() - latest.startedAtMillis) / 60_000L).coerceAtLeast(1)
-                if (mins < 60) "${mins}m ago" else if (mins < 1440) "${mins / 60}h ago" else "${mins / 1440}d ago"
+                if (mins < 60) "منذ $mins د" else if (mins < 1440) "منذ ${mins / 60} س" else "منذ ${mins / 1440} ي"
             }
         }
         return Triple(total, rate, lastLabel)

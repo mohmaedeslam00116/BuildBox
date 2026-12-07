@@ -102,7 +102,7 @@ fun SelectRepositoryBranchScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         PrimaryPillButton(
-                            text = "Continue",
+                            text = "متابعة",
                             trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
                             onClick = onContinue,
                             enabled = selectedRepo != null || repoState.repos.isEmpty(),
@@ -130,7 +130,7 @@ fun SelectRepositoryBranchScreen(
             ) {
                 WizardStepHeader(
                     step = 2,
-                    title = "Select Repository & Branch",
+                    title = "اختر المستودع والفرع",
                     onBack = onBack
                 )
 
@@ -149,14 +149,14 @@ fun SelectRepositoryBranchScreen(
                                 .testTag("repo_search_input"),
                             placeholder = {
                                 Text(
-                                    text = "Search your GitHub repositories...",
+                                    text = "ابحث في مستودعاتك على GitHub...",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Rounded.Search,
-                                    contentDescription = "Search repositories",
+                                    contentDescription = "بحث المستودعات",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             },
@@ -200,7 +200,7 @@ fun SelectRepositoryBranchScreen(
                                     ) {
                                         Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.size(8.dp))
-                                        Text(if (repoState.tokenExpired) "Reconnect GitHub" else "Retry")
+                                        Text(if (repoState.tokenExpired) "إعادة ربط GitHub" else "إعادة المحاولة")
                                     }
                                 }
                             }
@@ -242,7 +242,7 @@ fun SelectRepositoryBranchScreen(
                                                 else MaterialTheme.colorScheme.secondaryContainer
                                             ) {
                                                 Text(
-                                                    text = if (repo.isPrivate) "Private" else "Public",
+                                                    text = if (repo.isPrivate) "خاص" else "عام",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = if (repo.isPrivate) MaterialTheme.colorScheme.onSurfaceVariant
                                                     else MaterialTheme.colorScheme.onSecondaryContainer,

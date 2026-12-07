@@ -71,6 +71,7 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
     val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val isAuthenticated by viewModel.isAuthenticated.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+    val oauthClientId by viewModel.oauthClientId.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val isArabicRtl by viewModel.isArabicRtl.collectAsStateWithLifecycle()
     val notifyFinished by viewModel.notifyFinished.collectAsStateWithLifecycle()
@@ -80,6 +81,7 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
     val keystores by viewModel.keystores.collectAsStateWithLifecycle()
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val repoPickerState by viewModel.repoPickerState.collectAsStateWithLifecycle()
+    val newProjectUploadState by viewModel.newProjectUploadState.collectAsStateWithLifecycle()
     val wizardDraft by viewModel.wizardDraft.collectAsStateWithLifecycle()
     val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
     val activeBuildRun by viewModel.activeBuildRun.collectAsStateWithLifecycle()
@@ -165,15 +167,17 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
             composable(BuildBoxRoutes.CONNECT_GITHUB) {
                 ConnectGitHubScreen(
                     authState = authState,
-                    onConnectWithToken = { token ->
-                        viewModel.connectWithToken(token) {
+                    savedClientId = oauthClientId,
+                    onStartOAuth = { clientId ->
+                        viewModel.startOAuthLogin(clientId) {
                             navController.navigate(BuildBoxRoutes.HOME) {
                                 popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
                             }
                         }
                     },
-                    onContinueDemoWorkspace = {
-                        viewModel.enterDemoWorkspace {
+                    onCancelOAuth = { viewModel.cancelOAuthLogin() },
+                    onConnectWithToken = { token ->
+                        viewModel.connectWithToken(token) {
                             navController.navigate(BuildBoxRoutes.HOME) {
                                 popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
                             }
@@ -203,13 +207,29 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
 
             composable(BuildBoxRoutes.CREATE_PROJECT) {
                 CreateNewProjectScreen(
+                    uploadState = newProjectUploadState,
                     selectedFramework = wizardDraft.framework,
                     onSelectFramework = viewModel::selectFramework,
-                    onBack = { navController.popBackStack() },
-                    onContinue = {
+                    onPickZipUri = viewModel::inspectSelectedZip,
+                    onCreateRepoAndBuild = { repoName, description, isPrivate, framework, buildType, useExistingWorkflow ->
+                        viewModel.createNewRepoAndBuild(
+                            repoName = repoName,
+                            description = description,
+                            isPrivate = isPrivate,
+                            framework = framework,
+                            buildType = buildType,
+                            useExistingWorkflowIfPresent = useExistingWorkflow
+                        ) {
+                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {
+                                popUpTo(BuildBoxRoutes.HOME)
+                            }
+                        }
+                    },
+                    onImportExistingRepo = {
                         viewModel.loadRepositories()
                         navController.navigate(BuildBoxRoutes.SELECT_REPO)
-                    }
+                    },
+                    onBack = { navController.popBackStack() }
                 )
             }
 
@@ -253,7 +273,7 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
                         navController.navigate(BuildBoxRoutes.WORKFLOW_PREVIEW)
                     },
                     onStartBuild = {
-                        viewModel.triggerBuildFromWizard(commitWorkflow = false) { run ->
+                        viewModel.triggerBuildFromWizard(commitWorkflow = true) { _ ->
                             navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {
                                 popUpTo(BuildBoxRoutes.HOME)
                             }
@@ -313,8 +333,8 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
             composable(BuildBoxRoutes.BUILD_SUCCESS) {
                 BuildSuccessScreen(
                     buildRun = activeBuildRun,
-                    onDownloadArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false) },
-                    onInstallArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false) },
+                    onDownloadArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = false) },
+                    onInstallArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = true) },
                     onShareArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = true) },
                     onRerunBuild = { run ->
                         viewModel.rerunBuild(run) {

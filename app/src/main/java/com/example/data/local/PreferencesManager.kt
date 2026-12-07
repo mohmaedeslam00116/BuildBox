@@ -7,7 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.data.model.BuildBoxAssets
+import com.example.BuildConfig
 import com.example.data.model.GitHubUserProfile
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -19,7 +19,6 @@ class PreferencesManager(private val context: Context) {
     private object Keys {
         val ENCRYPTED_PAT = stringPreferencesKey("encrypted_pat")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
-        val IS_DEMO_MODE = booleanPreferencesKey("is_demo_mode")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val IS_ARABIC_RTL = booleanPreferencesKey("is_arabic_rtl")
         val NOTIFY_FINISHED = booleanPreferencesKey("notify_finished")
@@ -27,14 +26,12 @@ class PreferencesManager(private val context: Context) {
         val USER_LOGIN = stringPreferencesKey("user_login")
         val USER_NAME = stringPreferencesKey("user_name")
         val USER_AVATAR = stringPreferencesKey("user_avatar")
+        val OAUTH_CLIENT_ID = stringPreferencesKey("oauth_client_id")
+        val OAUTH_SCOPES = stringPreferencesKey("oauth_scopes")
     }
 
     val hasCompletedOnboarding: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.ONBOARDING_DONE] ?: false
-    }
-
-    val isDemoMode: Flow<Boolean> = context.dataStore.data.map {
-        it[Keys.IS_DEMO_MODE] ?: false
     }
 
     val tokenFlow: Flow<String?> = context.dataStore.data.map { prefs ->
@@ -42,7 +39,7 @@ class PreferencesManager(private val context: Context) {
     }
 
     val isAuthenticated: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        !prefs[Keys.ENCRYPTED_PAT].isNullOrBlank() || (prefs[Keys.IS_DEMO_MODE] == true)
+        !prefs[Keys.ENCRYPTED_PAT].isNullOrBlank()
     }
 
     val themeMode: Flow<ThemeMode> = context.dataStore.data.map { prefs ->
@@ -51,7 +48,7 @@ class PreferencesManager(private val context: Context) {
     }
 
     val isArabicRtl: Flow<Boolean> = context.dataStore.data.map {
-        it[Keys.IS_ARABIC_RTL] ?: false
+        it[Keys.IS_ARABIC_RTL] ?: true
     }
 
     val notifyBuildFinished: Flow<Boolean> = context.dataStore.data.map {
@@ -62,17 +59,24 @@ class PreferencesManager(private val context: Context) {
         it[Keys.NOTIFY_FAILED] ?: true
     }
 
+    val oauthClientId: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.OAUTH_CLIENT_ID]?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_OAUTH_CLIENT_ID
+    }
+
+    val oauthScopes: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.OAUTH_SCOPES] ?: ""
+    }
+
     val userProfile: Flow<GitHubUserProfile?> = context.dataStore.data.map { prefs ->
-        val isDemo = prefs[Keys.IS_DEMO_MODE] ?: false
         val login = prefs[Keys.USER_LOGIN]
-        if (!isDemo && login.isNullOrBlank()) {
+        if (login.isNullOrBlank()) {
             null
         } else {
             GitHubUserProfile(
-                login = login ?: "tariq-dev",
-                name = prefs[Keys.USER_NAME] ?: "Tariq Al-Mansoor",
-                avatarUrl = prefs[Keys.USER_AVATAR] ?: BuildBoxAssets.AVATAR_DEV,
-                isDemo = isDemo
+                login = login,
+                name = prefs[Keys.USER_NAME] ?: login,
+                avatarUrl = prefs[Keys.USER_AVATAR] ?: "",
+                isDemo = false
             )
         }
     }
@@ -81,34 +85,32 @@ class PreferencesManager(private val context: Context) {
         context.dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
     }
 
-    suspend fun saveGitHubSession(token: String, profile: GitHubUserProfile) {
+    suspend fun saveOAuthClientId(clientId: String) {
+        context.dataStore.edit { it[Keys.OAUTH_CLIENT_ID] = clientId.trim() }
+    }
+
+    suspend fun saveGitHubSession(
+        token: String,
+        profile: GitHubUserProfile,
+        scopes: String = "repo, workflow, user, delete_repo"
+    ) {
         val encrypted = TokenCryptoManager.encrypt(token)
         context.dataStore.edit { prefs ->
             prefs[Keys.ENCRYPTED_PAT] = encrypted
-            prefs[Keys.IS_DEMO_MODE] = false
             prefs[Keys.USER_LOGIN] = profile.login
             prefs[Keys.USER_NAME] = profile.name
             prefs[Keys.USER_AVATAR] = profile.avatarUrl
-        }
-    }
-
-    suspend fun enableDemoSession() {
-        context.dataStore.edit { prefs ->
-            prefs.remove(Keys.ENCRYPTED_PAT)
-            prefs[Keys.IS_DEMO_MODE] = true
-            prefs[Keys.USER_LOGIN] = "tariq-dev"
-            prefs[Keys.USER_NAME] = "Tariq Al-Mansoor"
-            prefs[Keys.USER_AVATAR] = BuildBoxAssets.AVATAR_DEV
+            prefs[Keys.OAUTH_SCOPES] = scopes
         }
     }
 
     suspend fun clearSession() {
         context.dataStore.edit { prefs ->
             prefs.remove(Keys.ENCRYPTED_PAT)
-            prefs[Keys.IS_DEMO_MODE] = false
             prefs.remove(Keys.USER_LOGIN)
             prefs.remove(Keys.USER_NAME)
             prefs.remove(Keys.USER_AVATAR)
+            prefs.remove(Keys.OAUTH_SCOPES)
         }
     }
 

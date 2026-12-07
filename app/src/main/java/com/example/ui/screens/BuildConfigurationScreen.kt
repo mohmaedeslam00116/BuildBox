@@ -124,7 +124,7 @@ fun BuildConfigurationScreen(
                             )
                         }
                         PrimaryPillButton(
-                            text = "Start Build",
+                            text = "بدء البناء",
                             leadingIcon = Icons.Rounded.PlayArrow,
                             onClick = onStartBuild,
                             modifier = Modifier
@@ -151,7 +151,7 @@ fun BuildConfigurationScreen(
             ) {
                 WizardStepHeader(
                     step = 3,
-                    title = "Build Configuration",
+                    title = "إعدادات البناء",
                     onBack = onBack
                 )
 
@@ -190,7 +190,7 @@ fun BuildConfigurationScreen(
                                         ) {
                                             ProjectIconBadge(iconKey = draft.iconKey, size = 34.dp)
                                             Text(
-                                                text = "Edit",
+                                                text = "تعديل",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
@@ -202,7 +202,7 @@ fun BuildConfigurationScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "App name",
+                                            text = "اسم التطبيق",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -225,7 +225,7 @@ fun BuildConfigurationScreen(
 
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "Package name",
+                                        text = "معرف الحزمة (Package)",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -255,7 +255,7 @@ fun BuildConfigurationScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "Version name",
+                                            text = "اسم الإصدار",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -278,7 +278,7 @@ fun BuildConfigurationScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "Version code",
+                                            text = "رقم الإصدار",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -443,7 +443,7 @@ fun BuildConfigurationScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Advanced options",
+                                        text = "خيارات متقدمة",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -461,7 +461,7 @@ fun BuildConfigurationScreen(
                                     ) {
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(
-                                                text = "SDK version",
+                                                text = "إصدار SDK",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
@@ -483,7 +483,7 @@ fun BuildConfigurationScreen(
                                         }
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(
-                                                text = "Environment variables",
+                                                text = "متغيرات البيئة",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )

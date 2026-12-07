@@ -79,28 +79,28 @@ fun EmptyErrorStatesScreen(
         EmptyErrorStateKind.NO_PROJECTS -> StatePreviewSpec(
             imageUrl = BuildBoxAssets.ILLUST_EMPTY_STATE,
             badgeIcon = Icons.Rounded.Inventory2,
-            badgeLabel = "Empty Workspace",
-            title = "No projects yet",
-            description = "Pick a beginner-friendly template or connect a GitHub repository to build your first APK.",
-            ctaLabel = "Create First Project",
+            badgeLabel = "مساحة عمل فارغة",
+            title = "لا توجد مشاريع بعد",
+            description = "ارفع مشروعك الجديد أو اربط مستودع GitHub لبناء أول APK.",
+            ctaLabel = "إنشاء أول مشروع",
             ctaIcon = Icons.Rounded.Add
         )
         EmptyErrorStateKind.NO_INTERNET -> StatePreviewSpec(
             imageUrl = BuildBoxAssets.ILLUST_EMPTY_STATE,
             badgeIcon = Icons.Rounded.WifiOff,
-            badgeLabel = "Offline",
-            title = "No internet connection",
-            description = "BuildBox needs a connection to trigger GitHub Actions and download your APK.",
-            ctaLabel = "Try Again",
+            badgeLabel = "غير متصل",
+            title = "لا يوجد اتصال بالإنترنت",
+            description = "يحتاج BuildBox للإنترنت لتشغيل GitHub Actions وتنزيل ملف APK.",
+            ctaLabel = "إعادة المحاولة",
             ctaIcon = Icons.Rounded.Refresh
         )
         EmptyErrorStateKind.TOKEN_EXPIRED -> StatePreviewSpec(
             imageUrl = BuildBoxAssets.ILLUST_BUILD_FAILED,
             badgeIcon = Icons.Rounded.KeyOff,
-            badgeLabel = "Session Expired",
-            title = "GitHub token expired",
+            badgeLabel = "انتهت الجلسة",
+            title = "انتهت صلاحية جلسة GitHub",
             description = "Your Personal Access Token is no longer valid. Reconnect your account to continue building.",
-            ctaLabel = "Reconnect GitHub",
+            ctaLabel = "إعادة ربط GitHub",
             ctaIcon = Icons.AutoMirrored.Rounded.Login
         )
     }
@@ -130,7 +130,7 @@ fun EmptyErrorStatesScreen(
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "رجوع",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }

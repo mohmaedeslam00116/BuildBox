@@ -75,12 +75,12 @@ import com.example.ui.theme.SemanticDanger
 import com.example.ui.theme.SemanticWarning
 
 private val buildStepLabels = listOf(
-    "Queued" to "4s",
-    "Setting up environment" to "18s",
-    "Installing dependencies" to "32s",
-    "Compiling" to "48s",
-    "Signing" to "14s",
-    "Uploading artifact" to "8s"
+    "في الانتظار" to "4s",
+    "تجهيز بيئة البناء" to "18s",
+    "تثبيت المكتبات" to "32s",
+    "ترجمة الكود والبناء" to "48s",
+    "توقيع الحزمة" to "14s",
+    "رفع ملف APK" to "8s"
 )
 
 @Composable
@@ -189,7 +189,7 @@ fun BuildInProgressScreen(
                         IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = "رجوع",
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -267,9 +267,9 @@ fun BuildInProgressScreen(
                                     )
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    val stepName = buildStepLabels.getOrNull(run?.currentStepIndex ?: 3)?.first ?: "Compiling"
+                                    val stepName = buildStepLabels.getOrNull(run?.currentStepIndex ?: 3)?.first ?: "ترجمة الكود والبناء"
                                     Text(
-                                        text = if (stepName == "Compiling") "Compiling Android APK..." else "$stepName...",
+                                        text = if (stepName == "ترجمة الكود والبناء") "Compiling Android APK..." else "$stepName...",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )

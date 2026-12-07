@@ -234,25 +234,25 @@ fun BuildStatusBadge(status: BuildStatus) {
             extended.successBg,
             extended.onSuccessBg,
             Icons.Rounded.CheckCircle,
-            "Success"
+            "ناجح"
         )
         BuildStatus.RUNNING -> Quad(
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer,
             Icons.Rounded.Sync,
-            "Building"
+            "جاري البناء"
         )
         BuildStatus.FAILED -> Quad(
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.onErrorContainer,
             Icons.Rounded.Error,
-            "Failed"
+            "فشل"
         )
         BuildStatus.CANCELLED -> Quad(
             extended.surfaceContainer,
             MaterialTheme.colorScheme.onSurfaceVariant,
             Icons.Rounded.Error,
-            "Cancelled"
+            "ملغى"
         )
     }
 
@@ -422,7 +422,7 @@ fun WizardStepHeader(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = "رجوع",
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -431,7 +431,7 @@ fun WizardStepHeader(
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Text(
-                    text = "Step $step of $totalSteps",
+                    text = "الخطوة $step من $totalSteps",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)

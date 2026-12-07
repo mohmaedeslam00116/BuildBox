@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,10 +27,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -59,8 +61,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.AuthUiState
 import com.example.ui.components.BuildBoxCard
@@ -73,14 +78,17 @@ import com.example.ui.theme.CodeTypography
 @Composable
 fun ConnectGitHubScreen(
     authState: AuthUiState,
+    savedClientId: String,
+    onStartOAuth: (String) -> Unit,
+    onCancelOAuth: () -> Unit,
     onConnectWithToken: (String) -> Unit,
-    onContinueDemoWorkspace: () -> Unit,
     onClearError: () -> Unit
 ) {
+    var clientIdInput by remember(savedClientId) { mutableStateOf(savedClientId) }
     var tokenInput by remember { mutableStateOf("") }
     var showToken by remember { mutableStateOf(false) }
+    var showOAuthSetupSheet by remember { mutableStateOf(false) }
     var showHelpSheet by remember { mutableStateOf(false) }
-    var showGitHubOptionsSheet by remember { mutableStateOf(false) }
 
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -102,7 +110,7 @@ fun ConnectGitHubScreen(
                 .padding(horizontal = 16.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 // Brand Header
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     BuildBoxLogoMark(
@@ -111,23 +119,57 @@ fun ConnectGitHubScreen(
                         containerColor = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "Connect your GitHub",
+                        text = "ربط حساب GitHub",
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "BuildBox uses GitHub Actions to compile your Android apps for free in the cloud.",
+                        text = "يستخدم BuildBox مصادقة GitHub OAuth بصلاحيات كاملة لإنشاء مستودعاتك، رفع ملفات مشاريعك، وبناء تطبيقات أندرويد مجاناً.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                // Continue with GitHub Button
+                // Granted Scopes Badge
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VerifiedUser,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "الصلاحيات المطلوبة: repo · workflow · user · delete_repo (صلاحيات كاملة لإدارة المستودعات والبناء)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                // Real GitHub OAuth Button
                 Button(
-                    onClick = { showGitHubOptionsSheet = true },
+                    onClick = {
+                        if (clientIdInput.isNotBlank()) {
+                            onStartOAuth(clientIdInput)
+                        } else {
+                            showOAuthSetupSheet = true
+                        }
+                    },
+                    enabled = !authState.isConnecting,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(54.dp)
                         .testTag("continue_with_github_button"),
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -139,8 +181,19 @@ fun ConnectGitHubScreen(
                     GitHubOctocatIcon(color = extended.surfaceLowest, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = "Continue with GitHub",
+                        text = "تسجيل الدخول عبر GitHub OAuth",
                         style = MaterialTheme.typography.labelLarge
+                    )
+                }
+
+                TextButton(
+                    onClick = { showOAuthSetupSheet = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text(
+                        text = if (clientIdInput.isBlank()) "إعداد معرف تطبيق OAuth (Client ID)" else "تعديل معرف OAuth (${clientIdInput.take(8)}...)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -152,21 +205,21 @@ fun ConnectGitHubScreen(
                 ) {
                     HorizontalDivider(modifier = Modifier.weight(1f), color = extended.outlineVariant)
                     Text(
-                        text = "or",
+                        text = "أو باستخدام رمز وصول",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider(modifier = Modifier.weight(1f), color = extended.outlineVariant)
                 }
 
-                // Personal Access Token Card
+                // Optional Personal Access Token Card
                 BuildBoxCard {
                     Column(
                         modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
-                            text = "Personal Access Token",
+                            text = "رمز الوصول الشخصي (اختياري)",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -191,7 +244,7 @@ fun ConnectGitHubScreen(
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Rounded.Key,
-                                    contentDescription = "Token key",
+                                    contentDescription = "رمز الوصول",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             },
@@ -200,7 +253,7 @@ fun ConnectGitHubScreen(
                                     IconButton(onClick = { showToken = !showToken }) {
                                         Icon(
                                             imageVector = if (showToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                            contentDescription = "Toggle token visibility"
+                                            contentDescription = "إظهار أو إخفاء الرمز"
                                         )
                                     }
                                     IconButton(
@@ -214,7 +267,7 @@ fun ConnectGitHubScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ContentPaste,
-                                            contentDescription = "Paste token",
+                                            contentDescription = "لصق الرمز",
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
@@ -257,7 +310,7 @@ fun ConnectGitHubScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "How do I get a token?",
+                                text = "كيف أحصل على رمز بصلاحيات كاملة؟",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -272,7 +325,7 @@ fun ConnectGitHubScreen(
                                 .testTag("connect_with_token_button"),
                             shape = RoundedCornerShape(28.dp)
                         ) {
-                            if (authState.isConnecting) {
+                            if (authState.isConnecting && authState.oauthPrompt == null) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
                                     color = MaterialTheme.colorScheme.onPrimary,
@@ -281,7 +334,7 @@ fun ConnectGitHubScreen(
                                 Spacer(modifier = Modifier.width(10.dp))
                             }
                             Text(
-                                text = if (authState.isConnecting) "Verifying..." else "Connect with Token",
+                                text = if (authState.isConnecting && authState.oauthPrompt == null) "جاري التحقق..." else "الاتصال بالرمز",
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
@@ -310,11 +363,155 @@ fun ConnectGitHubScreen(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Your token is stored encrypted on your device only. BuildBox never uploads your credentials.",
+                        text = "يتم حفظ بيانات الاعتماد مشفرة على جهازك فقط. لا يرفع BuildBox مفاتيحك إلى أي خادم خارجي.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        }
+    }
+
+    // Active OAuth Device Flow Modal
+    val oauthPrompt = authState.oauthPrompt
+    if (oauthPrompt != null) {
+        ModalBottomSheet(onDismissRequest = onCancelOAuth) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = "تأكيد الدخول عبر GitHub OAuth",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "انسخ هذا الرمز ثم افتح صفحة GitHub وأدخله للموافقة على الصلاحيات الكاملة:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = extended.surfaceLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = oauthPrompt.userCode,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        IconButton(onClick = {
+                            clipboard.setText(AnnotatedString(oauthPrompt.userCode))
+                            Toast.makeText(context, "تم نسخ الرمز ${oauthPrompt.userCode}", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "نسخ الرمز",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+                PrimaryPillButton(
+                    text = "نسخ الرمز وفتح GitHub",
+                    trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    onClick = {
+                        clipboard.setText(AnnotatedString(oauthPrompt.userCode))
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(oauthPrompt.verificationUri))
+                            context.startActivity(intent)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = "بانتظار موافقتك في المتصفح...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(
+                    onClick = onCancelOAuth,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp)
+                ) {
+                    Text("إلغاء")
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+
+    // OAuth Client ID Setup Sheet
+    if (showOAuthSetupSheet) {
+        ModalBottomSheet(onDismissRequest = { showOAuthSetupSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "إعداد GitHub OAuth App",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "1. أنشئ تطبيق OAuth مجاناً من إعدادات GitHub.\n2. فعّل خيار (Enable Device Flow) داخل إعدادات التطبيق.\n3. انسخ Client ID وضعه هنا:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = clientIdInput,
+                    onValueChange = { clientIdInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("GitHub OAuth Client ID") },
+                    placeholder = { Text("Ov23li...", style = CodeTypography.CodeMedium) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+                PrimaryPillButton(
+                    text = "بدء تسجيل الدخول عبر OAuth",
+                    onClick = {
+                        showOAuthSetupSheet = false
+                        onStartOAuth(clientIdInput)
+                    },
+                    enabled = clientIdInput.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            val intent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://github.com/settings/applications/new")
+                            )
+                            context.startActivity(intent)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp)
+                ) {
+                    Icon(imageVector = Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("فتح صفحة إنشاء OAuth App في GitHub")
+                }
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -328,23 +525,23 @@ fun ConnectGitHubScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Create a GitHub Token",
+                    text = "إنشاء رمز وصول بصلاحيات كاملة",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "1. Open GitHub Settings -> Developer settings -> Personal access tokens (classic).\n2. Select 'repo' and 'workflow' scopes.\n3. Copy the generated ghp_ token and paste it into BuildBox.",
+                    text = "1. افتح صفحة الرموز في GitHub.\n2. اختر الصلاحيات: repo و workflow و user و delete_repo.\n3. انسخ الرمز الناتج والصقه في الحقل.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 PrimaryPillButton(
-                    text = "Open GitHub Token Page",
+                    text = "فتح صفحة الرموز في GitHub",
                     trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
                     onClick = {
                         runCatching {
                             val intent = Intent(
                                 Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/settings/tokens/new?scopes=repo,workflow&description=BuildBox")
+                                Uri.parse("https://github.com/settings/tokens/new?scopes=repo,workflow,user,delete_repo&description=BuildBox")
                             )
                             context.startActivity(intent)
                         }
@@ -352,62 +549,6 @@ fun ConnectGitHubScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-        }
-    }
-
-    if (showGitHubOptionsSheet) {
-        ModalBottomSheet(onDismissRequest = { showGitHubOptionsSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "Connect GitHub Account",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Authorize BuildBox in your browser to generate a scoped GitHub token, or explore with the sample workspace first.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                PrimaryPillButton(
-                    text = "Authorize on GitHub.com",
-                    trailingIcon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    onClick = {
-                        runCatching {
-                            val intent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://github.com/settings/tokens/new?scopes=repo,workflow&description=BuildBox")
-                            )
-                            context.startActivity(intent)
-                        }
-                        showGitHubOptionsSheet = false
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(
-                    onClick = {
-                        showGitHubOptionsSheet = false
-                        onContinueDemoWorkspace()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("demo_workspace_button"),
-                    shape = RoundedCornerShape(28.dp)
-                ) {
-                    Icon(imageVector = Icons.Rounded.Science, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Preview Sample Workspace",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }

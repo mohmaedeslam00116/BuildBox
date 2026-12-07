@@ -95,12 +95,12 @@ fun KeystoreManagerScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "رجوع",
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
                 Text(
-                    text = "Keystore Manager",
+                    text = "إدارة مفاتيح التوقيع",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -130,7 +130,7 @@ fun KeystoreManagerScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                             Text(
-                                text = "Back up your keystore — losing it means you can't update your app on Google Play.",
+                                text = "احتفظ بنسخة احتياطية من مفتاحك — فقده يمنعك من تحديث تطبيقك على متجر Play.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = extended.onWarningBg
                             )
@@ -203,14 +203,14 @@ fun KeystoreManagerScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Download,
-                                        contentDescription = "Export keystore",
+                                        contentDescription = "تصدير المفتاح",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 if (keystore.isSelected) {
                                     Icon(
                                         imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = "Active keystore",
+                                        contentDescription = "المفتاح النشط",
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -222,7 +222,7 @@ fun KeystoreManagerScreen(
 
                 item {
                     PrimaryPillButton(
-                        text = "Generate New Keystore",
+                        text = "إنشاء مفتاح جديد",
                         leadingIcon = Icons.Rounded.AddCircle,
                         onClick = { showCreateSheet = true },
                         modifier = Modifier
@@ -301,7 +301,7 @@ fun KeystoreManagerScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Validity (years)", style = MaterialTheme.typography.labelMedium)
+                    Text("الصلاحية (بالسنوات)", style = MaterialTheme.typography.labelMedium)
                     OutlinedTextField(
                         value = validity,
                         onValueChange = { v -> validity = v.filter { it.isDigit() } },

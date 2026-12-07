@@ -29,24 +29,15 @@ object WorkflowYamlGenerator {
         val triggerBlock = if (project.autoBuildOnPush) {
             """
             |on:
-            |  workflow_dispatch:
             |  push:
             |    branches: [ "${project.branch}" ]
+            |  workflow_dispatch:
             """.trimMargin()
         } else {
             """
             |on:
             |  workflow_dispatch:
             """.trimMargin()
-        }
-
-        val signingStep = if (project.signApp && project.buildType != BuildOutputType.DEBUG_APK) {
-            """
-            |      - name: Configure Signing (${project.keystoreName})
-            |        run: echo "Using keystore ${project.keystoreName} for ${project.packageName}"
-            """.trimMargin() + "\n"
-        } else {
-            ""
         }
 
         return when (project.framework) {
@@ -61,24 +52,39 @@ object WorkflowYamlGenerator {
                     else -> "build/app/outputs/flutter-apk/*.apk"
                 }
                 """
-                |name: BuildBox Android Release
+                |name: Build APK
                 |
                 |$triggerBlock
                 |
                 |jobs:
                 |  build-apk:
                 |    runs-on: ubuntu-latest
+                |    timeout-minutes: 40
                 |    steps:
                 |      - uses: actions/checkout@v4
+                |      - uses: actions/setup-java@v4
+                |        with:
+                |          distribution: "temurin"
+                |          java-version: "17"
                 |      - uses: subosito/flutter-action@v2
                 |        with:
                 |          flutter-version: "$cleanSdk"
+                |          channel: "stable"
+                |      - name: Generate Android platform files & clean tests
+                |        run: |
+                |          flutter create --platforms=android .
+                |          rm -rf test
+                |          MANIFEST="android/app/src/main/AndroidManifest.xml"
+                |          if [ -f "${'$'}MANIFEST" ] && ! grep -q "android.permission.INTERNET" "${'$'}MANIFEST"; then
+                |            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' "${'$'}MANIFEST"
+                |          fi
                 |      - run: flutter pub get
-                |$signingStep      - run: $buildCmd$envBlock
+                |      - run: $buildCmd$envBlock
                 |      - uses: actions/upload-artifact@v4
                 |        with:
                 |          name: $slug-$artifactSuffix
                 |          path: $outputPath
+                |          if-no-files-found: error
                 """.trimMargin()
             }
 
@@ -93,13 +99,14 @@ object WorkflowYamlGenerator {
                     else -> "android/app/build/outputs/apk/**/*.apk"
                 }
                 """
-                |name: BuildBox React Native Build
+                |name: Build APK
                 |
                 |$triggerBlock
                 |
                 |jobs:
                 |  build-apk:
                 |    runs-on: ubuntu-latest
+                |    timeout-minutes: 40
                 |    steps:
                 |      - uses: actions/checkout@v4
                 |      - uses: actions/setup-node@v4
@@ -109,73 +116,85 @@ object WorkflowYamlGenerator {
                 |        with:
                 |          distribution: "temurin"
                 |          java-version: "17"
-                |      - run: npm ci
-                |$signingStep      - run: cd android && ./gradlew $gradleTask$envBlock
+                |      - run: npm install
+                |      - run: cd android && chmod +x gradlew && ./gradlew $gradleTask --no-daemon$envBlock
                 |      - uses: actions/upload-artifact@v4
                 |        with:
                 |          name: $slug-$artifactSuffix
                 |          path: $outputPath
+                |          if-no-files-found: error
                 """.trimMargin()
             }
 
             ProjectFramework.KOTLIN_NATIVE, ProjectFramework.CUSTOM_REPO -> {
                 val gradleTask = when (project.buildType) {
-                    BuildOutputType.DEBUG_APK -> "assembleDebug"
-                    BuildOutputType.RELEASE_APK -> "assembleRelease"
-                    BuildOutputType.RELEASE_AAB -> "bundleRelease"
+                    BuildOutputType.DEBUG_APK -> ":app:assembleDebug"
+                    BuildOutputType.RELEASE_APK -> ":app:assembleRelease"
+                    BuildOutputType.RELEASE_AAB -> ":app:bundleRelease"
                 }
                 val outputPath = when (project.buildType) {
                     BuildOutputType.RELEASE_AAB -> "app/build/outputs/bundle/release/*.aab"
                     else -> "app/build/outputs/apk/**/*.apk"
                 }
                 """
-                |name: BuildBox Native Android Build
+                |name: Build APK
                 |
                 |$triggerBlock
                 |
                 |jobs:
                 |  build-apk:
                 |    runs-on: ubuntu-latest
+                |    timeout-minutes: 40
                 |    steps:
                 |      - uses: actions/checkout@v4
                 |      - uses: actions/setup-java@v4
                 |        with:
                 |          distribution: "temurin"
-                |          java-version: "17"
+                |          java-version: "21"
+                |      - uses: android-actions/setup-android@v3
+                |        with:
+                |          packages: platform-tools
                 |      - uses: gradle/actions/setup-gradle@v4
-                |$signingStep      - run: ./gradlew $gradleTask$envBlock
+                |        with:
+                |          gradle-version: "9.3.1"
+                |      - name: Build Android output
+                |        run: gradle $gradleTask --no-daemon --stacktrace$envBlock
                 |      - uses: actions/upload-artifact@v4
                 |        with:
                 |          name: $slug-$artifactSuffix
                 |          path: $outputPath
+                |          if-no-files-found: error
                 """.trimMargin()
             }
 
             ProjectFramework.CAPACITOR -> {
-                val gradleTask = when (project.buildType) {
-                    BuildOutputType.DEBUG_APK -> "assembleDebug"
-                    BuildOutputType.RELEASE_APK -> "assembleRelease"
-                    BuildOutputType.RELEASE_AAB -> "bundleRelease"
-                }
+                val gradleTask = if (project.buildType == BuildOutputType.DEBUG_APK) "assembleDebug" else "assembleRelease"
                 """
-                |name: BuildBox Capacitor Android Build
+                |name: Build APK
                 |
                 |$triggerBlock
                 |
                 |jobs:
                 |  build-apk:
                 |    runs-on: ubuntu-latest
+                |    timeout-minutes: 40
                 |    steps:
                 |      - uses: actions/checkout@v4
                 |      - uses: actions/setup-node@v4
                 |        with:
                 |          node-version: "20"
-                |      - run: npm ci && npx cap sync android
-                |$signingStep      - run: cd android && ./gradlew $gradleTask$envBlock
+                |      - uses: actions/setup-java@v4
+                |        with:
+                |          distribution: "temurin"
+                |          java-version: "17"
+                |      - run: npm install
+                |      - run: npx cap sync android
+                |      - run: cd android && chmod +x gradlew && ./gradlew $gradleTask --no-daemon$envBlock
                 |      - uses: actions/upload-artifact@v4
                 |        with:
                 |          name: $slug-$artifactSuffix
-                |          path: android/app/build/outputs/**/*.apk
+                |          path: android/app/build/outputs/apk/**/*.apk
+                |          if-no-files-found: error
                 """.trimMargin()
             }
         }

@@ -105,7 +105,7 @@ fun BuildFailedScreen(
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "رجوع",
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -125,7 +125,7 @@ fun BuildFailedScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Build Failed",
+                            text = "فشل البناء",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -150,7 +150,7 @@ fun BuildFailedScreen(
                     ) {
                         SubcomposeAsyncImage(
                             model = BuildBoxAssets.ILLUST_BUILD_FAILED,
-                            contentDescription = "Friendly robot inspecting a build issue",
+                            contentDescription = "توضيح خطأ البناء",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                             error = {
@@ -219,7 +219,7 @@ fun BuildFailedScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
-                                    text = "Suggested fix",
+                                    text = "الحل المقترح",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -237,7 +237,7 @@ fun BuildFailedScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PrimaryPillButton(
-                            text = "Retry Build",
+                            text = "إعادة المحاولة",
                             leadingIcon = Icons.Rounded.Replay,
                             onClick = { buildRun?.let(onRetryBuild) },
                             modifier = Modifier
@@ -258,7 +258,7 @@ fun BuildFailedScreen(
                             ) {
                                 Icon(Icons.Rounded.Terminal, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("View full logs", style = MaterialTheme.typography.labelMedium)
+                                Text("عرض السجل الكامل", style = MaterialTheme.typography.labelMedium)
                             }
                             OutlinedButton(
                                 onClick = {

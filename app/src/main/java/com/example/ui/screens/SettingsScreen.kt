@@ -67,9 +67,9 @@ fun SettingsScreen(
     onDisconnect: () -> Unit
 ) {
     val extended = BuildBoxTheme.extended
-    val displayName = userProfile?.name ?: "Tariq Al-Mansoor"
+    val displayName = userProfile?.name ?: "مستخدم GitHub"
     val handle = userProfile?.login ?: "tariq-dev"
-    val connectionBadge = if (userProfile?.isDemo == true) "Sample" else "Connected"
+    val connectionBadge = if (userProfile?.isDemo == true) "تجريبي" else "متصل"
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -245,7 +245,7 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Supports LTR & Arabic RTL",
+                                        text = "يدعم العربية (RTL) والإنجليزية",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -8,8 +8,11 @@ import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.Field
+import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -17,10 +20,36 @@ import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 @JsonClass(generateAdapter = true)
+data class DeviceCodeResponseDto(
+    @Json(name = "device_code") val deviceCode: String = "",
+    @Json(name = "user_code") val userCode: String = "",
+    @Json(name = "verification_uri") val verificationUri: String = "https://github.com/login/device",
+    @Json(name = "expires_in") val expiresIn: Int = 900,
+    val interval: Int = 5
+)
+
+@JsonClass(generateAdapter = true)
+data class OAuthTokenResponseDto(
+    @Json(name = "access_token") val accessToken: String? = null,
+    @Json(name = "token_type") val tokenType: String? = null,
+    val scope: String? = null,
+    val error: String? = null,
+    @Json(name = "error_description") val errorDescription: String? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class GitHubUserDto(
     val login: String,
     val name: String? = null,
     @Json(name = "avatar_url") val avatarUrl: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateRepoRequestDto(
+    val name: String,
+    val description: String = "",
+    val private: Boolean = true,
+    @Json(name = "auto_init") val autoInit: Boolean = true
 )
 
 @JsonClass(generateAdapter = true)
@@ -60,6 +89,72 @@ data class PutFileResponseDto(
 @JsonClass(generateAdapter = true)
 data class GitHubCommitDto(
     val sha: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GitRefDto(
+    val ref: String = "",
+    @Json(name = "object") val obj: GitRefObjectDto = GitRefObjectDto()
+)
+
+@JsonClass(generateAdapter = true)
+data class GitRefObjectDto(
+    val sha: String = "",
+    val type: String = "commit"
+)
+
+@JsonClass(generateAdapter = true)
+data class GitCommitObjectDto(
+    val sha: String = "",
+    val tree: GitTreeRefDto = GitTreeRefDto()
+)
+
+@JsonClass(generateAdapter = true)
+data class GitTreeRefDto(
+    val sha: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateBlobRequestDto(
+    val content: String,
+    val encoding: String = "base64"
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateBlobResponseDto(
+    val sha: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class GitTreeEntryDto(
+    val path: String,
+    val mode: String = "100644",
+    val type: String = "blob",
+    val sha: String
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateTreeRequestDto(
+    @Json(name = "base_tree") val baseTree: String? = null,
+    val tree: List<GitTreeEntryDto>
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateTreeResponseDto(
+    val sha: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateCommitRequestDto(
+    val message: String,
+    val tree: String,
+    val parents: List<String>
+)
+
+@JsonClass(generateAdapter = true)
+data class UpdateRefRequestDto(
+    val sha: String,
+    val force: Boolean = true
 )
 
 @JsonClass(generateAdapter = true)
@@ -118,11 +213,56 @@ data class ArtifactDto(
     @Json(name = "archive_download_url") val archiveDownloadUrl: String = ""
 )
 
+interface GitHubOAuthService {
+    @FormUrlEncoded
+    @POST("login/device/code")
+    suspend fun requestDeviceCode(
+        @Field("client_id") clientId: String,
+        @Field("scope") scope: String = "repo workflow user read:org delete_repo"
+    ): Response<DeviceCodeResponseDto>
+
+    @FormUrlEncoded
+    @POST("login/oauth/access_token")
+    suspend fun pollAccessToken(
+        @Field("client_id") clientId: String,
+        @Field("device_code") deviceCode: String,
+        @Field("grant_type") grantType: String = "urn:ietf:params:oauth:grant-type:device_code"
+    ): Response<OAuthTokenResponseDto>
+
+    companion object {
+        fun create(): GitHubOAuthService {
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val request = chain.request().newBuilder()
+                        .header("Accept", "application/json")
+                        .build()
+                    chain.proceed(request)
+                }
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .build()
+
+            return Retrofit.Builder()
+                .baseUrl("https://github.com/")
+                .client(client)
+                .addConverterFactory(MoshiConverterFactory.create())
+                .build()
+                .create(GitHubOAuthService::class.java)
+        }
+    }
+}
+
 interface GitHubApiService {
     @GET("user")
     suspend fun getAuthenticatedUser(
         @Header("Authorization") authHeader: String
     ): Response<GitHubUserDto>
+
+    @POST("user/repos")
+    suspend fun createRepository(
+        @Header("Authorization") authHeader: String,
+        @Body body: CreateRepoRequestDto
+    ): Response<GitHubRepoDto>
 
     @GET("user/repos")
     suspend fun getUserRepos(
@@ -155,6 +295,55 @@ interface GitHubApiService {
         @Path("path", encoded = true) path: String,
         @Body body: PutFileRequestDto
     ): Response<PutFileResponseDto>
+
+    @GET("repos/{owner}/{repo}/git/ref/heads/{branch}")
+    suspend fun getBranchRef(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("branch", encoded = true) branch: String
+    ): Response<GitRefDto>
+
+    @GET("repos/{owner}/{repo}/git/commits/{commit_sha}")
+    suspend fun getGitCommit(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("commit_sha") commitSha: String
+    ): Response<GitCommitObjectDto>
+
+    @POST("repos/{owner}/{repo}/git/blobs")
+    suspend fun createBlob(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateBlobRequestDto
+    ): Response<CreateBlobResponseDto>
+
+    @POST("repos/{owner}/{repo}/git/trees")
+    suspend fun createTree(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateTreeRequestDto
+    ): Response<CreateTreeResponseDto>
+
+    @POST("repos/{owner}/{repo}/git/commits")
+    suspend fun createCommit(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateCommitRequestDto
+    ): Response<GitCommitObjectDto>
+
+    @PATCH("repos/{owner}/{repo}/git/refs/heads/{branch}")
+    suspend fun updateBranchRef(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("branch", encoded = true) branch: String,
+        @Body body: UpdateRefRequestDto
+    ): Response<GitRefDto>
 
     @POST("repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches")
     suspend fun dispatchWorkflow(
@@ -198,11 +387,11 @@ interface GitHubApiService {
     ): Response<Unit>
 
     companion object {
-        fun create(): GitHubApiService {
+        fun createHttpClient(): OkHttpClient {
             val logging = HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC
             }
-            val client = OkHttpClient.Builder()
+            return OkHttpClient.Builder()
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
                         .header("Accept", "application/vnd.github+json")
@@ -211,13 +400,16 @@ interface GitHubApiService {
                     chain.proceed(request)
                 }
                 .addInterceptor(logging)
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
                 .build()
+        }
 
+        fun create(): GitHubApiService {
             return Retrofit.Builder()
                 .baseUrl("https://api.github.com/")
-                .client(client)
+                .client(createHttpClient())
                 .addConverterFactory(MoshiConverterFactory.create())
                 .build()
                 .create(GitHubApiService::class.java)

@@ -67,10 +67,10 @@ import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 
 private enum class HistoryFilter(val label: String) {
-    ALL("All"),
-    SUCCESS("Success"),
-    FAILED("Failed"),
-    RUNNING("Running")
+    ALL("الكل"),
+    SUCCESS("ناجح"),
+    FAILED("فشل"),
+    RUNNING("قيد التشغيل")
 }
 
 @Composable
@@ -154,7 +154,7 @@ fun BuildHistoryScreen(
                             .clickable { previewEmpty = !previewEmpty }
                     ) {
                         Text(
-                            text = if (previewEmpty) "Show List" else "Toggle Empty",
+                            text = if (previewEmpty) "عرض القائمة" else "تبديل العرض",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -174,12 +174,12 @@ fun BuildHistoryScreen(
                             .fillMaxWidth()
                             .testTag("history_search_input"),
                         placeholder = {
-                            Text("Search builds by app or branch...", style = MaterialTheme.typography.bodyMedium)
+                            Text("ابحث باسم التطبيق أو الفرع...", style = MaterialTheme.typography.bodyMedium)
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
-                                contentDescription = "Search builds",
+                                contentDescription = "بحث في السجل",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },

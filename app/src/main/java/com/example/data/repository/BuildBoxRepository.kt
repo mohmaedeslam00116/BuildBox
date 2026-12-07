@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import android.content.Context
+import android.net.Uri
 import android.util.Base64
 import com.example.data.keystore.KeystoreGenerator
 import com.example.data.local.BuildBoxDatabase
@@ -12,9 +13,18 @@ import com.example.data.model.BuildOutputType
 import com.example.data.model.BuildStatus
 import com.example.data.model.GitHubRepoItem
 import com.example.data.model.GitHubUserProfile
+import com.example.data.model.LocalProjectZipInfo
+import com.example.data.model.OAuthDeviceFlowPrompt
 import com.example.data.model.ProjectFramework
+import com.example.data.remote.CreateBlobRequestDto
+import com.example.data.remote.CreateCommitRequestDto
+import com.example.data.remote.CreateRepoRequestDto
+import com.example.data.remote.CreateTreeRequestDto
 import com.example.data.remote.GitHubApiService
+import com.example.data.remote.GitHubOAuthService
+import com.example.data.remote.GitTreeEntryDto
 import com.example.data.remote.PutFileRequestDto
+import com.example.data.remote.UpdateRefRequestDto
 import com.example.data.remote.WorkflowDispatchRequestDto
 import com.example.data.workflow.WorkflowYamlGenerator
 import kotlinx.coroutines.CoroutineScope
@@ -26,14 +36,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 
 class BuildBoxRepository(
     private val context: Context,
     private val database: BuildBoxDatabase,
     val preferences: PreferencesManager,
-    private val gitHubApi: GitHubApiService
+    private val gitHubApi: GitHubApiService,
+    private val gitHubOAuth: GitHubOAuthService = GitHubOAuthService.create()
 ) {
     private val projectDao = database.projectDao()
     private val buildRunDao = database.buildRunDao()
@@ -41,6 +58,12 @@ class BuildBoxRepository(
 
     private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeMonitorJobs = mutableMapOf<String, Job>()
+    private val downloadClient = OkHttpClient.Builder()
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .build()
 
     val projectsFlow: Flow<List<ProjectEntity>> = projectDao.observeAll()
     val buildRunsFlow: Flow<List<BuildRunEntity>> = buildRunDao.observeAll()
@@ -50,37 +73,110 @@ class BuildBoxRepository(
     fun observeBuildsForProject(projectId: String): Flow<List<BuildRunEntity>> = buildRunDao.observeForProject(projectId)
     fun observeBuildRun(runId: String): Flow<BuildRunEntity?> = buildRunDao.observeById(runId)
 
+    suspend fun startOAuthDeviceFlow(clientId: String): Result<OAuthDeviceFlowPrompt> = withContext(Dispatchers.IO) {
+        val cleanId = clientId.trim()
+        if (cleanId.isBlank()) {
+            return@withContext Result.failure(
+                IllegalArgumentException("يرجى إدخال معرف تطبيق GitHub OAuth (Client ID) أولاً.")
+            )
+        }
+        runCatching {
+            val response = gitHubOAuth.requestDeviceCode(
+                clientId = cleanId,
+                scope = "repo workflow user read:org delete_repo"
+            )
+            if (!response.isSuccessful) {
+                throw IllegalStateException("فشل بدء مصادقة GitHub OAuth (${response.code()}): تأكد من تفعيل Device Flow في إعدادات تطبيق OAuth.")
+            }
+            val body = response.body() ?: throw IllegalStateException("استجابة فارغة من GitHub OAuth")
+            if (body.deviceCode.isBlank() || body.userCode.isBlank()) {
+                throw IllegalStateException("لم يرجع GitHub رمز التحقق. تأكد من صحة Client ID وتفعيل Device Flow.")
+            }
+            preferences.saveOAuthClientId(cleanId)
+            OAuthDeviceFlowPrompt(
+                clientId = cleanId,
+                deviceCode = body.deviceCode,
+                userCode = body.userCode,
+                verificationUri = body.verificationUri.ifBlank { "https://github.com/login/device" },
+                expiresInSeconds = body.expiresIn,
+                intervalSeconds = body.interval.coerceAtLeast(5)
+            )
+        }
+    }
+
+    suspend fun pollOAuthDeviceToken(prompt: OAuthDeviceFlowPrompt): Result<GitHubUserProfile> = withContext(Dispatchers.IO) {
+        runCatching {
+            var intervalMs = prompt.intervalSeconds * 1000L
+            val deadline = System.currentTimeMillis() + (prompt.expiresInSeconds * 1000L)
+            while (System.currentTimeMillis() < deadline) {
+                delay(intervalMs)
+                val tokenResp = gitHubOAuth.pollAccessToken(
+                    clientId = prompt.clientId,
+                    deviceCode = prompt.deviceCode
+                )
+                val body = tokenResp.body()
+                val accessToken = body?.accessToken
+                if (!accessToken.isNullOrBlank()) {
+                    val userResp = gitHubApi.getAuthenticatedUser("Bearer $accessToken")
+                    if (!userResp.isSuccessful) {
+                        throw IllegalStateException("تعذّر جلب بيانات حساب GitHub (${userResp.code()})")
+                    }
+                    val userDto = userResp.body() ?: throw IllegalStateException("بيانات الحساب غير متوفرة")
+                    val scopesHeader = userResp.headers()["X-OAuth-Scopes"]
+                        ?: body.scope
+                        ?: "repo, workflow, user, delete_repo"
+                    val profile = GitHubUserProfile(
+                        login = userDto.login,
+                        name = userDto.name?.takeIf { it.isNotBlank() } ?: userDto.login,
+                        avatarUrl = userDto.avatarUrl ?: "",
+                        isDemo = false
+                    )
+                    preferences.saveGitHubSession(accessToken, profile, scopesHeader)
+                    ensureDefaultKeystoresExist()
+                    return@runCatching profile
+                }
+
+                when (body?.error) {
+                    "authorization_pending" -> continue
+                    "slow_down" -> intervalMs += 5000L
+                    "expired_token" -> throw IllegalStateException("انتهت صلاحية رمز التحقق. يرجى المحاولة مرة أخرى.")
+                    "access_denied" -> throw IllegalStateException("تم رفض الصلاحيات من المستخدم.")
+                    else -> if (body?.error != null) {
+                        throw IllegalStateException(body.errorDescription ?: body.error)
+                    }
+                }
+            }
+            throw IllegalStateException("انتهى وقت انتظار تسجيل الدخول عبر GitHub.")
+        }
+    }
+
     suspend fun connectWithToken(rawToken: String): Result<GitHubUserProfile> = withContext(Dispatchers.IO) {
         val token = rawToken.trim()
         if (token.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Please enter a Personal Access Token."))
+            return@withContext Result.failure(IllegalArgumentException("يرجى إدخال رمز الوصول الشخصي (Token)."))
         }
         runCatching {
             val response = gitHubApi.getAuthenticatedUser("Bearer $token")
             if (!response.isSuccessful) {
                 val msg = when (response.code()) {
-                    401 -> "Token expired or invalid (401). Please generate a new token with repo & workflow scopes."
-                    403 -> "Access forbidden (403). Check token permissions."
-                    else -> "GitHub error (${response.code()}): ${response.message()}"
+                    401 -> "الرمز غير صالح أو منتهي الصلاحية (401). يرجى إنشاء رمز جديد بصلاحيات repo و workflow."
+                    403 -> "تم رفض الوصول (403). تحقق من صلاحيات الرمز."
+                    else -> "خطأ من GitHub (${response.code()}): ${response.message()}"
                 }
                 throw IllegalStateException(msg)
             }
-            val dto = response.body() ?: throw IllegalStateException("Empty user response from GitHub")
+            val dto = response.body() ?: throw IllegalStateException("استجابة فارغة من GitHub")
+            val scopesHeader = response.headers()["X-OAuth-Scopes"] ?: "repo, workflow, user"
             val profile = GitHubUserProfile(
                 login = dto.login,
                 name = dto.name?.takeIf { it.isNotBlank() } ?: dto.login,
                 avatarUrl = dto.avatarUrl ?: "",
                 isDemo = false
             )
-            preferences.saveGitHubSession(token, profile)
+            preferences.saveGitHubSession(token, profile, scopesHeader)
             ensureDefaultKeystoresExist()
             profile
         }
-    }
-
-    suspend fun enableDemoWorkspace() = withContext(Dispatchers.IO) {
-        preferences.enableDemoSession()
-        seedDemoWorkspaceIfEmpty()
     }
 
     suspend fun disconnectGitHub() = withContext(Dispatchers.IO) {
@@ -90,10 +186,9 @@ class BuildBoxRepository(
     }
 
     suspend fun fetchRepositories(): Result<List<GitHubRepoItem>> = withContext(Dispatchers.IO) {
-        val isDemo = preferences.isDemoMode.first()
         val token = preferences.tokenFlow.first()
-        if (isDemo || token.isNullOrBlank()) {
-            return@withContext Result.success(demoRepositories())
+        if (token.isNullOrBlank()) {
+            return@withContext Result.failure(IllegalStateException("TOKEN_EXPIRED"))
         }
         runCatching {
             val response = gitHubApi.getUserRepos("Bearer $token")
@@ -101,7 +196,7 @@ class BuildBoxRepository(
                 if (response.code() == 401) {
                     throw IllegalStateException("TOKEN_EXPIRED")
                 }
-                throw IllegalStateException("Failed to fetch repositories (${response.code()})")
+                throw IllegalStateException("فشل جلب المستودعات (${response.code()})")
             }
             val repos = response.body().orEmpty()
             repos.map { dto ->
@@ -119,11 +214,7 @@ class BuildBoxRepository(
     }
 
     suspend fun fetchBranches(repoFullName: String): List<String> = withContext(Dispatchers.IO) {
-        val isDemo = preferences.isDemoMode.first()
-        val token = preferences.tokenFlow.first()
-        if (isDemo || token.isNullOrBlank()) {
-            return@withContext listOf("main", "develop", "release/v1.4")
-        }
+        val token = preferences.tokenFlow.first() ?: return@withContext listOf("main")
         val parts = repoFullName.split("/")
         if (parts.size != 2) return@withContext listOf("main")
         runCatching {
@@ -134,6 +225,268 @@ class BuildBoxRepository(
                 listOf("main")
             }
         }.getOrDefault(listOf("main"))
+    }
+
+    suspend fun inspectProjectZip(uri: Uri): Result<LocalProjectZipInfo> = withContext(Dispatchers.IO) {
+        runCatching {
+            val rawName = queryDisplayName(uri) ?: "project.zip"
+            val paths = mutableListOf<String>()
+            var totalSize = 0L
+
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                ZipInputStream(input).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory) {
+                            val normalized = entry.name.replace("\\", "/").trimStart('/')
+                            if (!shouldIgnoreZipEntry(normalized)) {
+                                paths.add(normalized)
+                                if (entry.size > 0) totalSize += entry.size
+                            }
+                        }
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                    }
+                }
+            } ?: throw IllegalStateException("تعذّر فتح الملف المحدد من الهاتف.")
+
+            if (paths.isEmpty()) {
+                throw IllegalStateException("ملف الـ ZIP فارغ أو لا يحتوي على ملفات مشروع صالحة.")
+            }
+
+            val strippedPaths = stripCommonRootPrefix(paths)
+            val workflowPath = strippedPaths.firstOrNull {
+                it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+            }
+            val detectedFramework = when {
+                strippedPaths.any { it == "pubspec.yaml" } -> ProjectFramework.FLUTTER
+                strippedPaths.any { it == "capacitor.config.json" || it == "capacitor.config.ts" } -> ProjectFramework.CAPACITOR
+                strippedPaths.any { it == "package.json" } -> ProjectFramework.REACT_NATIVE
+                strippedPaths.any { it == "build.gradle.kts" || it == "build.gradle" || it == "app/build.gradle.kts" || it == "app/build.gradle" } -> ProjectFramework.KOTLIN_NATIVE
+                else -> ProjectFramework.FLUTTER
+            }
+            val suggestedRepo = rawName.substringBeforeLast(".")
+                .lowercase()
+                .replace(Regex("[^a-z0-9-]+"), "-")
+                .trim('-')
+                .ifBlank { "buildbox-app" }
+
+            LocalProjectZipInfo(
+                uriString = uri.toString(),
+                fileName = rawName,
+                fileCount = strippedPaths.size,
+                totalSizeBytes = totalSize,
+                detectedFramework = detectedFramework,
+                hasExistingWorkflow = workflowPath != null,
+                existingWorkflowPath = workflowPath,
+                suggestedRepoName = suggestedRepo
+            )
+        }
+    }
+
+    suspend fun createRepoUploadAndBuild(
+        zipUri: Uri,
+        repoName: String,
+        description: String,
+        isPrivate: Boolean,
+        framework: ProjectFramework,
+        buildType: BuildOutputType,
+        useExistingWorkflowIfPresent: Boolean,
+        onStepProgress: (String) -> Unit
+    ): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+        if (token.isNullOrBlank()) {
+            return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        }
+        val cleanRepoName = repoName.trim()
+            .replace(Regex("\\s+"), "-")
+            .replace(Regex("[^a-zA-Z0-9._-]"), "-")
+            .trim('-')
+        if (cleanRepoName.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("يرجى إدخال اسم صالح للمستودع."))
+        }
+
+        runCatching {
+            val auth = "Bearer $token"
+
+            onStepProgress("جاري إنشاء المستودع '$cleanRepoName' على GitHub...")
+            val createRepoResp = gitHubApi.createRepository(
+                authHeader = auth,
+                body = CreateRepoRequestDto(
+                    name = cleanRepoName,
+                    description = description.ifBlank { "Created with BuildBox Android" },
+                    private = isPrivate,
+                    autoInit = true
+                )
+            )
+            if (!createRepoResp.isSuccessful) {
+                val errBody = createRepoResp.errorBody()?.string().orEmpty()
+                throw IllegalStateException("فشل إنشاء المستودع (${createRepoResp.code()}): ${errBody.ifBlank { createRepoResp.message() }}")
+            }
+            val createdRepo = createRepoResp.body()
+                ?: throw IllegalStateException("لم يرجع GitHub تفاصيل المستودع الجديد.")
+            val owner = createdRepo.fullName.substringBefore("/")
+            val repo = createdRepo.name
+            val branch = createdRepo.defaultBranch.ifBlank { "main" }
+
+            onStepProgress("جاري قراءة وفحص ملفات المشروع من الهاتف...")
+            val rawFiles = readZipEntries(zipUri)
+            if (rawFiles.isEmpty()) {
+                throw IllegalStateException("ملف الـ ZIP لا يحتوي على ملفات قابلة للرفع.")
+            }
+
+            // Wait briefly for GitHub to initialize the default branch ref after auto_init
+            var refResp = gitHubApi.getBranchRef(auth, owner, repo, branch)
+            var retries = 0
+            while (!refResp.isSuccessful && retries < 5) {
+                delay(1000L)
+                refResp = gitHubApi.getBranchRef(auth, owner, repo, branch)
+                retries++
+            }
+            val headCommitSha = refResp.body()?.obj?.sha
+                ?: throw IllegalStateException("تعذّر الحصول على الفرع الافتراضي ($branch) للمستودع الجديد.")
+            val commitObjResp = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha)
+            val baseTreeSha = commitObjResp.body()?.tree?.sha
+
+            val projectId = UUID.randomUUID().toString()
+            val project = ProjectEntity(
+                id = projectId,
+                name = cleanRepoName,
+                repoFullName = createdRepo.fullName,
+                branch = branch,
+                framework = framework,
+                packageName = "com.${owner.lowercase().replace(Regex("[^a-z0-9]"), "")}.${cleanRepoName.lowercase().replace(Regex("[^a-z0-9]"), "")}",
+                versionName = "1.0.0",
+                versionCode = 1,
+                buildType = buildType,
+                signApp = false,
+                keystoreName = keystoresFlow.first().firstOrNull { it.isSelected }?.fileName ?: "buildbox-upload.jks",
+                sdkVersion = framework.defaultSdk,
+                envVars = "",
+                autoBuildOnPush = true,
+                autoGenerateWorkflow = true,
+                customWorkflowYaml = null,
+                iconKey = framework.iconKey,
+                updatedAtMillis = System.currentTimeMillis()
+            )
+            projectDao.upsert(project)
+
+            val filesToUpload = rawFiles.toMutableMap()
+            val existingWorkflowKey = filesToUpload.keys.firstOrNull {
+                it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+            }
+            val activeWorkflowFileName: String
+            if (existingWorkflowKey != null && useExistingWorkflowIfPresent) {
+                activeWorkflowFileName = existingWorkflowKey.substringAfterLast("/")
+            } else {
+                val generatedYaml = WorkflowYamlGenerator.generate(project)
+                filesToUpload[".github/workflows/build.yml"] = generatedYaml.toByteArray(Charsets.UTF_8)
+                activeWorkflowFileName = "build.yml"
+            }
+
+            val entries = mutableListOf<GitTreeEntryDto>()
+            val totalFiles = filesToUpload.size
+            var uploadedCount = 0
+            for ((path, bytes) in filesToUpload) {
+                uploadedCount++
+                if (uploadedCount == 1 || uploadedCount % 5 == 0 || uploadedCount == totalFiles) {
+                    onStepProgress("جاري رفع الملفات ($uploadedCount / $totalFiles)...")
+                }
+                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                val blobResp = gitHubApi.createBlob(
+                    authHeader = auth,
+                    owner = owner,
+                    repo = repo,
+                    body = CreateBlobRequestDto(content = b64, encoding = "base64")
+                )
+                if (!blobResp.isSuccessful) {
+                    throw IllegalStateException("فشل رفع الملف $path (${blobResp.code()})")
+                }
+                val blobSha = blobResp.body()?.sha
+                    ?: throw IllegalStateException("لم يُرجع GitHub معرف الملف $path")
+                entries.add(GitTreeEntryDto(path = path, sha = blobSha))
+            }
+
+            onStepProgress("جاري إنشاء حزمة التغييرات (Commit) وتشغيل البناء...")
+            val treeResp = gitHubApi.createTree(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                body = CreateTreeRequestDto(baseTree = baseTreeSha, tree = entries)
+            )
+            val newTreeSha = treeResp.body()?.sha
+                ?: throw IllegalStateException("فشل إنشاء شجرة الملفات (${treeResp.code()})")
+
+            val commitResp = gitHubApi.createCommit(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                body = CreateCommitRequestDto(
+                    message = "feat: initial project upload via BuildBox",
+                    tree = newTreeSha,
+                    parents = listOf(headCommitSha)
+                )
+            )
+            val newCommitSha = commitResp.body()?.sha
+                ?: throw IllegalStateException("فشل إنشاء الـ Commit (${commitResp.code()})")
+
+            val updateRefResp = gitHubApi.updateBranchRef(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                branch = branch,
+                body = UpdateRefRequestDto(sha = newCommitSha, force = true)
+            )
+            if (!updateRefResp.isSuccessful) {
+                throw IllegalStateException("فشل تحديث الفرع $branch (${updateRefResp.code()})")
+            }
+
+            // Also dispatch workflow in case push trigger was skipped
+            delay(1500L)
+            runCatching {
+                gitHubApi.dispatchWorkflow(
+                    authHeader = auth,
+                    owner = owner,
+                    repo = repo,
+                    workflowId = activeWorkflowFileName,
+                    body = WorkflowDispatchRequestDto(ref = branch)
+                )
+            }
+
+            val nextRunNumber = (buildRunDao.observeAll().first().maxOfOrNull { it.runNumber } ?: 0) + 1
+            val runId = UUID.randomUUID().toString()
+            val artifactName = "${cleanRepoName.lowercase()}-v1.0.0-${buildType.extension}.${buildType.extension}"
+            val newRun = BuildRunEntity(
+                id = runId,
+                projectId = project.id,
+                projectName = project.name,
+                repoFullName = project.repoFullName,
+                branch = branch,
+                versionName = project.versionName,
+                versionCode = project.versionCode,
+                buildType = buildType,
+                status = BuildStatus.RUNNING,
+                runNumber = nextRunNumber,
+                githubRunId = null,
+                commitSha = newCommitSha.take(7),
+                elapsedSeconds = 2,
+                progressPercent = 10,
+                currentStepIndex = 0,
+                artifactName = artifactName,
+                artifactSizeMb = "قيد الانتظار",
+                artifactDownloadUrl = null,
+                errorHeadline = null,
+                errorDetail = null,
+                errorSuggestion = null,
+                logsText = "[00:01] تم إنشاء المستودع ${createdRepo.fullName} ورفع $totalFiles ملفاً.\n[00:02] تم تشغيل Workflow: .github/workflows/$activeWorkflowFileName\n[00:03] بانتظار خادم GitHub Actions...",
+                startedAtMillis = System.currentTimeMillis(),
+                finishedAtMillis = null,
+                iconKey = project.iconKey
+            )
+            buildRunDao.upsert(newRun)
+            startRealGitHubPolling(newRun, auth, owner, repo)
+            newRun
+        }
     }
 
     suspend fun saveProject(project: ProjectEntity) = withContext(Dispatchers.IO) {
@@ -150,98 +503,76 @@ class BuildBoxRepository(
         commitWorkflowFirst: Boolean = true,
         overrideYaml: String? = null
     ): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
-        projectDao.upsert(project.copy(updatedAtMillis = System.currentTimeMillis()))
-        val isDemo = preferences.isDemoMode.first()
         val token = preferences.tokenFlow.first()
-        val yaml = overrideYaml ?: project.customWorkflowYaml ?: WorkflowYamlGenerator.generate(project)
+        if (token.isNullOrBlank()) {
+            return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        }
+        val parts = project.repoFullName.split("/")
+        if (parts.size != 2) {
+            return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح: ${project.repoFullName}"))
+        }
 
-        val nextRunNumber = (buildRunDao.observeAll().first().maxOfOrNull { it.runNumber } ?: 412) + 1
+        projectDao.upsert(project.copy(updatedAtMillis = System.currentTimeMillis()))
+        val yaml = overrideYaml ?: project.customWorkflowYaml ?: WorkflowYamlGenerator.generate(project)
+        val nextRunNumber = (buildRunDao.observeAll().first().maxOfOrNull { it.runNumber } ?: 0) + 1
         val runId = UUID.randomUUID().toString()
         val slug = project.name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "app" }
         val artifactName = "$slug-v${project.versionName}-${project.buildType.extension}.${project.buildType.extension}"
 
-        if (!isDemo && !token.isNullOrBlank()) {
-            val parts = project.repoFullName.split("/")
-            if (parts.size == 2) {
-                val owner = parts[0]
-                val repo = parts[1]
-                val auth = "Bearer $token"
+        val owner = parts[0]
+        val repo = parts[1]
+        val auth = "Bearer $token"
 
-                if (commitWorkflowFirst) {
-                    val path = ".github/workflows/buildbox.yml"
-                    val existingSha = runCatching {
-                        val getResp = gitHubApi.getFileContent(auth, owner, repo, path, project.branch)
-                        if (getResp.isSuccessful) getResp.body()?.sha else null
-                    }.getOrNull()
+        if (commitWorkflowFirst) {
+            val path = ".github/workflows/build.yml"
+            val existingSha = runCatching {
+                val getResp = gitHubApi.getFileContent(auth, owner, repo, path, project.branch)
+                if (getResp.isSuccessful) getResp.body()?.sha else null
+            }.getOrNull()
 
-                    val encodedContent = Base64.encodeToString(yaml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-                    val putResp = gitHubApi.putFileContent(
-                        authHeader = auth,
-                        owner = owner,
-                        repo = repo,
-                        path = path,
-                        body = PutFileRequestDto(
-                            message = "ci: configure BuildBox workflow (${project.buildType.label})",
-                            content = encodedContent,
-                            branch = project.branch,
-                            sha = existingSha
-                        )
-                    )
-                    if (!putResp.isSuccessful) {
-                        return@withContext Result.failure(
-                            IllegalStateException("Could not commit workflow (${putResp.code()}): ${putResp.message()}")
-                        )
-                    }
-                }
-
-                val dispatchResp = gitHubApi.dispatchWorkflow(
-                    authHeader = auth,
-                    owner = owner,
-                    repo = repo,
-                    workflowId = "buildbox.yml",
-                    body = WorkflowDispatchRequestDto(ref = project.branch)
-                )
-                if (!dispatchResp.isSuccessful) {
-                    return@withContext Result.failure(
-                        IllegalStateException("Could not dispatch workflow (${dispatchResp.code()}): ${dispatchResp.message()}")
-                    )
-                }
-
-                val newRun = BuildRunEntity(
-                    id = runId,
-                    projectId = project.id,
-                    projectName = project.name,
-                    repoFullName = project.repoFullName,
+            val encodedContent = Base64.encodeToString(yaml.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            val putResp = gitHubApi.putFileContent(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                path = path,
+                body = PutFileRequestDto(
+                    message = "ci: تحديث ملف بناء BuildBox (${project.buildType.label})",
+                    content = encodedContent,
                     branch = project.branch,
-                    versionName = project.versionName,
-                    versionCode = project.versionCode,
-                    buildType = project.buildType,
-                    status = BuildStatus.RUNNING,
-                    runNumber = nextRunNumber,
-                    githubRunId = null,
-                    commitSha = "HEAD",
-                    elapsedSeconds = 2,
-                    progressPercent = 8,
-                    currentStepIndex = 0,
-                    artifactName = artifactName,
-                    artifactSizeMb = "Pending",
-                    artifactDownloadUrl = null,
-                    errorHeadline = null,
-                    errorDetail = null,
-                    errorSuggestion = null,
-                    logsText = "[00:01] Dispatched .github/workflows/buildbox.yml on ${project.branch}\n[00:02] Waiting for GitHub Actions runner...",
-                    startedAtMillis = System.currentTimeMillis(),
-                    finishedAtMillis = null,
-                    iconKey = project.iconKey
+                    sha = existingSha
                 )
-                buildRunDao.upsert(newRun)
-                startRealGitHubPolling(newRun, auth, owner, repo)
-                return@withContext Result.success(newRun)
+            )
+            if (!putResp.isSuccessful) {
+                return@withContext Result.failure(
+                    IllegalStateException("تعذّر رفع ملف الـ Workflow (${putResp.code()}): ${putResp.message()}")
+                )
             }
         }
 
-        // Demo / Offline simulation runner
-        val demoRun = BuildRunEntity(
+        var dispatchResp = gitHubApi.dispatchWorkflow(
+            authHeader = auth,
+            owner = owner,
+            repo = repo,
+            workflowId = "build.yml",
+            body = WorkflowDispatchRequestDto(ref = project.branch)
+        )
+        if (!dispatchResp.isSuccessful) {
+            dispatchResp = gitHubApi.dispatchWorkflow(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                workflowId = "buildbox.yml",
+                body = WorkflowDispatchRequestDto(ref = project.branch)
+            )
+        }
+        if (!dispatchResp.isSuccessful && !commitWorkflowFirst) {
+            return@withContext Result.failure(
+                IllegalStateException("تعذّر تشغيل البناء (${dispatchResp.code()}). تأكد من وجود ملف .github/workflows/build.yml في المستودع.")
+            )
+        }
+
+        val newRun = BuildRunEntity(
             id = runId,
             projectId = project.id,
             projectName = project.name,
@@ -253,24 +584,24 @@ class BuildBoxRepository(
             status = BuildStatus.RUNNING,
             runNumber = nextRunNumber,
             githubRunId = null,
-            commitSha = "b7c4e12",
-            elapsedSeconds = 4,
-            progressPercent = 12,
+            commitSha = "HEAD",
+            elapsedSeconds = 2,
+            progressPercent = 8,
             currentStepIndex = 0,
             artifactName = artifactName,
-            artifactSizeMb = "18.4 MB",
+            artifactSizeMb = "قيد الانتظار",
             artifactDownloadUrl = null,
             errorHeadline = null,
             errorDetail = null,
             errorSuggestion = null,
-            logsText = "[00:02] > Queued on ubuntu-latest runner\n[00:04] > Checking out ${project.repoFullName}@${project.branch}",
+            logsText = "[00:01] تم إرسال طلب البناء على الفرع ${project.branch}\n[00:02] بانتظار خادم GitHub Actions...",
             startedAtMillis = System.currentTimeMillis(),
             finishedAtMillis = null,
             iconKey = project.iconKey
         )
-        buildRunDao.upsert(demoRun)
-        startDemoBuildProgress(demoRun.id)
-        Result.success(demoRun)
+        buildRunDao.upsert(newRun)
+        startRealGitHubPolling(newRun, auth, owner, repo)
+        Result.success(newRun)
     }
 
     private fun startRealGitHubPolling(
@@ -283,7 +614,7 @@ class BuildBoxRepository(
         activeMonitorJobs[initialRun.id] = repoScope.launch {
             var current = initialRun
             var elapsed = current.elapsedSeconds
-            repeat(120) {
+            repeat(300) {
                 delay(4000L)
                 elapsed += 4
                 val latestInDb = buildRunDao.getById(current.id)
@@ -299,12 +630,12 @@ class BuildBoxRepository(
                     val completedSteps = steps.count { it.status == "completed" }
                     val totalSteps = steps.size.coerceAtLeast(6)
                     val pct = if (ghRun.status == "completed") 100 else ((completedSteps.toFloat() / totalSteps) * 95f).toInt().coerceIn(10, 95)
-                    val stepIndex = (completedSteps).coerceIn(0, 5)
+                    val stepIndex = completedSteps.coerceIn(0, 5)
                     val logLines = steps.joinToString("\n") { step ->
                         val tag = when (step.conclusion) {
-                            "success" -> "OK"
-                            "failure" -> "ERROR"
-                            else -> if (step.status == "in_progress") "RUN" else "WAIT"
+                            "success" -> "تم"
+                            "failure" -> "خطأ"
+                            else -> if (step.status == "in_progress") "جاري" else "انتظار"
                         }
                         "[${formatElapsed(elapsed)}] [$tag] ${step.name}"
                     }.ifBlank { current.logsText }
@@ -340,9 +671,9 @@ class BuildBoxRepository(
                         artifactSizeMb = artifactSize,
                         logsText = logLines,
                         finishedAtMillis = if (mappedStatus != BuildStatus.RUNNING) System.currentTimeMillis() else null,
-                        errorHeadline = if (mappedStatus == BuildStatus.FAILED) "GitHub Actions build failed" else null,
-                        errorDetail = if (mappedStatus == BuildStatus.FAILED) "Run #${ghRun.runNumber} exited with conclusion '${ghRun.conclusion}'." else null,
-                        errorSuggestion = if (mappedStatus == BuildStatus.FAILED) "Open full workflow logs on GitHub or verify your Gradle/Flutter build configuration." else null
+                        errorHeadline = if (mappedStatus == BuildStatus.FAILED) "فشل البناء على GitHub Actions" else null,
+                        errorDetail = if (mappedStatus == BuildStatus.FAILED) "انتهت المحاولة رقم #${ghRun.runNumber} بالحالة '${ghRun.conclusion}'." else null,
+                        errorSuggestion = if (mappedStatus == BuildStatus.FAILED) "افحص سجل الخطوات أو تأكد من توافق إعدادات Gradle/Flutter في المشروع." else null
                     )
                     buildRunDao.upsert(current)
                     if (mappedStatus != BuildStatus.RUNNING) return@launch
@@ -354,32 +685,52 @@ class BuildBoxRepository(
         }
     }
 
-    fun startDemoBuildProgress(runId: String) {
-        activeMonitorJobs[runId]?.cancel()
-        activeMonitorJobs[runId] = repoScope.launch {
-            val stages = listOf(
-                Triple(1, 25, "[00:18] > Setting up JDK 17 & Android SDK 35"),
-                Triple(2, 46, "[00:34] > Installing dependencies & pub packages"),
-                Triple(3, 67, "[01:12] > Task :app:compileReleaseKotlin\n[01:31] WARN: Deprecated Gradle feature in use\n[01:42] > Packaging classes.dex (67%)..."),
-                Triple(4, 86, "[01:58] > Signing release bundle with upload keystore"),
-                Triple(5, 96, "[02:09] > Uploading artifact to GitHub Actions"),
-                Triple(5, 100, "[02:14] > Build succeeded! APK ready for download.")
-            )
-            for ((idx, pct, line) in stages) {
-                delay(2200L)
-                val latest = buildRunDao.getById(runId) ?: return@launch
-                if (latest.status != BuildStatus.RUNNING) return@launch
+    suspend fun downloadAndExtractArtifact(buildRun: BuildRunEntity): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val outDir = File(context.filesDir, "artifacts").apply { mkdirs() }
+            val existingApk = File(outDir, buildRun.artifactName)
+            if (existingApk.exists() && existingApk.length() > 1024L) {
+                return@runCatching existingApk
+            }
 
-                val done = pct >= 100
-                val updated = latest.copy(
-                    status = if (done) BuildStatus.SUCCESS else BuildStatus.RUNNING,
-                    currentStepIndex = idx,
-                    progressPercent = pct,
-                    elapsedSeconds = latest.elapsedSeconds + 22,
-                    logsText = latest.logsText + "\n" + line,
-                    finishedAtMillis = if (done) System.currentTimeMillis() else null
-                )
-                buildRunDao.upsert(updated)
+            val url = buildRun.artifactDownloadUrl
+                ?: throw IllegalStateException("رابط تحميل الحزمة غير متوفر لهذا البناء.")
+            val token = preferences.tokenFlow.first()
+                ?: throw IllegalStateException("يرجى تسجيل الدخول إلى GitHub لتحميل الملف.")
+
+            val request = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer $token")
+                .header("Accept", "application/vnd.github+json")
+                .build()
+
+            val response = downloadClient.newCall(request).execute()
+            if (!response.isSuccessful) {
+                throw IllegalStateException("فشل تنزيل الحزمة من GitHub (${response.code})")
+            }
+            val zipBytes = response.body?.bytes()
+                ?: throw IllegalStateException("ملف الحزمة المستلم فارغ.")
+
+            var extractedFile: File? = null
+            ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory && (entry.name.endsWith(".apk") || entry.name.endsWith(".aab"))) {
+                        val targetName = File(entry.name).name.ifBlank { buildRun.artifactName }
+                        val outFile = File(outDir, targetName)
+                        outFile.outputStream().use { fos -> zis.copyTo(fos) }
+                        extractedFile = outFile
+                        break
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+
+            extractedFile ?: run {
+                val rawZip = File(outDir, "${buildRun.artifactName}.zip")
+                rawZip.writeBytes(zipBytes)
+                rawZip
             }
         }
     }
@@ -399,7 +750,7 @@ class BuildBoxRepository(
             run.copy(
                 status = BuildStatus.CANCELLED,
                 finishedAtMillis = System.currentTimeMillis(),
-                logsText = run.logsText + "\n[CANCELLED] Build cancelled by user."
+                logsText = run.logsText + "\n[ملغى] تم إيقاف البناء بواسطة المستخدم."
             )
         )
     }
@@ -444,22 +795,6 @@ class BuildBoxRepository(
         keystoreDao.selectKeystore(id)
     }
 
-    suspend fun createArtifactPreviewFile(buildRun: BuildRunEntity): File = withContext(Dispatchers.IO) {
-        val dir = File(context.filesDir, "artifacts").apply { mkdirs() }
-        val file = File(dir, buildRun.artifactName)
-        if (!file.exists()) {
-            file.writeText(
-                "BuildBox Artifact Manifest\n" +
-                    "App: ${buildRun.projectName}\n" +
-                    "Version: ${buildRun.versionName} (${buildRun.versionCode})\n" +
-                    "Repo: ${buildRun.repoFullName}@${buildRun.branch}\n" +
-                    "Commit: ${buildRun.commitSha}\n" +
-                    "Download URL: ${buildRun.artifactDownloadUrl ?: "Demo Workspace Artifact"}\n"
-            )
-        }
-        file
-    }
-
     private suspend fun ensureDefaultKeystoresExist() {
         val existing = keystoreDao.observeAll().first()
         if (existing.isEmpty()) {
@@ -485,266 +820,70 @@ class BuildBoxRepository(
         }
     }
 
-    private suspend fun seedDemoWorkspaceIfEmpty() {
-        val existingProjects = projectDao.observeAll().first()
-        val now = System.currentTimeMillis()
-        if (existingProjects.isEmpty()) {
-            val projects = listOf(
-                ProjectEntity(
-                    id = "proj-myshop",
-                    name = "MyShop App",
-                    repoFullName = "tariq-dev/myshop-app",
-                    branch = "main",
-                    framework = ProjectFramework.FLUTTER,
-                    packageName = "com.tariqdev.myshop",
-                    versionName = "1.4.2",
-                    versionCode = 15,
-                    buildType = BuildOutputType.RELEASE_APK,
-                    signApp = true,
-                    keystoreName = "myshop-release.jks",
-                    sdkVersion = "3.24.3 (stable)",
-                    envVars = "API_ENV=production",
-                    autoBuildOnPush = true,
-                    autoGenerateWorkflow = true,
-                    customWorkflowYaml = null,
-                    iconKey = "storefront",
-                    updatedAtMillis = now - 14 * 60_000L
-                ),
-                ProjectEntity(
-                    id = "proj-weather",
-                    name = "Weather Lite",
-                    repoFullName = "tariq-dev/weather-lite",
-                    branch = "main",
-                    framework = ProjectFramework.KOTLIN_NATIVE,
-                    packageName = "com.tariqdev.weatherlite",
-                    versionName = "2.0.0",
-                    versionCode = 24,
-                    buildType = BuildOutputType.RELEASE_APK,
-                    signApp = true,
-                    keystoreName = "myshop-release.jks",
-                    sdkVersion = "JDK 17 · Gradle 8.9",
-                    envVars = "API_ENV=production",
-                    autoBuildOnPush = true,
-                    autoGenerateWorkflow = true,
-                    customWorkflowYaml = null,
-                    iconKey = "partly_cloudy_day",
-                    updatedAtMillis = now - 2 * 60_000L
-                ),
-                ProjectEntity(
-                    id = "proj-todo",
-                    name = "Todo Flutter",
-                    repoFullName = "tariq-dev/todo-flutter",
-                    branch = "develop",
-                    framework = ProjectFramework.FLUTTER,
-                    packageName = "com.tariqdev.todo",
-                    versionName = "1.1.0",
-                    versionCode = 8,
-                    buildType = BuildOutputType.DEBUG_APK,
-                    signApp = false,
-                    keystoreName = "indie-apps-master.jks",
-                    sdkVersion = "3.24.3 (stable)",
-                    envVars = "",
-                    autoBuildOnPush = false,
-                    autoGenerateWorkflow = true,
-                    customWorkflowYaml = null,
-                    iconKey = "checklist",
-                    updatedAtMillis = now - 24 * 60 * 60_000L
-                )
-            )
-            projectDao.upsertAll(projects)
-        }
+    private fun readZipEntries(uri: Uri): Map<String, ByteArray> {
+        val rawMap = linkedMapOf<String, ByteArray>()
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            ZipInputStream(input).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        val normalized = entry.name.replace("\\", "/").trimStart('/')
+                        if (!shouldIgnoreZipEntry(normalized)) {
+                            val baos = ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var read = zis.read(buffer)
+                            while (read != -1) {
+                                baos.write(buffer, 0, read)
+                                read = zis.read(buffer)
+                            }
+                            rawMap[normalized] = baos.toByteArray()
+                        }
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+        } ?: throw IllegalStateException("تعذّر قراءة ملف الـ ZIP المحدد.")
 
-        val existingRuns = buildRunDao.observeAll().first()
-        if (existingRuns.isEmpty()) {
-            val runs = listOf(
-                BuildRunEntity(
-                    id = "run-myshop-1",
-                    projectId = "proj-myshop",
-                    projectName = "MyShop App",
-                    repoFullName = "tariq-dev/myshop-app",
-                    branch = "main",
-                    versionName = "1.4.2",
-                    versionCode = 15,
-                    buildType = BuildOutputType.RELEASE_APK,
-                    status = BuildStatus.SUCCESS,
-                    runNumber = 411,
-                    githubRunId = null,
-                    commitSha = "a8f39c1",
-                    elapsedSeconds = 134,
-                    progressPercent = 100,
-                    currentStepIndex = 5,
-                    artifactName = "myshop-v1.4.2-release.apk",
-                    artifactSizeMb = "18.4 MB",
-                    artifactDownloadUrl = null,
-                    errorHeadline = null,
-                    errorDetail = null,
-                    errorSuggestion = null,
-                    logsText = "[00:04] > Queued on ubuntu-latest\n[00:22] > Setting up Flutter 3.24.3\n[00:54] > Installing pub dependencies\n[01:48] > flutter build apk --release\n[02:06] > Signed with myshop-release.jks\n[02:14] > Artifact uploaded: myshop-v1.4.2-release.apk",
-                    startedAtMillis = now - 14 * 60_000L,
-                    finishedAtMillis = now - 12 * 60_000L,
-                    iconKey = "storefront"
-                ),
-                BuildRunEntity(
-                    id = "run-weather-2",
-                    projectId = "proj-weather",
-                    projectName = "Weather Lite",
-                    repoFullName = "tariq-dev/weather-lite",
-                    branch = "main",
-                    versionName = "2.0.0",
-                    versionCode = 24,
-                    buildType = BuildOutputType.RELEASE_APK,
-                    status = BuildStatus.RUNNING,
-                    runNumber = 412,
-                    githubRunId = null,
-                    commitSha = "e41d90a",
-                    elapsedSeconds = 102,
-                    progressPercent = 67,
-                    currentStepIndex = 3,
-                    artifactName = "weatherlite-v2.0.0-release.apk",
-                    artifactSizeMb = "14.2 MB",
-                    artifactDownloadUrl = null,
-                    errorHeadline = null,
-                    errorDetail = null,
-                    errorSuggestion = null,
-                    logsText = "[01:12] > Task :app:compileReleaseKotlin\n[01:25] > Task :app:mergeReleaseResources\n[01:31] WARN: Deprecated Gradle feature in use\n[01:38] > Task :app:minifyReleaseWithR8\n[01:42] > Packaging classes.dex (67%)...",
-                    startedAtMillis = now - 102_000L,
-                    finishedAtMillis = null,
-                    iconKey = "partly_cloudy_day"
-                ),
-                BuildRunEntity(
-                    id = "run-todo-3",
-                    projectId = "proj-todo",
-                    projectName = "Todo Flutter",
-                    repoFullName = "tariq-dev/todo-flutter",
-                    branch = "develop",
-                    versionName = "1.1.0",
-                    versionCode = 8,
-                    buildType = BuildOutputType.DEBUG_APK,
-                    status = BuildStatus.FAILED,
-                    runNumber = 410,
-                    githubRunId = null,
-                    commitSha = "9c02b4f",
-                    elapsedSeconds = 58,
-                    progressPercent = 45,
-                    currentStepIndex = 2,
-                    artifactName = "todo-v1.1.0-debug.apk",
-                    artifactSizeMb = "0 MB",
-                    artifactDownloadUrl = null,
-                    errorHeadline = "Gradle couldn't find a dependency",
-                    errorDetail = "Package com.google.android.material:1.12.0 could not be resolved in Todo Flutter.",
-                    errorSuggestion = "Check that google() and mavenCentral() are listed in your settings.gradle repositories, then re-run the build.",
-                    logsText = "[00:05] > Queued on ubuntu-latest\n[00:22] > Setting up Flutter 3.24.3\n[00:49] > Task :app:checkDebugAarMetadata\n[00:58] ERROR: Could not find com.google.android.material:material:1.12.0",
-                    startedAtMillis = now - 24 * 60 * 60_000L,
-                    finishedAtMillis = now - 24 * 60 * 60_000L + 58_000L,
-                    iconKey = "checklist"
-                ),
-                BuildRunEntity(
-                    id = "run-myshop-0",
-                    projectId = "proj-myshop",
-                    projectName = "MyShop App",
-                    repoFullName = "tariq-dev/myshop-app",
-                    branch = "main",
-                    versionName = "1.4.1",
-                    versionCode = 14,
-                    buildType = BuildOutputType.RELEASE_AAB,
-                    status = BuildStatus.SUCCESS,
-                    runNumber = 408,
-                    githubRunId = null,
-                    commitSha = "71ab40e",
-                    elapsedSeconds = 128,
-                    progressPercent = 100,
-                    currentStepIndex = 5,
-                    artifactName = "myshop-v1.4.1-release.aab",
-                    artifactSizeMb = "15.9 MB",
-                    artifactDownloadUrl = null,
-                    errorHeadline = null,
-                    errorDetail = null,
-                    errorSuggestion = null,
-                    logsText = "[02:08] > Signed AAB bundle ready: myshop-v1.4.1-release.aab",
-                    startedAtMillis = now - 7 * 24 * 60 * 60_000L,
-                    finishedAtMillis = now - 7 * 24 * 60 * 60_000L + 128_000L,
-                    iconKey = "storefront"
-                )
-            )
-            buildRunDao.upsertAll(runs)
-        }
-
-        val existingKeystores = keystoreDao.observeAll().first()
-        if (existingKeystores.isEmpty()) {
-            val ks1 = KeystoreGenerator.generatePkcs12Keystore(
-                context = context,
-                fileName = "myshop-release.jks",
-                alias = "upload",
-                password = "demo-password",
-                validityYears = 25
-            )
-            val ks2 = KeystoreGenerator.generatePkcs12Keystore(
-                context = context,
-                fileName = "indie-apps-master.jks",
-                alias = "key0",
-                password = "demo-password",
-                validityYears = 25
-            )
-            keystoreDao.upsertAll(
-                listOf(
-                    KeystoreEntity(
-                        id = "ks-myshop",
-                        fileName = "myshop-release.jks",
-                        alias = "upload",
-                        validityYears = 25,
-                        createdAtLabel = "Nov 12, 2026",
-                        filePath = ks1.filePath,
-                        sha256Fingerprint = ks1.sha256Fingerprint,
-                        isSelected = true
-                    ),
-                    KeystoreEntity(
-                        id = "ks-indie",
-                        fileName = "indie-apps-master.jks",
-                        alias = "key0",
-                        validityYears = 25,
-                        createdAtLabel = "Aug 04, 2026",
-                        filePath = ks2.filePath,
-                        sha256Fingerprint = ks2.sha256Fingerprint,
-                        isSelected = false
-                    )
-                )
-            )
+        val strippedKeys = stripCommonRootPrefix(rawMap.keys.toList())
+        return rawMap.keys.zip(strippedKeys).associate { (oldKey, newKey) ->
+            newKey to rawMap.getValue(oldKey)
         }
     }
 
-    private fun demoRepositories(): List<GitHubRepoItem> = listOf(
-        GitHubRepoItem(
-            fullName = "tariq-dev/myshop-app",
-            name = "myshop-app",
-            isPrivate = true,
-            language = "Dart",
-            updatedLabel = "Updated 2h ago",
-            defaultBranch = "main",
-            branches = listOf("main", "develop", "release/v1.4")
-        ),
-        GitHubRepoItem(
-            fullName = "tariq-dev/weather-lite",
-            name = "weather-lite",
-            isPrivate = false,
-            language = "Kotlin",
-            updatedLabel = "Updated yesterday",
-            defaultBranch = "main",
-            branches = listOf("main", "develop")
-        ),
-        GitHubRepoItem(
-            fullName = "tariq-dev/todo-flutter",
-            name = "todo-flutter",
-            isPrivate = false,
-            language = "Dart",
-            updatedLabel = "Updated 3d ago",
-            defaultBranch = "develop",
-            branches = listOf("develop", "main")
-        )
-    )
+    private fun stripCommonRootPrefix(paths: List<String>): List<String> {
+        if (paths.isEmpty()) return paths
+        val firstSegments = paths.map { it.substringBefore("/", "") }
+        val candidate = firstSegments.first()
+        if (candidate.isNotBlank() && paths.all { it.startsWith("$candidate/") }) {
+            return paths.map { it.removePrefix("$candidate/") }
+        }
+        return paths
+    }
+
+    private fun shouldIgnoreZipEntry(path: String): Boolean {
+        return path.isBlank() ||
+            path.startsWith(".git/") ||
+            path.contains("/.git/") ||
+            path.startsWith("__MACOSX/") ||
+            path.startsWith("build/") ||
+            path.startsWith(".dart_tool/") ||
+            path.startsWith(".gradle/") ||
+            path.startsWith("node_modules/")
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return runCatching {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+            }
+        }.getOrNull()
+    }
 
     private fun formatIsoRelative(iso: String?): String {
-        if (iso.isNullOrBlank()) return "Recently updated"
-        return "Updated ${iso.take(10)}"
+        if (iso.isNullOrBlank()) return "محدّث مؤخراً"
+        return "آخر تحديث ${iso.take(10)}"
     }
 
     private fun formatElapsed(seconds: Int): String {

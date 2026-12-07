@@ -63,9 +63,9 @@ import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 
 private enum class ProjectDetailTab(val label: String) {
-    BUILDS("Builds"),
-    WORKFLOW("Workflow"),
-    SETTINGS("Settings")
+    BUILDS("عمليات البناء"),
+    WORKFLOW("ملف البناء"),
+    SETTINGS("الإعدادات")
 }
 
 @Composable
@@ -113,13 +113,13 @@ fun ProjectDetailsScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "No projects yet",
+                        text = "لا توجد مشاريع بعد",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Pick a beginner-friendly template or connect a GitHub repository to build your first APK.",
+                        text = "أنشئ مشروعاً جديداً برفع ملف ZIP أو استورد مستودع GitHub للبدء.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -213,7 +213,7 @@ fun ProjectDetailsScreen(
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Build", style = MaterialTheme.typography.labelMedium)
+                                Text("بناء الآن", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -225,12 +225,12 @@ fun ProjectDetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             StatCard(
-                                label = "Builds",
+                                label = "عمليات البناء",
                                 value = projectBuilds.size.coerceAtLeast(1).toString(),
                                 modifier = Modifier.weight(1f)
                             )
                             StatCard(
-                                label = "Avg time",
+                                label = "متوسط الوقت",
                                 value = "${avgSecs / 60}m ${avgSecs % 60}s",
                                 modifier = Modifier.weight(1f)
                             )
@@ -255,7 +255,7 @@ fun ProjectDetailsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Auto-build on push",
+                                        text = "بناء تلقائي عند الرفع (Push)",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )

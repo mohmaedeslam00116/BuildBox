@@ -94,7 +94,7 @@ fun BuildSuccessScreen(
                 IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
+                        contentDescription = "إغلاق",
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -114,7 +114,7 @@ fun BuildSuccessScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Build Passed",
+                            text = "نجح البناء",
                             style = MaterialTheme.typography.labelMedium,
                             color = extended.onSuccessBg
                         )
@@ -143,19 +143,19 @@ fun BuildSuccessScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Success",
+                                contentDescription = "تم بنجاح",
                                 tint = extended.onSuccessBg,
                                 modifier = Modifier.size(44.dp)
                             )
                         }
                         Text(
-                            text = "Your APK is ready!",
+                            text = "ملف APK جاهز!",
                             style = MaterialTheme.typography.headlineLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Signed and verified with your release keystore.",
+                            text = "تم البناء بنجاح ويمكنك تنزيل الحزمة وتثبيتها الآن.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -197,12 +197,12 @@ fun BuildSuccessScreen(
 
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 MetadataCell(
-                                    label = "File size",
+                                    label = "حجم الملف",
                                     value = buildRun?.artifactSizeMb ?: "18.4 MB",
                                     modifier = Modifier.weight(1f)
                                 )
                                 MetadataCell(
-                                    label = "Version",
+                                    label = "الإصدار",
                                     value = "${buildRun?.versionName ?: "1.4.2"} (${buildRun?.versionCode ?: 15})",
                                     modifier = Modifier.weight(1f)
                                 )
@@ -216,7 +216,7 @@ fun BuildSuccessScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 MetadataCell(
-                                    label = "Commit",
+                                    label = "رقم التغيير",
                                     value = buildRun?.commitSha ?: "a8f39c1",
                                     modifier = Modifier.weight(1f)
                                 )
@@ -229,7 +229,7 @@ fun BuildSuccessScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PrimaryPillButton(
-                            text = "Download APK",
+                            text = "تنزيل APK",
                             leadingIcon = Icons.Rounded.Download,
                             onClick = { buildRun?.let(onDownloadArtifact) },
                             modifier = Modifier

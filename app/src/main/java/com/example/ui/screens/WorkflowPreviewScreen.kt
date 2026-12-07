@@ -89,7 +89,7 @@ fun WorkflowPreviewScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         PrimaryPillButton(
-                            text = "Commit workflow to repo",
+                            text = "حفظ الـ Workflow وبدء البناء",
                             leadingIcon = Icons.Rounded.Commit,
                             onClick = onCommitAndBuild,
                             modifier = Modifier
@@ -126,13 +126,13 @@ fun WorkflowPreviewScreen(
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "رجوع",
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Column {
                         Text(
-                            text = "Workflow Preview",
+                            text = "معاينة ملف البناء (Workflow)",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -180,12 +180,12 @@ fun WorkflowPreviewScreen(
                                     }
                                     Column {
                                         Text(
-                                            text = "Auto-generated for you",
+                                            text = "تم توليده تلقائياً",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = "Synced with Build Configuration",
+                                            text = "متزامن مع إعدادات البناء",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -220,7 +220,7 @@ fun WorkflowPreviewScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (isEditing) "YAML · Editing" else "YAML · Read-only",
+                                        text = if (isEditing) "YAML · وضع التعديل" else "YAML · للعرض فقط",
                                         style = CodeTypography.CodeSmall,
                                         color = Color(0xFF94A3B8)
                                     )
@@ -246,7 +246,7 @@ fun WorkflowPreviewScreen(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = if (isEditing) "Done" else "Edit manually",
+                                                text = if (isEditing) "تم" else "Edit manually",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color(0xFFF1F5F9)
                                             )

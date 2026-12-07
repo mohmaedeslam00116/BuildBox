@@ -138,7 +138,7 @@ fun HomeDashboardScreen(
                                         color = MaterialTheme.colorScheme.secondaryContainer
                                     ) {
                                         Text(
-                                            text = "Sample",
+                                            text = "تجريبي",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -234,7 +234,7 @@ fun HomeDashboardScreen(
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
                                     Text(
-                                        text = "Turn a template or GitHub repo into an installable APK or Play Store AAB.",
+                                        text = "ارفع مشروعك من الهاتف أو اربط مستودع GitHub لبناء APK جاهز للتثبيت.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                                     )
@@ -318,12 +318,12 @@ fun HomeDashboardScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "No builds yet",
+                                    text = "لا توجد عمليات بناء بعد",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Tap Create Project above to configure and run your first cloud build.",
+                                    text = "اضغط على إنشاء مشروع بالأعلى لرفع مشروعك وبدء أول بناء سحابي.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -412,10 +412,10 @@ private fun RecentBuildCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     val timePart = when (run.status) {
-                        BuildStatus.RUNNING -> "Running"
+                        BuildStatus.RUNNING -> "قيد التشغيل"
                         else -> {
                             val mins = ((System.currentTimeMillis() - run.startedAtMillis) / 60_000L).coerceAtLeast(1)
-                            if (mins < 60) "${mins}m ago" else if (mins < 1440) "${mins / 60}h ago" else "Yesterday"
+                            if (mins < 60) "${mins}m ago" else if (mins < 1440) "${mins / 60}h ago" else "أمس"
                         }
                     }
                     Text(

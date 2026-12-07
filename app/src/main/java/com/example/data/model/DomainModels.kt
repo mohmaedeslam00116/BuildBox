@@ -9,45 +9,45 @@ enum class ProjectFramework(
 ) {
     FLUTTER(
         title = "Flutter",
-        description = "Fast, single-codebase Android & iOS apps with Dart.",
-        badge = "Beginner friendly",
+        description = "تطبيقات أندرويد و iOS سريعة بكود واحد بلغة Dart.",
+        badge = "موصى به",
         defaultSdk = "3.24.3 (stable)",
         iconKey = "flutter_dash"
     ),
+    KOTLIN_NATIVE(
+        title = "Kotlin / Java (أصلي)",
+        description = "مشروع أندرويد Gradle قياسي باستخدام Jetpack.",
+        badge = null,
+        defaultSdk = "JDK 21 · Gradle 9.3.1",
+        iconKey = "android"
+    ),
     REACT_NATIVE(
         title = "React Native",
-        description = "Build native Android UIs with JavaScript and React.",
+        description = "بناء واجهات أندرويد أصلية باستخدام JavaScript و React.",
         badge = null,
         defaultSdk = "Node 20 LTS",
         iconKey = "javascript"
     ),
-    KOTLIN_NATIVE(
-        title = "Kotlin / Java (Native)",
-        description = "Standard Android Studio Gradle project with Jetpack.",
-        badge = null,
-        defaultSdk = "JDK 17 · Gradle 8.9",
-        iconKey = "android"
-    ),
     CAPACITOR(
-        title = "Capacitor / Web App",
-        description = "Wrap your HTML/CSS/JS website into an Android APK.",
-        badge = "Beginner friendly",
+        title = "Capacitor / تطبيق ويب",
+        description = "تحويل موقع HTML/CSS/JS إلى تطبيق أندرويد APK.",
+        badge = "سهل للمبتدئين",
         defaultSdk = "Capacitor 6.1",
         iconKey = "language"
     ),
     CUSTOM_REPO(
-        title = "Import existing GitHub repo",
-        description = "Pick any repository you already own on GitHub.",
+        title = "استيراد مستودع GitHub موجود",
+        description = "اختر أي مستودع تملكه بالفعل على حسابك في GitHub.",
         badge = null,
-        defaultSdk = "Auto-detect",
+        defaultSdk = "كشف تلقائي",
         iconKey = "cloud_download"
     )
 }
 
 enum class BuildOutputType(val label: String, val extension: String) {
-    DEBUG_APK("Debug APK", "apk"),
-    RELEASE_APK("Release APK", "apk"),
-    RELEASE_AAB("Release AAB", "aab")
+    DEBUG_APK("APK تجريبي (Debug)", "apk"),
+    RELEASE_APK("APK نهائي (Release)", "apk"),
+    RELEASE_AAB("حزمة متجر Play (AAB)", "aab")
 }
 
 enum class BuildStatus {
@@ -58,15 +58,15 @@ enum class BuildStatus {
 }
 
 enum class LogFilter(val label: String) {
-    ALL("All"),
-    WARNINGS("Warnings"),
-    ERRORS("Errors")
+    ALL("الكل"),
+    WARNINGS("التحذيرات"),
+    ERRORS("الأخطاء")
 }
 
 enum class EmptyErrorStateKind(val tabLabel: String) {
-    NO_PROJECTS("No Projects"),
-    NO_INTERNET("No Internet"),
-    TOKEN_EXPIRED("Token Expired")
+    NO_PROJECTS("لا توجد مشاريع"),
+    NO_INTERNET("لا يوجد إنترنت"),
+    TOKEN_EXPIRED("انتهت الصلاحية")
 }
 
 data class GitHubRepoItem(
@@ -83,7 +83,7 @@ data class GitHubUserProfile(
     val login: String,
     val name: String,
     val avatarUrl: String,
-    val isDemo: Boolean
+    val isDemo: Boolean = false
 )
 
 data class BuildLogLine(
@@ -93,6 +93,26 @@ data class BuildLogLine(
 ) {
     enum class LogLevel { INFO, WARNING, ERROR, HIGHLIGHT }
 }
+
+data class LocalProjectZipInfo(
+    val uriString: String,
+    val fileName: String,
+    val fileCount: Int,
+    val totalSizeBytes: Long,
+    val detectedFramework: ProjectFramework,
+    val hasExistingWorkflow: Boolean,
+    val existingWorkflowPath: String?,
+    val suggestedRepoName: String
+)
+
+data class OAuthDeviceFlowPrompt(
+    val clientId: String,
+    val deviceCode: String,
+    val userCode: String,
+    val verificationUri: String,
+    val expiresInSeconds: Int,
+    val intervalSeconds: Int
+)
 
 object BuildBoxAssets {
     const val ONBOARD_PHONE_BUILD =

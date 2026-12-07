@@ -58,23 +58,23 @@ private data class OnboardingSlide(
 private val onboardingSlides = listOf(
     OnboardingSlide(
         imageUrl = BuildBoxAssets.ONBOARD_PHONE_BUILD,
-        title = "Build apps from your phone",
-        description = "Create Flutter, React Native, or Android projects anywhere — no laptop or Android Studio needed.",
-        buttonLabel = "Next",
+        title = "ابنِ تطبيقاتك من هاتفك مباشرة",
+        description = "ارفع مشاريع Flutter أو Kotlin أو Android من هاتفك وأنشئ مستودعاً خاصاً بك دون الحاجة لحاسوب.",
+        buttonLabel = "التالي",
         fallbackIcon = Icons.Rounded.PhoneAndroid
     ),
     OnboardingSlide(
         imageUrl = BuildBoxAssets.ONBOARD_CLOUD_ACTIONS,
-        title = "Powered by GitHub Actions — free and automatic",
-        description = "BuildBox generates clean workflows and compiles your code in secure GitHub cloud runners.",
-        buttonLabel = "Next",
+        title = "بناء سحابي مجاني عبر GitHub Actions",
+        description = "يجهّز BuildBox ملفات التشغيل تلقائياً ويبني تطبيقك على خوادم GitHub السحابية الآمنة.",
+        buttonLabel = "التالي",
         fallbackIcon = Icons.Rounded.CloudDone
     ),
     OnboardingSlide(
         imageUrl = BuildBoxAssets.ONBOARD_DOWNLOAD_APK,
-        title = "Download your APK in minutes",
-        description = "Install release-ready APKs directly on your phone or export signed AABs for Google Play.",
-        buttonLabel = "Get Started",
+        title = "حمّل وثبّت ملف APK في دقائق",
+        description = "نزّل ملف APK الجاهز وثبّته مباشرة على هاتفك أو شاركه بضغطة زر.",
+        buttonLabel = "ابدأ الآن",
         fallbackIcon = Icons.Rounded.InstallMobile
     )
 )
@@ -101,7 +101,6 @@ fun OnboardingScreen(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top bar with brand & Skip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -120,36 +119,36 @@ fun OnboardingScreen(
                 }
                 TextButton(
                     onClick = onFinished,
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("onboarding_skip_button")
+                    modifier = Modifier.testTag("onboarding_skip")
                 ) {
                     Text(
-                        text = "Skip",
+                        text = "تخطي",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Swipeable Slides
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
             ) { page ->
                 val slide = onboardingSlides[page]
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(vertical = 16.dp),
+                        .padding(horizontal = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(4f / 3f),
-                        shape = RoundedCornerShape(20.dp),
+                            .widthIn(max = 320.dp)
+                            .aspectRatio(1f),
+                        shape = RoundedCornerShape(28.dp),
                         color = extended.surfaceLow,
                         border = BorderStroke(1.dp, extended.outlineVariant)
                     ) {
@@ -158,7 +157,7 @@ fun OnboardingScreen(
                             contentDescription = slide.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
-                            loading = {
+                            error = {
                                 Box(
                                     modifier = Modifier.fillMaxSize(),
                                     contentAlignment = Alignment.Center
@@ -166,23 +165,8 @@ fun OnboardingScreen(
                                     Icon(
                                         imageVector = slide.fallbackIcon,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(64.dp)
-                                    )
-                                }
-                            },
-                            error = {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = slide.fallbackIcon,
-                                        contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(72.dp)
+                                        modifier = Modifier.size(96.dp)
                                     )
                                 }
                             }
@@ -192,9 +176,9 @@ fun OnboardingScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 28.dp, start = 8.dp, end = 8.dp),
+                            .padding(top = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             text = slide.title,
@@ -207,46 +191,46 @@ fun OnboardingScreen(
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.widthIn(max = 320.dp)
+                            modifier = Modifier.widthIn(max = 340.dp)
                         )
                     }
                 }
             }
 
-            // Pagination Dots & Primary CTA
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    repeat(onboardingSlides.size) { idx ->
-                        val active = pagerState.currentPage == idx
+                    repeat(onboardingSlides.size) { index ->
+                        val active = pagerState.currentPage == index
                         Box(
                             modifier = Modifier
+                                .height(8.dp)
+                                .width(if (active) 24.dp else 8.dp)
                                 .animateContentSize()
-                                .height(10.dp)
-                                .width(if (active) 28.dp else 10.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (active) MaterialTheme.colorScheme.primary
-                                    else extended.surfaceHigh
+                                    else extended.outlineVariant
                                 )
                                 .clickable {
-                                    scope.launch { pagerState.animateScrollToPage(idx) }
+                                    scope.launch { pagerState.animateScrollToPage(index) }
                                 }
                         )
                     }
                 }
 
-                val current = onboardingSlides[pagerState.currentPage]
+                val currentSlide = onboardingSlides[pagerState.currentPage]
                 PrimaryPillButton(
-                    text = current.buttonLabel,
+                    text = currentSlide.buttonLabel,
+                    trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
                     onClick = {
                         if (pagerState.currentPage < onboardingSlides.lastIndex) {
                             scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
@@ -254,7 +238,6 @@ fun OnboardingScreen(
                             onFinished()
                         }
                     },
-                    trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("onboarding_next_button")

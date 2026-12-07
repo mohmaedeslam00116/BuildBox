@@ -44,7 +44,7 @@ fun SplashScreen(
 ) {
     LaunchedEffect(hasCompletedOnboarding, isAuthenticated) {
         if (hasCompletedOnboarding != null && isAuthenticated != null) {
-            delay(1100L)
+            delay(1000L)
             when {
                 !hasCompletedOnboarding -> onNavigateToOnboarding()
                 !isAuthenticated -> onNavigateToConnect()
@@ -105,11 +105,11 @@ fun SplashScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Build Android apps from your phone with GitHub Actions",
+                        text = "ابنِ تطبيقات أندرويد من هاتفك عبر GitHub Actions",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.widthIn(max = 260.dp)
+                        modifier = Modifier.widthIn(max = 280.dp)
                     )
                 }
             }
@@ -135,8 +135,8 @@ fun SplashScreen(
                     )
                 }
                 Text(
-                    text = "v2.4.0 · Powered by GitHub Actions",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "جاري تجهيز بيئة البناء...",
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

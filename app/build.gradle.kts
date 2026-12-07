@@ -15,6 +15,9 @@ android {
     versionCode = 1
     versionName = "1.0"
 
+    val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID")?.takeIf { it.isNotBlank() } ?: "Ov23linIsYS4m3SMgqCa"
+    buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
