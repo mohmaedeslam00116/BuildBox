@@ -1,0 +1,528 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.BuildCircle
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.BuildCircle
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.FlutterDash
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.data.model.BuildStatus
+import com.example.ui.BuildBoxStrings
+import com.example.ui.theme.BrandTeal
+import com.example.ui.theme.BuildBoxTheme
+
+enum class BottomTab {
+    HOME,
+    PROJECTS,
+    BUILDS,
+    SETTINGS
+}
+
+@Composable
+fun BuildBoxLogoMark(
+    size: Dp = 96.dp,
+    iconSize: Dp = 56.dp,
+    containerColor: Color = MaterialTheme.colorScheme.primary
+) {
+    Surface(
+        modifier = Modifier.size(size),
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+        shadowElevation = 6.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.size(iconSize)) {
+                val w = this.size.width
+                val h = this.size.height
+                fun sx(x: Float) = x / 56f * w
+                fun sy(y: Float) = y / 56f * h
+
+                val cubePath = Path().apply {
+                    moveTo(sx(28f), sy(6f))
+                    lineTo(sx(47f), sy(17f))
+                    lineTo(sx(47f), sy(39f))
+                    lineTo(sx(28f), sy(50f))
+                    lineTo(sx(9f), sy(39f))
+                    lineTo(sx(9f), sy(17f))
+                    close()
+                }
+                drawPath(
+                    path = cubePath,
+                    color = Color.White,
+                    style = Stroke(width = sx(3f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+
+                val innerEdges = Path().apply {
+                    moveTo(sx(9f), sy(17f))
+                    lineTo(sx(28f), sy(28f))
+                    lineTo(sx(47f), sy(17f))
+                }
+                drawPath(
+                    path = innerEdges,
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = Stroke(width = sx(2.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.7f),
+                    start = Offset(sx(28f), sy(28f)),
+                    end = Offset(sx(28f), sy(50f)),
+                    strokeWidth = sx(2.5f),
+                    cap = StrokeCap.Round
+                )
+
+                val playPath = Path().apply {
+                    moveTo(sx(24f), sy(21.5f))
+                    lineTo(sx(36f), sy(28f))
+                    lineTo(sx(24f), sy(34.5f))
+                    close()
+                }
+                drawPath(path = playPath, color = BrandTeal)
+            }
+        }
+    }
+}
+
+@Composable
+fun ProjectIconBadge(
+    iconKey: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp
+) {
+    val extended = BuildBoxTheme.extended
+    val (bgColor, iconColor, iconVector) = when (iconKey) {
+        "storefront" -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            Icons.Rounded.Storefront
+        )
+        "partly_cloudy_day" -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            Icons.Rounded.WbSunny
+        )
+        "checklist" -> Triple(
+            extended.warningBg,
+            extended.onWarningBg,
+            Icons.Rounded.Checklist
+        )
+        "flutter_dash" -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            Icons.Rounded.FlutterDash
+        )
+        "javascript" -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            Icons.Rounded.Code
+        )
+        "android" -> Triple(
+            extended.surfaceContainer,
+            MaterialTheme.colorScheme.onSurface,
+            Icons.Rounded.Android
+        )
+        "language" -> Triple(
+            extended.warningBg,
+            extended.onWarningBg,
+            Icons.Rounded.Language
+        )
+        else -> Triple(
+            extended.surfaceContainer,
+            MaterialTheme.colorScheme.onSurface,
+            Icons.Rounded.CloudDownload
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = iconVector,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier.size(size * 0.52f)
+        )
+    }
+}
+
+@Composable
+fun BuildStatusBadge(status: BuildStatus) {
+    val extended = BuildBoxTheme.extended
+    val infiniteTransition = rememberInfiniteTransition(label = "spin")
+    val angle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "spin_angle"
+    )
+
+    val (bg, fg, icon, label) = when (status) {
+        BuildStatus.SUCCESS -> Quad(
+            extended.successBg,
+            extended.onSuccessBg,
+            Icons.Rounded.CheckCircle,
+            "Success"
+        )
+        BuildStatus.RUNNING -> Quad(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            Icons.Rounded.Sync,
+            "Building"
+        )
+        BuildStatus.FAILED -> Quad(
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer,
+            Icons.Rounded.Error,
+            "Failed"
+        )
+        BuildStatus.CANCELLED -> Quad(
+            extended.surfaceContainer,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            Icons.Rounded.Error,
+            "Cancelled"
+        )
+    }
+
+    Surface(
+        shape = CircleShape,
+        color = bg
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = fg,
+                modifier = Modifier
+                    .size(14.dp)
+                    .then(if (status == BuildStatus.RUNNING) Modifier.rotate(angle) else Modifier)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = fg,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@Composable
+fun BuildBoxBottomBar(
+    selectedTab: BottomTab,
+    strings: BuildBoxStrings,
+    onSelectTab: (BottomTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extended = BuildBoxTheme.extended
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = extended.surfaceLowest
+    ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(thickness = 1.dp, color = extended.outlineVariant)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BottomNavItem(
+                    label = strings.home,
+                    selected = selectedTab == BottomTab.HOME,
+                    selectedIcon = Icons.Rounded.Home,
+                    unselectedIcon = Icons.Outlined.Home,
+                    testTag = "nav_home",
+                    onClick = { onSelectTab(BottomTab.HOME) },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavItem(
+                    label = strings.projects,
+                    selected = selectedTab == BottomTab.PROJECTS,
+                    selectedIcon = Icons.Rounded.FolderOpen,
+                    unselectedIcon = Icons.Outlined.FolderOpen,
+                    testTag = "nav_projects",
+                    onClick = { onSelectTab(BottomTab.PROJECTS) },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavItem(
+                    label = strings.builds,
+                    selected = selectedTab == BottomTab.BUILDS,
+                    selectedIcon = Icons.Rounded.BuildCircle,
+                    unselectedIcon = Icons.Outlined.BuildCircle,
+                    testTag = "nav_builds",
+                    onClick = { onSelectTab(BottomTab.BUILDS) },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavItem(
+                    label = strings.settings,
+                    selected = selectedTab == BottomTab.SETTINGS,
+                    selectedIcon = Icons.Rounded.Settings,
+                    unselectedIcon = Icons.Outlined.Settings,
+                    testTag = "nav_settings",
+                    onClick = { onSelectTab(BottomTab.SETTINGS) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNavItem(
+    label: String,
+    selected: Boolean,
+    selectedIcon: ImageVector,
+    unselectedIcon: ImageVector,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val pillColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+
+    Column(
+        modifier = modifier
+            .testTag(testTag)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(pillColor)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (selected) selectedIcon else unselectedIcon,
+                contentDescription = label,
+                tint = if (selected) activeColor else inactiveColor,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) activeColor else inactiveColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun WizardStepHeader(
+    step: Int,
+    totalSteps: Int = 3,
+    title: String,
+    subtitle: String? = null,
+    onBack: () -> Unit
+) {
+    val extended = BuildBoxTheme.extended
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("wizard_back_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = "Step $step of $totalSteps",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+        }
+        LinearProgressIndicator(
+            progress = { step.toFloat() / totalSteps.toFloat() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(CircleShape),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = extended.surfaceContainer
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PrimaryPillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
+    enabled: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(50.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+    ) {
+        if (leadingIcon != null) {
+            Icon(imageVector = leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(text = text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        if (trailingIcon != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(imageVector = trailingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+fun BuildBoxCard(
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val extended = BuildBoxTheme.extended
+    val borderColor = if (selected) MaterialTheme.colorScheme.primary else extended.outlineVariant
+    val borderWidth = if (selected) 2.dp else 1.dp
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(onClick = onClick)
+                } else Modifier
+            )
+            .border(BorderStroke(borderWidth, borderColor), RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        color = extended.surfaceLowest
+    ) {
+        content()
+    }
+}

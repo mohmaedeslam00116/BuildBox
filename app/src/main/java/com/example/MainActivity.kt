@@ -1,0 +1,445 @@
+package com.example
+
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.data.model.BuildStatus
+import com.example.ui.BuildBoxViewModel
+import com.example.ui.components.BottomTab
+import com.example.ui.screens.BuildConfigurationScreen
+import com.example.ui.screens.BuildFailedScreen
+import com.example.ui.screens.BuildHistoryScreen
+import com.example.ui.screens.BuildInProgressScreen
+import com.example.ui.screens.BuildSuccessScreen
+import com.example.ui.screens.ConnectGitHubScreen
+import com.example.ui.screens.CreateNewProjectScreen
+import com.example.ui.screens.EmptyErrorStatesScreen
+import com.example.ui.screens.HomeDashboardScreen
+import com.example.ui.screens.KeystoreManagerScreen
+import com.example.ui.screens.OnboardingScreen
+import com.example.ui.screens.ProjectDetailsScreen
+import com.example.ui.screens.SelectRepositoryBranchScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SplashScreen
+import com.example.ui.screens.WorkflowPreviewScreen
+import com.example.ui.stringsFor
+import com.example.ui.theme.BuildBoxTheme
+
+object BuildBoxRoutes {
+    const val SPLASH = "splash"
+    const val ONBOARDING = "onboarding"
+    const val CONNECT_GITHUB = "connect_github"
+    const val HOME = "home"
+    const val PROJECTS = "projects"
+    const val BUILDS = "builds"
+    const val SETTINGS = "settings"
+    const val CREATE_PROJECT = "create_project"
+    const val SELECT_REPO = "select_repo"
+    const val BUILD_CONFIG = "build_config"
+    const val KEYSTORE_MANAGER = "keystore_manager"
+    const val WORKFLOW_PREVIEW = "workflow_preview"
+    const val BUILD_IN_PROGRESS = "build_in_progress"
+    const val BUILD_SUCCESS = "build_success"
+    const val BUILD_FAILED = "build_failed"
+    const val EMPTY_ERROR_STATES = "empty_error_states"
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            BuildBoxApp()
+        }
+    }
+}
+
+@Composable
+fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
+    val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
+    val isAuthenticated by viewModel.isAuthenticated.collectAsStateWithLifecycle()
+    val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val isArabicRtl by viewModel.isArabicRtl.collectAsStateWithLifecycle()
+    val notifyFinished by viewModel.notifyFinished.collectAsStateWithLifecycle()
+    val notifyFailed by viewModel.notifyFailed.collectAsStateWithLifecycle()
+    val projects by viewModel.projects.collectAsStateWithLifecycle()
+    val buildRuns by viewModel.buildRuns.collectAsStateWithLifecycle()
+    val keystores by viewModel.keystores.collectAsStateWithLifecycle()
+    val authState by viewModel.authState.collectAsStateWithLifecycle()
+    val repoPickerState by viewModel.repoPickerState.collectAsStateWithLifecycle()
+    val wizardDraft by viewModel.wizardDraft.collectAsStateWithLifecycle()
+    val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
+    val activeBuildRun by viewModel.activeBuildRun.collectAsStateWithLifecycle()
+    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    LaunchedEffect(actionError) {
+        if (actionError != null) {
+            Toast.makeText(context, actionError, Toast.LENGTH_LONG).show()
+            viewModel.clearActionError()
+        }
+    }
+
+    val strings = remember(isArabicRtl) { stringsFor(isArabicRtl) }
+
+    BuildBoxTheme(
+        themeMode = themeMode,
+        isArabicRtl = isArabicRtl
+    ) {
+        val navController = rememberNavController()
+
+        fun navigateBottomTab(tab: BottomTab) {
+            val dest = when (tab) {
+                BottomTab.HOME -> BuildBoxRoutes.HOME
+                BottomTab.PROJECTS -> BuildBoxRoutes.PROJECTS
+                BottomTab.BUILDS -> BuildBoxRoutes.BUILDS
+                BottomTab.SETTINGS -> BuildBoxRoutes.SETTINGS
+            }
+            navController.navigate(dest) {
+                popUpTo(BuildBoxRoutes.HOME) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+
+        fun openBuildRunScreen(runId: String, status: BuildStatus) {
+            viewModel.selectBuildRun(runId)
+            val route = when (status) {
+                BuildStatus.RUNNING -> BuildBoxRoutes.BUILD_IN_PROGRESS
+                BuildStatus.SUCCESS -> BuildBoxRoutes.BUILD_SUCCESS
+                BuildStatus.FAILED, BuildStatus.CANCELLED -> BuildBoxRoutes.BUILD_FAILED
+            }
+            navController.navigate(route)
+        }
+
+        NavHost(
+            navController = navController,
+            startDestination = BuildBoxRoutes.SPLASH
+        ) {
+            composable(BuildBoxRoutes.SPLASH) {
+                SplashScreen(
+                    hasCompletedOnboarding = hasCompletedOnboarding,
+                    isAuthenticated = isAuthenticated,
+                    onNavigateToOnboarding = {
+                        navController.navigate(BuildBoxRoutes.ONBOARDING) {
+                            popUpTo(BuildBoxRoutes.SPLASH) { inclusive = true }
+                        }
+                    },
+                    onNavigateToConnect = {
+                        navController.navigate(BuildBoxRoutes.CONNECT_GITHUB) {
+                            popUpTo(BuildBoxRoutes.SPLASH) { inclusive = true }
+                        }
+                    },
+                    onNavigateToHome = {
+                        navController.navigate(BuildBoxRoutes.HOME) {
+                            popUpTo(BuildBoxRoutes.SPLASH) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.ONBOARDING) {
+                OnboardingScreen(
+                    onFinished = {
+                        viewModel.completeOnboarding()
+                        navController.navigate(BuildBoxRoutes.CONNECT_GITHUB) {
+                            popUpTo(BuildBoxRoutes.ONBOARDING) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.CONNECT_GITHUB) {
+                ConnectGitHubScreen(
+                    authState = authState,
+                    onConnectWithToken = { token ->
+                        viewModel.connectWithToken(token) {
+                            navController.navigate(BuildBoxRoutes.HOME) {
+                                popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
+                            }
+                        }
+                    },
+                    onContinueDemoWorkspace = {
+                        viewModel.enterDemoWorkspace {
+                            navController.navigate(BuildBoxRoutes.HOME) {
+                                popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
+                            }
+                        }
+                    },
+                    onClearError = { viewModel.clearAuthError() }
+                )
+            }
+
+            composable(BuildBoxRoutes.HOME) {
+                val summary = remember(buildRuns) { viewModel.buildStatusSummary() }
+                HomeDashboardScreen(
+                    userProfile = userProfile,
+                    buildRuns = buildRuns,
+                    summary = summary,
+                    strings = strings,
+                    onNavigateTab = ::navigateBottomTab,
+                    onOpenSettings = { navigateBottomTab(BottomTab.SETTINGS) },
+                    onStartNewBuild = {
+                        viewModel.startNewWizard()
+                        navController.navigate(BuildBoxRoutes.CREATE_PROJECT)
+                    },
+                    onSeeAllBuilds = { navigateBottomTab(BottomTab.BUILDS) },
+                    onOpenBuildRun = { run -> openBuildRunScreen(run.id, run.status) }
+                )
+            }
+
+            composable(BuildBoxRoutes.CREATE_PROJECT) {
+                CreateNewProjectScreen(
+                    selectedFramework = wizardDraft.framework,
+                    onSelectFramework = viewModel::selectFramework,
+                    onBack = { navController.popBackStack() },
+                    onContinue = {
+                        viewModel.loadRepositories()
+                        navController.navigate(BuildBoxRoutes.SELECT_REPO)
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.SELECT_REPO) {
+                SelectRepositoryBranchScreen(
+                    repoState = repoPickerState,
+                    selectedRepo = wizardDraft.selectedRepo,
+                    selectedBranch = wizardDraft.branch,
+                    onSearchChange = viewModel::updateRepoSearch,
+                    onSelectRepo = viewModel::selectRepository,
+                    onSelectBranch = viewModel::selectBranch,
+                    onRetryLoad = viewModel::loadRepositories,
+                    onReconnectGitHub = {
+                        navController.navigate(BuildBoxRoutes.CONNECT_GITHUB)
+                    },
+                    onBack = { navController.popBackStack() },
+                    onContinue = { navController.navigate(BuildBoxRoutes.BUILD_CONFIG) }
+                )
+            }
+
+            composable(BuildBoxRoutes.BUILD_CONFIG) {
+                BuildConfigurationScreen(
+                    draft = wizardDraft,
+                    onUpdateConfig = { appName, pkg, vName, vCode, bType, sign, sdk, env, icon ->
+                        viewModel.updateWizardConfig(
+                            appName = appName,
+                            packageName = pkg,
+                            versionName = vName,
+                            versionCode = vCode,
+                            buildType = bType,
+                            signApp = sign,
+                            sdkVersion = sdk,
+                            envVars = env,
+                            iconKey = icon
+                        )
+                    },
+                    onOpenKeystoreManager = {
+                        navController.navigate(BuildBoxRoutes.KEYSTORE_MANAGER)
+                    },
+                    onOpenYamlPreview = {
+                        navController.navigate(BuildBoxRoutes.WORKFLOW_PREVIEW)
+                    },
+                    onStartBuild = {
+                        viewModel.triggerBuildFromWizard(commitWorkflow = false) { run ->
+                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {
+                                popUpTo(BuildBoxRoutes.HOME)
+                            }
+                        }
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(BuildBoxRoutes.KEYSTORE_MANAGER) {
+                KeystoreManagerScreen(
+                    keystores = keystores,
+                    onSelectKeystore = viewModel::selectKeystore,
+                    onExportKeystore = viewModel::exportKeystore,
+                    onCreateKeystore = viewModel::createKeystore,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(BuildBoxRoutes.WORKFLOW_PREVIEW) {
+                WorkflowPreviewScreen(
+                    autoGenerate = wizardDraft.autoGenerateWorkflow,
+                    yamlContent = viewModel.currentWorkflowYaml(),
+                    onToggleAutoGenerate = viewModel::setAutoGenerateWorkflow,
+                    onManualYamlChange = viewModel::updateManualYaml,
+                    onCommitAndBuild = {
+                        viewModel.triggerBuildFromWizard(commitWorkflow = true) { _ ->
+                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {
+                                popUpTo(BuildBoxRoutes.HOME)
+                            }
+                        }
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(BuildBoxRoutes.BUILD_IN_PROGRESS) {
+                BuildInProgressScreen(
+                    buildRun = activeBuildRun,
+                    onCancelBuild = viewModel::cancelBuild,
+                    onBuildSucceeded = { run ->
+                        viewModel.selectBuildRun(run.id)
+                        navController.navigate(BuildBoxRoutes.BUILD_SUCCESS) {
+                            popUpTo(BuildBoxRoutes.BUILD_IN_PROGRESS) { inclusive = true }
+                        }
+                    },
+                    onBuildFailed = { run ->
+                        viewModel.selectBuildRun(run.id)
+                        navController.navigate(BuildBoxRoutes.BUILD_FAILED) {
+                            popUpTo(BuildBoxRoutes.BUILD_IN_PROGRESS) { inclusive = true }
+                        }
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(BuildBoxRoutes.BUILD_SUCCESS) {
+                BuildSuccessScreen(
+                    buildRun = activeBuildRun,
+                    onDownloadArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false) },
+                    onInstallArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false) },
+                    onShareArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = true) },
+                    onRerunBuild = { run ->
+                        viewModel.rerunBuild(run) {
+                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {
+                                popUpTo(BuildBoxRoutes.BUILD_SUCCESS) { inclusive = true }
+                            }
+                        }
+                    },
+                    onClose = {
+                        navController.navigate(BuildBoxRoutes.HOME) {
+                            popUpTo(BuildBoxRoutes.HOME) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.BUILD_FAILED) {
+                BuildFailedScreen(
+                    buildRun = activeBuildRun,
+                    onRetryBuild = { run ->
+                        viewModel.rerunBuild(run) {
+                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {
+                                popUpTo(BuildBoxRoutes.BUILD_FAILED) { inclusive = true }
+                            }
+                        }
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(BuildBoxRoutes.BUILDS) {
+                BuildHistoryScreen(
+                    buildRuns = buildRuns,
+                    strings = strings,
+                    onNavigateTab = ::navigateBottomTab,
+                    onOpenBuildRun = { run -> openBuildRunScreen(run.id, run.status) },
+                    onRerunBuild = { run ->
+                        viewModel.rerunBuild(run) {
+                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS)
+                        }
+                    },
+                    onDeleteBuild = viewModel::deleteBuildRun,
+                    onStartNewBuild = {
+                        viewModel.startNewWizard()
+                        navController.navigate(BuildBoxRoutes.CREATE_PROJECT)
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.PROJECTS) {
+                val projectRuns = remember(buildRuns, selectedProject) {
+                    buildRuns.filter { it.projectId == selectedProject?.id }
+                }
+                ProjectDetailsScreen(
+                    projects = projects,
+                    selectedProject = selectedProject,
+                    projectBuilds = projectRuns,
+                    strings = strings,
+                    onSelectProject = viewModel::selectProject,
+                    onNavigateTab = ::navigateBottomTab,
+                    onTriggerBuild = { proj ->
+                        viewModel.triggerBuildForProject(proj) {
+                            navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS)
+                        }
+                    },
+                    onToggleAutoBuild = viewModel::toggleAutoBuildOnPush,
+                    onOpenArtifact = { run -> openBuildRunScreen(run.id, run.status) },
+                    onOpenWorkflowEditor = { proj ->
+                        viewModel.openProjectConfigInWizard(proj)
+                        navController.navigate(BuildBoxRoutes.WORKFLOW_PREVIEW)
+                    },
+                    onOpenBuildConfig = { proj ->
+                        viewModel.openProjectConfigInWizard(proj)
+                        navController.navigate(BuildBoxRoutes.BUILD_CONFIG)
+                    },
+                    onCreateNewProject = {
+                        viewModel.startNewWizard()
+                        navController.navigate(BuildBoxRoutes.CREATE_PROJECT)
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.SETTINGS) {
+                val storageLabel = remember(buildRuns, keystores) { viewModel.computeStorageUsedLabel() }
+                SettingsScreen(
+                    userProfile = userProfile,
+                    themeMode = themeMode,
+                    isArabicRtl = isArabicRtl,
+                    notifyFinished = notifyFinished,
+                    notifyFailed = notifyFailed,
+                    storageUsedLabel = storageLabel,
+                    strings = strings,
+                    onNavigateTab = ::navigateBottomTab,
+                    onSetThemeMode = viewModel::setThemeMode,
+                    onSetArabicRtl = viewModel::setArabicRtl,
+                    onSetNotifyFinished = viewModel::setNotifyFinished,
+                    onSetNotifyFailed = viewModel::setNotifyFailed,
+                    onOpenKeystoreManager = {
+                        navController.navigate(BuildBoxRoutes.KEYSTORE_MANAGER)
+                    },
+                    onOpenAboutStates = {
+                        navController.navigate(BuildBoxRoutes.EMPTY_ERROR_STATES)
+                    },
+                    onDisconnect = {
+                        viewModel.disconnectGitHub {
+                            navController.navigate(BuildBoxRoutes.CONNECT_GITHUB) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
+                    }
+                )
+            }
+
+            composable(BuildBoxRoutes.EMPTY_ERROR_STATES) {
+                EmptyErrorStatesScreen(
+                    onCreateFirstProject = {
+                        viewModel.startNewWizard()
+                        navController.navigate(BuildBoxRoutes.CREATE_PROJECT)
+                    },
+                    onReconnectGitHub = {
+                        navController.navigate(BuildBoxRoutes.CONNECT_GITHUB)
+                    },
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+}
