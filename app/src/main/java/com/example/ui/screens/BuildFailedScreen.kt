@@ -73,7 +73,7 @@ fun BuildFailedScreen(
     val extended = BuildBoxTheme.extended
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    var showFullLogs by remember { mutableStateOf(false) }
+    var showFullLogs by remember { mutableStateOf(true) }
 
     val headline = buildRun?.errorHeadline ?: "Gradle couldn't find a dependency"
     val detail = buildRun?.errorDetail

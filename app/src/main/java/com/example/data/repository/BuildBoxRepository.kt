@@ -9,7 +9,6 @@ import com.example.data.local.BuildRunEntity
 import com.example.data.local.KeystoreEntity
 import com.example.data.local.PreferencesManager
 import com.example.data.local.ProjectEntity
-import com.example.data.notifications.BuildNotificationHelper
 import com.example.data.model.BuildOutputType
 import com.example.data.model.BuildStatus
 import com.example.data.model.GitHubRepoItem
@@ -690,9 +689,9 @@ class BuildBoxRepository(
                     if (mappedStatus == BuildStatus.FAILED) {
                         val failedJobId = jobsResp?.body()?.jobs?.firstOrNull()?.id
                         if (failedJobId != null) {
-                            val tail = fetchJobLogTail(auth, owner, repo, failedJobId)
-                            if (!tail.isNullOrBlank()) {
-                                detailedLogs = logLines + "\n\n--- تفاصيل الخطأ ---\n" + tail
+                            val fullLogs = fetchFullJobLogs(auth, owner, repo, failedJobId)
+                            if (!fullLogs.isNullOrBlank()) {
+                                detailedLogs = fullLogs
                             }
                         }
                     }
@@ -724,14 +723,14 @@ class BuildBoxRepository(
                     )
                     buildRunDao.upsert(current)
                     if (mappedStatus == BuildStatus.SUCCESS && preferences.notifyBuildFinished.first()) {
-                        BuildNotificationHelper.showBuildResultNotification(
+                        showBuildResultNotification(
                             context = context,
                             projectName = current.projectName,
                             success = true,
                             runNumber = current.runNumber
                         )
                     } else if (mappedStatus == BuildStatus.FAILED && preferences.notifyBuildFailed.first()) {
-                        BuildNotificationHelper.showBuildResultNotification(
+                        showBuildResultNotification(
                             context = context,
                             projectName = current.projectName,
                             success = false,
@@ -943,7 +942,7 @@ class BuildBoxRepository(
         }.getOrNull()
     }
 
-    private fun fetchJobLogTail(auth: String, owner: String, repo: String, jobId: Long): String? {
+    private fun fetchFullJobLogs(auth: String, owner: String, repo: String, jobId: Long): String? {
         return runCatching {
             val req = Request.Builder()
                 .url("https://api.github.com/repos/$owner/$repo/actions/jobs/$jobId/logs")
@@ -952,10 +951,56 @@ class BuildBoxRepository(
                 .build()
             downloadClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@runCatching null
-                val lines = resp.body?.string()?.lines().orEmpty()
-                lines.takeLast(35).joinToString("\n")
+                val text = resp.body?.string().orEmpty()
+                if (text.length > 120_000) text.takeLast(120_000) else text
             }
         }.getOrNull()
+    }
+
+    private fun showBuildResultNotification(
+        context: Context,
+        projectName: String,
+        success: Boolean,
+        runNumber: Int
+    ) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                "buildbox_builds",
+                "تنبيهات البناء",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            )
+            manager.createNotificationChannel(channel)
+        }
+        val intent = android.content.Intent(context, com.example.MainActivity::class.java).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = android.app.PendingIntent.getActivity(
+            context,
+            runNumber,
+            intent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = if (success) "اكتمل بناء $projectName ✅" else "فشل بناء $projectName ❌"
+        val body = if (success) "المحاولة #$runNumber جاهزة للتنزيل والتثبيت." else "المحاولة #$runNumber فشلت. افتح التطبيق لعرض السجل الكامل."
+        val notification = androidx.core.app.NotificationCompat.Builder(context, "buildbox_builds")
+            .setSmallIcon(com.example.R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+        runCatching {
+            androidx.core.app.NotificationManagerCompat.from(context).notify(runNumber, notification)
+        }
     }
 
     private fun formatIsoRelative(iso: String?): String {
