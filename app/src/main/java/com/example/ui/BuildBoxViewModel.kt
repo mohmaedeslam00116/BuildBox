@@ -116,6 +116,20 @@ data class RepoFilesUiState(
     val error: String? = null
 )
 
+data class ApkInstallUiState(
+    val isOpen: Boolean = false,
+    val buildRun: BuildRunEntity? = null,
+    val isDownloading: Boolean = false,
+    val downloadProgress: Float = 0f,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val downloadedFile: File? = null,
+    val error: String? = null,
+    val hasInstallPermission: Boolean = true,
+    val hasNotificationPermission: Boolean = true,
+    val pendingAutoInstallAfterPermission: Boolean = false
+)
+
 class BuildBoxViewModel(application: Application) : AndroidViewModel(application) {
     private val database = BuildBoxDatabase.getInstance(application)
     private val preferences = PreferencesManager(application)
@@ -185,6 +199,12 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     private val _activeBuildRunId = MutableStateFlow<String?>(null)
     val activeBuildRunId: StateFlow<String?> = _activeBuildRunId.asStateFlow()
 
+    private val _apkInstallState = MutableStateFlow(ApkInstallUiState())
+    val apkInstallState: StateFlow<ApkInstallUiState> = _apkInstallState.asStateFlow()
+
+    private val _isSyncingUnifiedKey = MutableStateFlow(false)
+    val isSyncingUnifiedKey: StateFlow<Boolean> = _isSyncingUnifiedKey.asStateFlow()
+
     private val _actionError = MutableStateFlow<String?>(null)
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
@@ -216,6 +236,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                             onSuccess = {
                                 _authState.value = AuthUiState(isConnecting = false, oauthPrompt = null)
                                 loadRepositories()
+                                syncUnifiedAccountKeystore(silent = true)
                                 onSuccess()
                             },
                             onFailure = { err ->
@@ -248,6 +269,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     oauthPollingJob?.cancel()
                     _authState.value = AuthUiState(isConnecting = false, oauthPrompt = null)
                     loadRepositories()
+                    syncUnifiedAccountKeystore(silent = true)
                     onSuccess()
                 }
             }
@@ -271,6 +293,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 onSuccess = {
                     _authState.value = AuthUiState(isConnecting = false)
                     loadRepositories()
+                    syncUnifiedAccountKeystore(silent = true)
                     onSuccess()
                 },
                 onFailure = { err ->
@@ -297,6 +320,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 onSuccess = {
                     _authState.value = AuthUiState(isConnecting = false)
                     loadRepositories()
+                    syncUnifiedAccountKeystore(silent = true)
                     onSuccess()
                 },
                 onFailure = { err ->
@@ -840,6 +864,202 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             ctx.startActivity(Intent.createChooser(intent, "تصدير ${keystore.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
             Toast.makeText(ctx, "تعذّر تصدير ${keystore.fileName}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun syncUnifiedAccountKeystore(silent: Boolean = false) {
+        viewModelScope.launch {
+            _isSyncingUnifiedKey.value = true
+            val res = repository.ensureAccountUnifiedKeystore(forceSync = !silent)
+            _isSyncingUnifiedKey.value = false
+            res.fold(
+                onSuccess = { ks ->
+                    _wizardDraft.update { it.copy(keystoreName = ks.fileName) }
+                    if (!silent) {
+                        Toast.makeText(getApplication(), "تمت مزامنة مفتاح التوقيع الموحّد بنجاح", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onFailure = { err ->
+                    if (!silent) {
+                        _actionError.value = err.message ?: "تعذّر مزامنة مفتاح التوقيع الموحّد."
+                    }
+                }
+            )
+        }
+    }
+
+    fun hasInstallPackagesPermission(): Boolean {
+        val ctx = getApplication<Application>()
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            ctx.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
+    }
+
+    fun hasNotificationsPermission(): Boolean {
+        val ctx = getApplication<Application>()
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                ctx,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    fun openInstallUnknownSourcesSettings(markPendingAutoInstall: Boolean = false) {
+        val ctx = getApplication<Application>()
+        if (markPendingAutoInstall) {
+            _apkInstallState.update { it.copy(pendingAutoInstallAfterPermission = true) }
+        }
+        val permIntent = Intent(
+            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${ctx.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(permIntent) }.onFailure {
+            _actionError.value = "تعذّر فتح إعدادات تثبيت التطبيقات."
+        }
+    }
+
+    fun openApkInstallSheet(buildRun: BuildRunEntity, startDownloadImmediately: Boolean = true) {
+        val installPerm = hasInstallPackagesPermission()
+        val notifPerm = hasNotificationsPermission()
+        _apkInstallState.value = ApkInstallUiState(
+            isOpen = true,
+            buildRun = buildRun,
+            isDownloading = startDownloadImmediately,
+            hasInstallPermission = installPerm,
+            hasNotificationPermission = notifPerm
+        )
+        if (startDownloadImmediately) {
+            startApkDownloadForSheet(buildRun)
+        }
+    }
+
+    private fun startApkDownloadForSheet(buildRun: BuildRunEntity) {
+        viewModelScope.launch {
+            _apkInstallState.update {
+                it.copy(isDownloading = true, downloadProgress = 0f, downloadedBytes = 0L, totalBytes = 0L, error = null)
+            }
+            val res = repository.downloadAndExtractArtifact(buildRun) { downloaded, total ->
+                val progress = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                _apkInstallState.update {
+                    it.copy(
+                        downloadedBytes = downloaded,
+                        totalBytes = total,
+                        downloadProgress = progress
+                    )
+                }
+            }
+            res.fold(
+                onSuccess = { file ->
+                    _apkInstallState.update {
+                        it.copy(
+                            isDownloading = false,
+                            downloadProgress = 1f,
+                            downloadedFile = file,
+                            error = null
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _apkInstallState.update {
+                        it.copy(
+                            isDownloading = false,
+                            error = err.message ?: "فشل تنزيل ملف APK من GitHub."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun retryApkDownload() {
+        val run = _apkInstallState.value.buildRun ?: return
+        startApkDownloadForSheet(run)
+    }
+
+    fun closeApkInstallSheet() {
+        _apkInstallState.value = ApkInstallUiState()
+    }
+
+    fun refreshInstallPermissions() {
+        val installPerm = hasInstallPackagesPermission()
+        val notifPerm = hasNotificationsPermission()
+        val state = _apkInstallState.value
+        _apkInstallState.update {
+            it.copy(
+                hasInstallPermission = installPerm,
+                hasNotificationPermission = notifPerm,
+                pendingAutoInstallAfterPermission = false
+            )
+        }
+        val file = state.downloadedFile
+        if (installPerm && state.pendingAutoInstallAfterPermission && file != null && file.name.endsWith(".apk")) {
+            launchInstallForFile(file)
+        }
+    }
+
+    fun launchInstallFromSheet() {
+        val state = _apkInstallState.value
+        val file = state.downloadedFile ?: return
+        if (!hasInstallPackagesPermission()) {
+            openInstallUnknownSourcesSettings(markPendingAutoInstall = true)
+            return
+        }
+        launchInstallForFile(file)
+    }
+
+    private fun launchInstallForFile(file: File) {
+        val ctx = getApplication<Application>()
+        runCatching {
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(installIntent)
+        }.onFailure {
+            _actionError.value = "تعذّر فتح مثبّت النظام لهذا الملف."
+        }
+    }
+
+    fun shareDownloadedApkFromSheet() {
+        val state = _apkInstallState.value
+        val file = state.downloadedFile ?: return
+        val ctx = getApplication<Application>()
+        runCatching {
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/vnd.android.package-archive"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, "تطبيق ${state.buildRun?.projectName ?: ""} (${file.name})")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(Intent.createChooser(shareIntent, "مشاركة ${file.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            _actionError.value = "تعذّر مشاركة الملف."
+        }
+    }
+
+    fun saveDownloadedApkToUri(destUri: Uri) {
+        val file = _apkInstallState.value.downloadedFile ?: return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(destUri)?.use { out ->
+                    file.inputStream().use { input -> input.copyTo(out) }
+                } ?: throw IllegalStateException("تعذّر فتح مسار الحفظ")
+            }.onSuccess {
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                    Toast.makeText(getApplication(), "تم حفظ ${file.name} بنجاح", Toast.LENGTH_LONG).show()
+                }
+            }.onFailure { err ->
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                    _actionError.value = err.message ?: "فشل حفظ الملف."
+                }
+            }
         }
     }
 

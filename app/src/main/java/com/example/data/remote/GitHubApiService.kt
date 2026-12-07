@@ -290,6 +290,13 @@ interface GitHubApiService {
         @Header("Authorization") authHeader: String
     ): Response<GitHubUserDto>
 
+    @GET("repos/{owner}/{repo}")
+    suspend fun getRepository(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubRepoDto>
+
     @POST("user/repos")
     suspend fun createRepository(
         @Header("Authorization") authHeader: String,

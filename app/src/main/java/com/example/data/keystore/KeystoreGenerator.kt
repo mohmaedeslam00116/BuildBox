@@ -191,4 +191,17 @@ object KeystoreGenerator {
         }
         return derTag(0x06, out.toByteArray())
     }
+
+    fun extractSha256Fingerprint(file: File, password: String): String {
+        return runCatching {
+            val ks = KeyStore.getInstance("PKCS12")
+            file.inputStream().use { fis ->
+                ks.load(fis, password.toCharArray())
+            }
+            val alias = ks.aliases().toList().firstOrNull() ?: return@runCatching "غير متوفر"
+            val cert = ks.getCertificate(alias) as? X509Certificate ?: return@runCatching "غير متوفر"
+            val digest = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+            digest.joinToString(":") { "%02X".format(it) }
+        }.getOrElse { "غير متوفر" }
+    }
 }

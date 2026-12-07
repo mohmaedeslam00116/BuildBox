@@ -422,6 +422,19 @@ class BuildBoxRepository(
             } ?: throw IllegalStateException("لم يتم العثور على ملف Workflow داخل الـ ZIP (.github/workflows/build.yml).")
             val activeWorkflowFileName = existingWorkflowKey.substringAfterLast("/")
 
+            if (isPrivate) {
+                onStepProgress("جاري مزامنة مفتاح التوقيع الموحّد للحساب...")
+                val unifiedKs = runCatching { ensureAccountUnifiedKeystore().getOrNull() }.getOrNull()
+                val ksFile = unifiedKs?.filePath?.let { File(it) }?.takeIf { it.exists() }
+                if (ksFile != null) {
+                    filesToUpload[".buildbox/debug.keystore"] = ksFile.readBytes()
+                    val origYaml = filesToUpload[existingWorkflowKey]?.toString(Charsets.UTF_8)
+                    if (origYaml != null) {
+                        filesToUpload[existingWorkflowKey] = injectUnifiedSigningStep(origYaml).toByteArray(Charsets.UTF_8)
+                    }
+                }
+            }
+
             val entries = mutableListOf<GitTreeEntryDto>()
             val totalFiles = filesToUpload.size
             var uploadedCount = 0
@@ -751,10 +764,31 @@ class BuildBoxRepository(
                 ?: throw IllegalStateException("تعذّر الوصول إلى الفرع $branch")
             val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
 
+            val filesToUpload = rawFiles.toMutableMap()
+            val isRepoPrivate = runCatching {
+                gitHubApi.getRepository(auth, owner, repo).body()?.isPrivate == true
+            }.getOrDefault(false)
+            if (isRepoPrivate) {
+                onStepProgress("جاري تطبيق مفتاح التوقيع الموحّد للحساب...")
+                val unifiedKs = runCatching { ensureAccountUnifiedKeystore().getOrNull() }.getOrNull()
+                val ksFile = unifiedKs?.filePath?.let { File(it) }?.takeIf { it.exists() }
+                if (ksFile != null) {
+                    filesToUpload[".buildbox/debug.keystore"] = ksFile.readBytes()
+                    filesToUpload.keys.filter {
+                        it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+                    }.forEach { wfKey ->
+                        val origYaml = filesToUpload[wfKey]?.toString(Charsets.UTF_8)
+                        if (origYaml != null) {
+                            filesToUpload[wfKey] = injectUnifiedSigningStep(origYaml).toByteArray(Charsets.UTF_8)
+                        }
+                    }
+                }
+            }
+
             val entries = mutableListOf<GitTreeEntryDto>()
-            val totalFiles = rawFiles.size
+            val totalFiles = filesToUpload.size
             var uploadedCount = 0
-            for ((path, bytes) in rawFiles) {
+            for ((path, bytes) in filesToUpload) {
                 uploadedCount++
                 if (uploadedCount == 1 || uploadedCount % 5 == 0 || uploadedCount == totalFiles) {
                     onStepProgress("جاري رفع التحديثات ($uploadedCount / $totalFiles)...")
@@ -1049,11 +1083,15 @@ class BuildBoxRepository(
         }
     }
 
-    suspend fun downloadAndExtractArtifact(buildRun: BuildRunEntity): Result<File> = withContext(Dispatchers.IO) {
+    suspend fun downloadAndExtractArtifact(
+        buildRun: BuildRunEntity,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val outDir = File(context.filesDir, "artifacts").apply { mkdirs() }
             val existingApk = File(outDir, buildRun.artifactName)
             if (existingApk.exists() && existingApk.length() > 1024L) {
+                onProgress(existingApk.length(), existingApk.length())
                 return@runCatching existingApk
             }
 
@@ -1072,8 +1110,21 @@ class BuildBoxRepository(
             if (!response.isSuccessful) {
                 throw IllegalStateException("فشل تنزيل الحزمة من GitHub (${response.code})")
             }
-            val zipBytes = response.body?.bytes()
-                ?: throw IllegalStateException("ملف الحزمة المستلم فارغ.")
+            val body = response.body ?: throw IllegalStateException("ملف الحزمة المستلم فارغ.")
+            val totalLen = body.contentLength()
+            val baos = java.io.ByteArrayOutputStream()
+            body.byteStream().use { input ->
+                val buffer = ByteArray(16 * 1024)
+                var totalRead = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    baos.write(buffer, 0, read)
+                    totalRead += read
+                    onProgress(totalRead, totalLen)
+                }
+            }
+            val zipBytes = baos.toByteArray()
 
             var extractedFile: File? = null
             ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
@@ -1157,6 +1208,172 @@ class BuildBoxRepository(
 
     suspend fun selectKeystore(id: String) = withContext(Dispatchers.IO) {
         keystoreDao.selectKeystore(id)
+    }
+
+    suspend fun ensureAccountUnifiedKeystore(forceSync: Boolean = false): Result<KeystoreEntity> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = preferences.tokenFlow.first()
+                ?: throw IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً.")
+            val auth = "Bearer $token"
+            val profile = preferences.userProfileFlow.first()
+                ?: fetchAndSaveGitHubUser(token).getOrNull()
+                ?: throw IllegalStateException("تعذّر قراءة بيانات حساب GitHub.")
+            val login = profile.login.trim().ifBlank { "user" }
+            val safeLogin = login.lowercase().replace(Regex("[^a-z0-9_-]"), "_")
+            val fileName = "account-$safeLogin-unified.jks"
+            val dir = File(context.filesDir, "keystores").apply { mkdirs() }
+            val localFile = File(dir, fileName)
+            val ksId = "ks-account-$safeLogin"
+
+            if (!forceSync && localFile.exists() && localFile.length() > 256L) {
+                val existingEntity = keystoreDao.observeAll().first().firstOrNull { it.id == ksId }
+                if (existingEntity != null) {
+                    keystoreDao.selectKeystore(existingEntity.id)
+                    return@runCatching existingEntity.copy(isSelected = true)
+                }
+            }
+
+            val repoName = "buildbox-signing-key"
+            val repoResp = gitHubApi.getRepository(auth, login, repoName)
+            var sha256 = ""
+
+            if (repoResp.isSuccessful) {
+                val defaultBranch = repoResp.body()?.defaultBranch?.ifBlank { "main" } ?: "main"
+                val fileResp = gitHubApi.getFileContent(auth, login, repoName, "buildbox-debug.keystore", defaultBranch)
+                val b64 = fileResp.body()?.content?.replace("\n", "")?.replace("\r", "")
+                if (fileResp.isSuccessful && !b64.isNullOrBlank()) {
+                    val decoded = Base64.decode(b64, Base64.DEFAULT)
+                    localFile.writeBytes(decoded)
+                    sha256 = KeystoreGenerator.extractSha256Fingerprint(localFile, "android")
+                }
+            }
+
+            if (!localFile.exists() || localFile.length() <= 256L) {
+                val generated = KeystoreGenerator.generatePkcs12Keystore(
+                    context = context,
+                    fileName = fileName,
+                    alias = "androiddebugkey",
+                    password = "android",
+                    validityYears = 30
+                )
+                sha256 = generated.sha256Fingerprint
+
+                if (!repoResp.isSuccessful) {
+                    val createResp = gitHubApi.createRepository(
+                        authHeader = auth,
+                        body = CreateRepoRequestDto(
+                            name = repoName,
+                            description = "BuildBox Unified Account Signing Key (Private)",
+                            isPrivate = true,
+                            autoInit = true
+                        )
+                    )
+                    if (createResp.isSuccessful) {
+                        delay(1200L)
+                    }
+                }
+                val ksB64 = Base64.encodeToString(localFile.readBytes(), Base64.NO_WRAP)
+                val existingSha = runCatching {
+                    gitHubApi.getFileContent(auth, login, repoName, "buildbox-debug.keystore", "main").body()?.sha
+                }.getOrNull()
+                runCatching {
+                    gitHubApi.putFileContent(
+                        authHeader = auth,
+                        owner = login,
+                        repo = repoName,
+                        path = "buildbox-debug.keystore",
+                        body = PutFileRequestDto(
+                            message = "chore: save BuildBox unified account keystore",
+                            content = ksB64,
+                            branch = "main",
+                            sha = existingSha
+                        )
+                    )
+                }
+                val fpText = "Account: @$login\nAlias: androiddebugkey\nSHA-256: $sha256\n"
+                val fpB64 = Base64.encodeToString(fpText.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+                runCatching {
+                    gitHubApi.putFileContent(
+                        authHeader = auth,
+                        owner = login,
+                        repo = repoName,
+                        path = "fingerprint.txt",
+                        body = PutFileRequestDto(
+                            message = "docs: record SHA-256 fingerprint",
+                            content = fpB64,
+                            branch = "main"
+                        )
+                    )
+                }
+            }
+
+            if (sha256.isBlank()) {
+                sha256 = KeystoreGenerator.extractSha256Fingerprint(localFile, "android")
+            }
+
+            val entity = KeystoreEntity(
+                id = ksId,
+                fileName = fileName,
+                alias = "androiddebugkey",
+                validityYears = 30,
+                createdAtLabel = "موحّد للحساب (@$login)",
+                filePath = localFile.absolutePath,
+                sha256Fingerprint = sha256,
+                isSelected = true
+            )
+            keystoreDao.upsert(entity)
+            keystoreDao.selectKeystore(entity.id)
+            entity
+        }
+    }
+
+    private fun injectUnifiedSigningStep(yamlText: String): String {
+        if (yamlText.contains("Setup BuildBox Unified Signing Key")) return yamlText
+        val lines = yamlText.lines().toMutableList()
+        val stepsIdx = lines.indexOfFirst { it.trim() == "steps:" }
+        if (stepsIdx == -1) return yamlText
+
+        var firstStepIdx = -1
+        var stepIndent = "      "
+        for (i in (stepsIdx + 1) until lines.size) {
+            val trimmed = lines[i].trimStart()
+            if (trimmed.startsWith("- ")) {
+                firstStepIdx = i
+                stepIndent = lines[i].substring(0, lines[i].length - trimmed.length)
+                break
+            }
+        }
+        if (firstStepIdx == -1) return yamlText
+
+        // Find end of checkout step if present so .buildbox/debug.keystore is already checked out
+        var insertIdx = firstStepIdx
+        val checkoutIdx = (firstStepIdx until lines.size).firstOrNull {
+            lines[it].contains("actions/checkout")
+        }
+        if (checkoutIdx != null) {
+            insertIdx = checkoutIdx + 1
+            while (insertIdx < lines.size) {
+                val l = lines[insertIdx]
+                val trimmed = l.trimStart()
+                val leading = l.length - trimmed.length
+                if (trimmed.startsWith("- ") && leading <= stepIndent.length) {
+                    break
+                }
+                if (trimmed.isNotEmpty() && !trimmed.startsWith("#") && leading < stepIndent.length) {
+                    break
+                }
+                insertIdx++
+            }
+        }
+
+        val stepLines = listOf(
+            "${stepIndent}- name: Setup BuildBox Unified Signing Key",
+            "${stepIndent}  run: |",
+            "${stepIndent}    mkdir -p ~/.android",
+            "${stepIndent}    if [ -f ".buildbox/debug.keystore" ]; then cp .buildbox/debug.keystore ~/.android/debug.keystore; fi"
+        )
+        lines.addAll(insertIdx, stepLines)
+        return lines.joinToString("\n")
     }
 
     private suspend fun ensureDefaultKeystoresExist() {

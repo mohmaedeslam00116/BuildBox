@@ -511,6 +511,15 @@ fun HomeDashboardScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                            Text(
+                                text = if (isPrivate) {
+                                    "✓ سيُوقّع تلقائياً بمفتاح حسابك الموحّد لتثبيت التحديثات بسلاسة."
+                                } else {
+                                    "ملاحظة: المستودع العام لا يرفع مفتاح التوقيع الموحّد حفاظاً على أمانه."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isPrivate) extended.success else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

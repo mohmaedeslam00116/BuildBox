@@ -26,10 +26,28 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +85,36 @@ fun SettingsScreen(
     onDisconnect: () -> Unit
 ) {
     val extended = BuildBoxTheme.extended
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun checkInstallPerm(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.packageManager.canRequestPackageInstalls() else true
+
+    fun checkNotifPerm(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else true
+
+    var hasInstallPerm by remember { mutableStateOf(checkInstallPerm()) }
+    var hasNotifPerm by remember { mutableStateOf(checkNotifPerm()) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasInstallPerm = checkInstallPerm()
+                hasNotifPerm = checkNotifPerm()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotifPerm = granted
+    }
     val displayName = userProfile?.name ?: "مستخدم GitHub"
     val handle = userProfile?.login ?: "tariq-dev"
     val connectionBadge = if (userProfile?.isDemo == true) "تجريبي" else "متصل"
@@ -263,6 +311,83 @@ fun SettingsScreen(
                                         onClick = { onSetArabicRtl(true) },
                                         modifier = Modifier.testTag("lang_ar")
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Permissions & App Installation
+                item {
+                    BuildBoxCard {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "الصلاحيات وتثبيت التطبيقات",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "تثبيت التطبيقات (مصادر غير معروفة)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (hasInstallPerm) "مفعّلة وجاهزة" else "مطلوبة لتثبيت ملفات APK",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (hasInstallPerm) extended.success else extended.warning
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                            val intent = Intent(
+                                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                Uri.parse("package:${context.packageName}")
+                                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            runCatching { context.startActivity(intent) }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text(if (hasInstallPerm) "الإعدادات" else "تفعيل")
+                                }
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.6f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "إشعارات حالة البناء",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (hasNotifPerm) "مفعّلة" else "غير مفعّلة",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (hasNotifPerm) extended.success else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (!hasNotifPerm) {
+                                        FilledTonalButton(
+                                            onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Text("سماح")
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -22,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.data.model.BuildStatus
 import com.example.ui.BuildBoxViewModel
+import com.example.ui.components.ApkInstallAndPermissionsSheet
 import com.example.ui.components.BottomTab
 import com.example.ui.screens.BuildConfigurationScreen
 import com.example.ui.screens.BuildFailedScreen
@@ -119,6 +120,8 @@ fun BuildBoxApp(
     val wizardDraft by viewModel.wizardDraft.collectAsStateWithLifecycle()
     val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
     val activeBuildRun by viewModel.activeBuildRun.collectAsStateWithLifecycle()
+    val apkInstallState by viewModel.apkInstallState.collectAsStateWithLifecycle()
+    val isSyncingUnifiedKey by viewModel.isSyncingUnifiedKey.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -373,6 +376,9 @@ fun BuildBoxApp(
             composable(BuildBoxRoutes.KEYSTORE_MANAGER) {
                 KeystoreManagerScreen(
                     keystores = keystores,
+                    userLogin = userProfile?.login,
+                    isSyncingUnifiedKey = isSyncingUnifiedKey,
+                    onSyncUnifiedKey = { viewModel.syncUnifiedAccountKeystore(silent = false) },
                     onSelectKeystore = viewModel::selectKeystore,
                     onExportKeystore = viewModel::exportKeystore,
                     onCreateKeystore = viewModel::createKeystore,
@@ -420,8 +426,8 @@ fun BuildBoxApp(
             composable(BuildBoxRoutes.BUILD_SUCCESS) {
                 BuildSuccessScreen(
                     buildRun = activeBuildRun,
-                    onDownloadArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = false) },
-                    onInstallArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = true) },
+                    onDownloadArtifact = { run -> viewModel.openApkInstallSheet(run, startDownloadImmediately = true) },
+                    onInstallArtifact = { run -> viewModel.openApkInstallSheet(run, startDownloadImmediately = true) },
                     onShareArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = true) },
                     onRerunBuild = { run ->
                         viewModel.rerunBuild(run) {
@@ -508,8 +514,8 @@ fun BuildBoxApp(
                     },
                     onCancelBuild = viewModel::cancelBuild,
                     onDeleteBuild = viewModel::deleteBuildRun,
-                    onDownloadArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = false) },
-                    onInstallArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = false, installAfterDownload = true) },
+                    onDownloadArtifact = { run -> viewModel.openApkInstallSheet(run, startDownloadImmediately = true) },
+                    onInstallArtifact = { run -> viewModel.openApkInstallSheet(run, startDownloadImmediately = true) },
                     onShareArtifact = { run -> viewModel.downloadOrShareArtifact(run, isShare = true) },
                     onSyncRuns = viewModel::syncProjectRuns,
                     onLoadFiles = viewModel::loadProjectFiles,
@@ -570,5 +576,16 @@ fun BuildBoxApp(
                 )
             }
         }
+
+        ApkInstallAndPermissionsSheet(
+            state = apkInstallState,
+            onDismiss = viewModel::closeApkInstallSheet,
+            onRefreshPermissions = viewModel::refreshInstallPermissions,
+            onOpenInstallSettings = { viewModel.openInstallUnknownSourcesSettings(markPendingAutoInstall = false) },
+            onInstallClick = viewModel::launchInstallFromSheet,
+            onShareClick = viewModel::shareDownloadedApkFromSheet,
+            onSaveToUri = viewModel::saveDownloadedApkToUri,
+            onRetryDownload = viewModel::retryApkDownload
+        )
     }
 }
