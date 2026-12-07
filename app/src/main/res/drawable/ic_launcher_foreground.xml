@@ -3,6 +3,6 @@
     <item
         android:width="84dp"
         android:height="84dp"
-        android:drawable="@drawable/ic_buildbox_foreground_1796655550912"
+        android:drawable="@drawable/ic_buildbox_icon_fg"
         android:gravity="center" />
 </layer-list>
