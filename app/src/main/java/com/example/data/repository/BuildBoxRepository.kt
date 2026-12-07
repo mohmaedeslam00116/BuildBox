@@ -104,46 +104,89 @@ class BuildBoxRepository(
         }
     }
 
+    suspend fun checkOAuthDeviceTokenOnce(prompt: OAuthDeviceFlowPrompt): Result<GitHubUserProfile?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tokenResp = gitHubOAuth.pollAccessToken(
+                clientId = prompt.clientId,
+                deviceCode = prompt.deviceCode
+            )
+            val body = tokenResp.body()
+            val accessToken = body?.accessToken
+            if (!accessToken.isNullOrBlank()) {
+                val userResp = gitHubApi.getAuthenticatedUser("Bearer $accessToken")
+                if (!userResp.isSuccessful) {
+                    throw IllegalStateException("تعذّر جلب بيانات حساب GitHub (${userResp.code()})")
+                }
+                val userDto = userResp.body() ?: throw IllegalStateException("بيانات الحساب غير متوفرة")
+                val scopesHeader = userResp.headers()["X-OAuth-Scopes"]
+                    ?: body.scope
+                    ?: "repo, workflow, user, delete_repo"
+                val profile = GitHubUserProfile(
+                    login = userDto.login,
+                    name = userDto.name?.takeIf { it.isNotBlank() } ?: userDto.login,
+                    avatarUrl = userDto.avatarUrl ?: "",
+                    isDemo = false
+                )
+                preferences.saveGitHubSession(accessToken, profile, scopesHeader)
+                ensureDefaultKeystoresExist()
+                return@runCatching profile
+            }
+            when (body?.error) {
+                "expired_token" -> throw IllegalStateException("انتهت صلاحية رمز التحقق. يرجى المحاولة مرة أخرى.")
+                "access_denied" -> throw IllegalStateException("تم رفض الصلاحيات من المستخدم.")
+                "slow_down" -> throw IllegalStateException("SLOW_DOWN")
+                "authorization_pending", null -> null
+                else -> throw IllegalStateException(body.errorDescription ?: body.error)
+            }
+        }
+    }
+
+    suspend fun exchangeWebOAuthCode(clientId: String, clientSecret: String, code: String): Result<GitHubUserProfile> = withContext(Dispatchers.IO) {
+        runCatching {
+            val tokenResp = gitHubOAuth.exchangeCodeForToken(
+                clientId = clientId,
+                clientSecret = clientSecret,
+                code = code
+            )
+            val body = tokenResp.body()
+            val accessToken = body?.accessToken
+                ?: throw IllegalStateException(body?.errorDescription ?: body?.error ?: "فشل الحصول على رمز الدخول من GitHub")
+            val userResp = gitHubApi.getAuthenticatedUser("Bearer $accessToken")
+            if (!userResp.isSuccessful) {
+                throw IllegalStateException("تعذّر جلب بيانات حساب GitHub (${userResp.code()})")
+            }
+            val userDto = userResp.body() ?: throw IllegalStateException("بيانات الحساب غير متوفرة")
+            val scopesHeader = userResp.headers()["X-OAuth-Scopes"] ?: body.scope ?: "repo, workflow, user, delete_repo"
+            val profile = GitHubUserProfile(
+                login = userDto.login,
+                name = userDto.name?.takeIf { it.isNotBlank() } ?: userDto.login,
+                avatarUrl = userDto.avatarUrl ?: "",
+                isDemo = false
+            )
+            preferences.saveGitHubSession(accessToken, profile, scopesHeader)
+            ensureDefaultKeystoresExist()
+            profile
+        }
+    }
+
     suspend fun pollOAuthDeviceToken(prompt: OAuthDeviceFlowPrompt): Result<GitHubUserProfile> = withContext(Dispatchers.IO) {
         runCatching {
             var intervalMs = prompt.intervalSeconds * 1000L
             val deadline = System.currentTimeMillis() + (prompt.expiresInSeconds * 1000L)
             while (System.currentTimeMillis() < deadline) {
                 delay(intervalMs)
-                val tokenResp = gitHubOAuth.pollAccessToken(
-                    clientId = prompt.clientId,
-                    deviceCode = prompt.deviceCode
-                )
-                val body = tokenResp.body()
-                val accessToken = body?.accessToken
-                if (!accessToken.isNullOrBlank()) {
-                    val userResp = gitHubApi.getAuthenticatedUser("Bearer $accessToken")
-                    if (!userResp.isSuccessful) {
-                        throw IllegalStateException("تعذّر جلب بيانات حساب GitHub (${userResp.code()})")
+                val check = checkOAuthDeviceTokenOnce(prompt)
+                if (check.isSuccess) {
+                    val profile = check.getOrNull()
+                    if (profile != null) return@runCatching profile
+                } else {
+                    val msg = check.exceptionOrNull()?.message.orEmpty()
+                    if (msg == "SLOW_DOWN") {
+                        intervalMs += 5000L
+                    } else if (msg.contains("انتهت صلاحية") || msg.contains("تم رفض")) {
+                        throw IllegalStateException(msg)
                     }
-                    val userDto = userResp.body() ?: throw IllegalStateException("بيانات الحساب غير متوفرة")
-                    val scopesHeader = userResp.headers()["X-OAuth-Scopes"]
-                        ?: body.scope
-                        ?: "repo, workflow, user, delete_repo"
-                    val profile = GitHubUserProfile(
-                        login = userDto.login,
-                        name = userDto.name?.takeIf { it.isNotBlank() } ?: userDto.login,
-                        avatarUrl = userDto.avatarUrl ?: "",
-                        isDemo = false
-                    )
-                    preferences.saveGitHubSession(accessToken, profile, scopesHeader)
-                    ensureDefaultKeystoresExist()
-                    return@runCatching profile
-                }
-
-                when (body?.error) {
-                    "authorization_pending" -> continue
-                    "slow_down" -> intervalMs += 5000L
-                    "expired_token" -> throw IllegalStateException("انتهت صلاحية رمز التحقق. يرجى المحاولة مرة أخرى.")
-                    "access_denied" -> throw IllegalStateException("تم رفض الصلاحيات من المستخدم.")
-                    else -> if (body?.error != null) {
-                        throw IllegalStateException(body.errorDescription ?: body.error)
-                    }
+                    // Transient network/DNS errors while browser is in foreground: keep retrying!
                 }
             }
             throw IllegalStateException("انتهى وقت انتظار تسجيل الدخول عبر GitHub.")

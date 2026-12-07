@@ -57,17 +57,43 @@ object BuildBoxRoutes {
 }
 
 class MainActivity : ComponentActivity() {
+    private val pendingOAuthCode = androidx.compose.runtime.mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleOAuthIntent(intent)
         enableEdgeToEdge()
         setContent {
-            BuildBoxApp()
+            BuildBoxApp(
+                pendingOAuthCode = pendingOAuthCode.value,
+                onOAuthCodeConsumed = { pendingOAuthCode.value = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOAuthIntent(intent)
+    }
+
+    private fun handleOAuthIntent(intent: android.content.Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "buildbox" && data.host == "oauth" && data.path?.startsWith("/callback") == true) {
+            val code = data.getQueryParameter("code")
+            if (!code.isNullOrBlank()) {
+                pendingOAuthCode.value = code
+            }
         }
     }
 }
 
 @Composable
-fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
+fun BuildBoxApp(
+    viewModel: BuildBoxViewModel = viewModel(),
+    pendingOAuthCode: String? = null,
+    onOAuthCodeConsumed: () -> Unit = {}
+) {
     val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val isAuthenticated by viewModel.isAuthenticated.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
@@ -102,6 +128,18 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
         isArabicRtl = isArabicRtl
     ) {
         val navController = rememberNavController()
+
+        LaunchedEffect(pendingOAuthCode) {
+            if (!pendingOAuthCode.isNullOrBlank()) {
+                val code = pendingOAuthCode
+                onOAuthCodeConsumed()
+                viewModel.handleWebOAuthCallback(code) {
+                    navController.navigate(BuildBoxRoutes.HOME) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
+        }
 
         fun navigateBottomTab(tab: BottomTab) {
             val dest = when (tab) {
@@ -176,6 +214,13 @@ fun BuildBoxApp(viewModel: BuildBoxViewModel = viewModel()) {
                         }
                     },
                     onCancelOAuth = { viewModel.cancelOAuthLogin() },
+                    onCheckOAuthNow = {
+                        viewModel.checkOAuthNow {
+                            navController.navigate(BuildBoxRoutes.HOME) {
+                                popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
+                            }
+                        }
+                    },
                     onConnectWithToken = { token ->
                         viewModel.connectWithToken(token) {
                             navController.navigate(BuildBoxRoutes.HOME) {

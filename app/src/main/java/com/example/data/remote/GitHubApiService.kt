@@ -223,6 +223,15 @@ interface GitHubOAuthService {
 
     @FormUrlEncoded
     @POST("login/oauth/access_token")
+    suspend fun exchangeCodeForToken(
+        @Field("client_id") clientId: String,
+        @Field("client_secret") clientSecret: String,
+        @Field("code") code: String,
+        @Field("redirect_uri") redirectUri: String = "buildbox://oauth/callback"
+    ): Response<OAuthTokenResponseDto>
+
+    @FormUrlEncoded
+    @POST("login/oauth/access_token")
     suspend fun pollAccessToken(
         @Field("client_id") clientId: String,
         @Field("device_code") deviceCode: String,

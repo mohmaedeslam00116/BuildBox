@@ -81,6 +81,7 @@ fun ConnectGitHubScreen(
     savedClientId: String,
     onStartOAuth: (String) -> Unit,
     onCancelOAuth: () -> Unit,
+    onCheckOAuthNow: () -> Unit,
     onConnectWithToken: (String) -> Unit,
     onClearError: () -> Unit
 ) {
@@ -160,8 +161,18 @@ fun ConnectGitHubScreen(
                 // Real GitHub OAuth Button
                 Button(
                     onClick = {
-                        if (clientIdInput.isNotBlank()) {
-                            onStartOAuth(clientIdInput)
+                        val activeId = clientIdInput.ifBlank { com.example.BuildConfig.GITHUB_OAUTH_CLIENT_ID }
+                        if (activeId.isNotBlank() && com.example.BuildConfig.GITHUB_OAUTH_CLIENT_SECRET.isNotBlank()) {
+                            val authUri = Uri.parse("https://github.com/login/oauth/authorize").buildUpon()
+                                .appendQueryParameter("client_id", activeId)
+                                .appendQueryParameter("redirect_uri", "buildbox://oauth/callback")
+                                .appendQueryParameter("scope", "repo workflow user read:org delete_repo")
+                                .build()
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, authUri))
+                            }
+                        } else if (activeId.isNotBlank()) {
+                            onStartOAuth(activeId)
                         } else {
                             showOAuthSetupSheet = true
                         }
@@ -445,10 +456,28 @@ fun ConnectGitHubScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                androidx.compose.runtime.DisposableEffect(oauthPrompt) {
+                    val lifecycleOwner = context as? androidx.lifecycle.LifecycleOwner
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            onCheckOAuthNow()
+                        }
+                    }
+                    lifecycleOwner?.lifecycle?.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner?.lifecycle?.removeObserver(observer)
+                    }
+                }
                 OutlinedButton(
-                    onClick = onCancelOAuth,
+                    onClick = onCheckOAuthNow,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(28.dp)
+                ) {
+                    Text("أكملت الموافقة — تحقّق الآن")
+                }
+                TextButton(
+                    onClick = onCancelOAuth,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("إلغاء")
                 }

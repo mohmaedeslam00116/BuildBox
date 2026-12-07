@@ -221,6 +221,50 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun checkOAuthNow(onSuccess: () -> Unit) {
+        val prompt = _authState.value.oauthPrompt ?: return
+        viewModelScope.launch {
+            val res = repository.checkOAuthDeviceTokenOnce(prompt)
+            res.onSuccess { profile ->
+                if (profile != null) {
+                    oauthPollingJob?.cancel()
+                    _authState.value = AuthUiState(isConnecting = false, oauthPrompt = null)
+                    loadRepositories()
+                    onSuccess()
+                }
+            }
+        }
+    }
+
+    fun handleWebOAuthCallback(code: String, onSuccess: () -> Unit) {
+        val clientId = oauthClientId.value.ifBlank { com.example.BuildConfig.GITHUB_OAUTH_CLIENT_ID }
+        val clientSecret = com.example.BuildConfig.GITHUB_OAUTH_CLIENT_SECRET
+        if (clientId.isBlank() || clientSecret.isBlank()) {
+            _authState.value = AuthUiState(
+                isConnecting = false,
+                errorMessage = "لا يمكن إكمال Web OAuth بدون GITHUB_OAUTH_CLIENT_SECRET. استخدم تسجيل الدخول بالرمز الظاهر."
+            )
+            return
+        }
+        viewModelScope.launch {
+            _authState.value = AuthUiState(isConnecting = true)
+            val res = repository.exchangeWebOAuthCode(clientId, clientSecret, code)
+            res.fold(
+                onSuccess = {
+                    _authState.value = AuthUiState(isConnecting = false)
+                    loadRepositories()
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _authState.value = AuthUiState(
+                        isConnecting = false,
+                        errorMessage = err.message ?: "فشل إكمال تسجيل الدخول عبر GitHub."
+                    )
+                }
+            )
+        }
+    }
+
     fun cancelOAuthLogin() {
         oauthPollingJob?.cancel()
         oauthPollingJob = null
