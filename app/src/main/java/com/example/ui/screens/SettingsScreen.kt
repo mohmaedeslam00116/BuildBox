@@ -507,7 +507,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "v2.4.0",
+                                    text = "v${com.example.BuildConfig.VERSION_NAME} (${com.example.BuildConfig.VERSION_CODE})",
                                     style = CodeTypography.CodeSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

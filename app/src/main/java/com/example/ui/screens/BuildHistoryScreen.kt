@@ -154,7 +154,7 @@ fun BuildHistoryScreen(
                             .clickable { previewEmpty = !previewEmpty }
                     ) {
                         Text(
-                            text = if (previewEmpty) "عرض القائمة" else "تبديل العرض",
+                            text = if (previewEmpty) "عرض القائمة" else "معاينة فارغة",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -256,13 +256,13 @@ fun BuildHistoryScreen(
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "No builds yet",
+                            text = "لا توجد عمليات بناء بعد",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Start your first Android build to see logs, artifacts, and run history here.",
+                            text = "ابدأ أول بناء لتطبيقك لمشاهدة السجلات وملفات الـ APK هنا.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -284,7 +284,7 @@ fun BuildHistoryScreen(
                         if (todayRuns.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = "Today",
+                                    text = "اليوم",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
@@ -303,7 +303,7 @@ fun BuildHistoryScreen(
                         if (earlierRuns.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = "Yesterday",
+                                    text = "أمس",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
@@ -400,7 +400,7 @@ private fun HistoryRunCard(
                         .clickable(onClick = onOpen)
                 ) {
                     Text(
-                        text = "View",
+                        text = "عرض",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)

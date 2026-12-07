@@ -66,7 +66,7 @@ private val onboardingSlides = listOf(
     OnboardingSlide(
         imageUrl = BuildBoxAssets.ONBOARD_CLOUD_ACTIONS,
         title = "بناء سحابي مجاني عبر GitHub Actions",
-        description = "يجهّز BuildBox ملفات التشغيل تلقائياً ويبني تطبيقك على خوادم GitHub السحابية الآمنة.",
+        description = "ارفع ملف مشروعك المضغوط (ZIP) ليتم رفعه إلى مستودعك وبناؤه على خوادم GitHub السحابية.",
         buttonLabel = "التالي",
         fallbackIcon = Icons.Rounded.CloudDone
     ),
