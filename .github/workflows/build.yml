@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Clean duplicate legacy icon resources
+        run: rm -f app/src/main/res/drawable/ic_buildbox_foreground_1796655550912.*
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
