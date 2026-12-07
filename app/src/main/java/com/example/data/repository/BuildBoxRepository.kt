@@ -817,8 +817,7 @@ class BuildBoxRepository(
                 errorHeadline = null,
                 errorDetail = null,
                 errorSuggestion = null,
-                logsText = "[00:01] تم رفع $totalFiles ملفاً محدثاً إلى ${project.repoFullName}
-[00:02] بانتظار خادم GitHub Actions...",
+                logsText = "[00:01] تم رفع $totalFiles ملفاً محدثاً إلى ${project.repoFullName}\n[00:02] بانتظار خادم GitHub Actions...",
                 startedAtMillis = System.currentTimeMillis(),
                 finishedAtMillis = null,
                 iconKey = project.iconKey
