@@ -5,8 +5,14 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,9 +37,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderZip
@@ -52,7 +58,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,8 +75,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.data.model.BuildOutputType
-import com.example.data.model.ProjectFramework
 import com.example.ui.NewProjectUploadUiState
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.PrimaryPillButton
@@ -149,16 +152,11 @@ Delivery:
 @Composable
 fun CreateNewProjectScreen(
     uploadState: NewProjectUploadUiState,
-    selectedFramework: ProjectFramework,
-    onSelectFramework: (ProjectFramework) -> Unit,
     onPickZipUri: (Uri) -> Unit,
     onCreateRepoAndBuild: (
         repoName: String,
         description: String,
-        isPrivate: Boolean,
-        framework: ProjectFramework,
-        buildType: BuildOutputType,
-        useExistingWorkflow: Boolean
+        isPrivate: Boolean
     ) -> Unit,
     onImportExistingRepo: () -> Unit,
     onBack: () -> Unit
@@ -173,15 +171,12 @@ fun CreateNewProjectScreen(
     var repoName by remember { mutableStateOf("") }
     var repoDescription by remember { mutableStateOf("") }
     var isPrivate by remember { mutableStateOf(true) }
-    var buildType by remember { mutableStateOf(BuildOutputType.DEBUG_APK) }
-    var useExistingWorkflow by remember { mutableStateOf(true) }
 
     LaunchedEffect(uploadState.zipInfo) {
         uploadState.zipInfo?.let { info ->
             if (repoName.isBlank()) {
                 repoName = info.suggestedRepoName
             }
-            useExistingWorkflow = info.hasExistingWorkflow
         }
     }
 
@@ -214,14 +209,7 @@ fun CreateNewProjectScreen(
                             trailingIcon = Icons.Rounded.RocketLaunch,
                             enabled = uploadState.zipInfo != null && repoName.isNotBlank() && !uploadState.isUploading && !uploadState.isInspecting,
                             onClick = {
-                                onCreateRepoAndBuild(
-                                    repoName,
-                                    repoDescription,
-                                    isPrivate,
-                                    selectedFramework,
-                                    buildType,
-                                    useExistingWorkflow
-                                )
+                                onCreateRepoAndBuild(repoName, repoDescription, isPrivate)
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -285,7 +273,7 @@ fun CreateNewProjectScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "ارفع ملف المشروع من هاتفك لإنشاء مستودع GitHub وبناء APK تلقائياً",
+                                text = "ارفع ملف المشروع الكامل (.zip) مع ملف الـ Workflow الخاص به لإنشاء المستودع وبناء APK",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -346,7 +334,11 @@ fun CreateNewProjectScreen(
                                 )
                             }
 
-                            AnimatedVisibility(visible = promptExpanded) {
+                            AnimatedVisibility(
+                                visible = promptExpanded,
+                                enter = expandVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(220)),
+                                exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
+                            ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(
@@ -437,7 +429,7 @@ fun CreateNewProjectScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "اختر ملف الـ ZIP الذي يحتوي على سورس المشروع من ذاكرة الهاتف.",
+                                text = "اختر ملف الـ ZIP الكامل الذي يحتوي على سورس المشروع وملف .github/workflows/build.yml.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -473,10 +465,12 @@ fun CreateNewProjectScreen(
                             }
 
                             uploadState.zipInfo?.let { info ->
+                                val bg = if (info.hasExistingWorkflow) extended.successBg.copy(alpha = 0.45f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                                val fg = if (info.hasExistingWorkflow) extended.onSuccessBg else MaterialTheme.colorScheme.onErrorContainer
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = extended.successBg.copy(alpha = 0.45f),
-                                    border = BorderStroke(1.dp, extended.onSuccessBg.copy(alpha = 0.25f))
+                                    color = bg,
+                                    border = BorderStroke(1.dp, fg.copy(alpha = 0.25f))
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -491,7 +485,7 @@ fun CreateNewProjectScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.FolderZip,
                                                 contentDescription = null,
-                                                tint = extended.onSuccessBg,
+                                                tint = fg,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                             Text(
@@ -507,18 +501,18 @@ fun CreateNewProjectScreen(
                                             String.format(java.util.Locale.US, "%.0f KB", sizeKb)
                                         }
                                         Text(
-                                            text = "عدد الملفات: ${info.fileCount} · الحجم: $sizeLabel · التقنية المكتشفة: ${info.detectedFramework.title}",
+                                            text = "عدد الملفات: ${info.fileCount} · الحجم: $sizeLabel",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Text(
                                             text = if (info.hasExistingWorkflow) {
-                                                "تم العثور على ملف Workflow جاهز: ${info.existingWorkflowPath}"
+                                                "ملف Workflow موجود وجاهز: ${info.existingWorkflowPath}"
                                             } else {
-                                                "لا يوجد ملف Workflow — سيضيف BuildBox ملف build.yml تلقائياً حسب قواعد البناء"
+                                                "تنبيه: لم يتم العثور على ملف .github/workflows/*.yml داخل الـ ZIP"
                                             },
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = extended.onSuccessBg
+                                            color = fg
                                         )
                                     }
                                 }
@@ -527,7 +521,7 @@ fun CreateNewProjectScreen(
                     }
                 }
 
-                // Step 2: New Repository Settings & Build Config
+                // Step 2: New Repository Settings
                 item {
                     BuildBoxCard {
                         Column(
@@ -535,7 +529,7 @@ fun CreateNewProjectScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "2. إعدادات المستودع الجديد والبناء",
+                                text = "2. إعدادات المستودع الجديد",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -584,77 +578,6 @@ fun CreateNewProjectScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-
-                            // Framework selector
-                            Text(
-                                text = "تقنية المشروع",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf(ProjectFramework.FLUTTER, ProjectFramework.KOTLIN_NATIVE, ProjectFramework.REACT_NATIVE).forEach { fw ->
-                                    FilterChip(
-                                        selected = selectedFramework == fw,
-                                        onClick = { onSelectFramework(fw) },
-                                        label = { Text(fw.title.substringBefore(" ")) }
-                                    )
-                                }
-                            }
-
-                            // Build Type selector
-                            Text(
-                                text = "نوع المخرجات",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                BuildOutputType.entries.forEach { type ->
-                                    FilterChip(
-                                        selected = buildType == type,
-                                        onClick = { buildType = type },
-                                        label = {
-                                            Text(
-                                                when (type) {
-                                                    BuildOutputType.DEBUG_APK -> "Debug APK"
-                                                    BuildOutputType.RELEASE_APK -> "Release APK"
-                                                    BuildOutputType.RELEASE_AAB -> "AAB"
-                                                }
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-
-                            if (uploadState.zipInfo?.hasExistingWorkflow == true) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "استخدام ملف Workflow الموجود بالمشروع",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "أوقفه لتوليد ملف build.yml قياسي من BuildBox",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Switch(
-                                        checked = useExistingWorkflow,
-                                        onCheckedChange = { useExistingWorkflow = it }
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -698,7 +621,7 @@ fun CreateNewProjectScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
+                                    imageVector = Icons.Rounded.ErrorOutline,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onErrorContainer,
                                     modifier = Modifier.size(18.dp)

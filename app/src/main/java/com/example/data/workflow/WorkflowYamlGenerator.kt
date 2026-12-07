@@ -68,10 +68,15 @@ object WorkflowYamlGenerator {
                 |          java-version: "17"
                 |      - uses: subosito/flutter-action@v2
                 |        with:
-                |          flutter-version: "$cleanSdk"
                 |          channel: "stable"
                 |      - name: Generate Android platform files & clean tests
                 |        run: |
+                |          if [ ! -f "pubspec.yaml" ]; then
+                |            PUB_DIR=$(dirname $(find . -maxdepth 3 -name "pubspec.yaml" | head -n 1))
+                |            if [ -n "${'$'}PUB_DIR" ] && [ "${'$'}PUB_DIR" != "." ]; then
+                |              cp -r "${'$'}PUB_DIR"/* .
+                |            fi
+                |          fi
                 |          flutter create --platforms=android .
                 |          rm -rf test
                 |          MANIFEST="android/app/src/main/AndroidManifest.xml"

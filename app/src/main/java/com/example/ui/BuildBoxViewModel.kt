@@ -689,12 +689,21 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                         }
                         ctx.startActivity(Intent.createChooser(shareIntent, "مشاركة ${file.name}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } else if (installAfterDownload && file.name.endsWith(".apk")) {
-                        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        runCatching { ctx.startActivity(installIntent) }.onFailure {
-                            _actionError.value = "تعذّر فتح المثبت. تم حفظ الملف في: ${file.name}"
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+                            Toast.makeText(ctx, "يرجى تفعيل إذن تثبيت التطبيقات من هذا المصدر ثم إعادة المحاولة", Toast.LENGTH_LONG).show()
+                            val permIntent = Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:${ctx.packageName}")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { ctx.startActivity(permIntent) }
+                        } else {
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { ctx.startActivity(installIntent) }.onFailure {
+                                _actionError.value = "تعذّر فتح المثبت. تم حفظ الملف في: ${file.name}"
+                            }
                         }
                     } else {
                         Toast.makeText(ctx, "تم تنزيل ${file.name} بنجاح", Toast.LENGTH_LONG).show()

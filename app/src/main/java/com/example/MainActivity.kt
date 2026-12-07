@@ -12,6 +12,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -167,7 +172,31 @@ fun BuildBoxApp(
 
         NavHost(
             navController = navController,
-            startDestination = BuildBoxRoutes.SPLASH
+            startDestination = BuildBoxRoutes.SPLASH,
+            enterTransition = {
+                fadeIn(animationSpec = tween(240)) + slideInHorizontally(
+                    initialOffsetX = { it / 10 },
+                    animationSpec = tween(260)
+                )
+            },
+            exitTransition = {
+                fadeOut(animationSpec = tween(180)) + slideOutHorizontally(
+                    targetOffsetX = { -it / 12 },
+                    animationSpec = tween(220)
+                )
+            },
+            popEnterTransition = {
+                fadeIn(animationSpec = tween(240)) + slideInHorizontally(
+                    initialOffsetX = { -it / 10 },
+                    animationSpec = tween(260)
+                )
+            },
+            popExitTransition = {
+                fadeOut(animationSpec = tween(180)) + slideOutHorizontally(
+                    targetOffsetX = { it / 10 },
+                    animationSpec = tween(220)
+                )
+            }
         ) {
             composable(BuildBoxRoutes.SPLASH) {
                 SplashScreen(
@@ -253,17 +282,15 @@ fun BuildBoxApp(
             composable(BuildBoxRoutes.CREATE_PROJECT) {
                 CreateNewProjectScreen(
                     uploadState = newProjectUploadState,
-                    selectedFramework = wizardDraft.framework,
-                    onSelectFramework = viewModel::selectFramework,
                     onPickZipUri = viewModel::inspectSelectedZip,
-                    onCreateRepoAndBuild = { repoName, description, isPrivate, framework, buildType, useExistingWorkflow ->
+                    onCreateRepoAndBuild = { repoName, description, isPrivate ->
                         viewModel.createNewRepoAndBuild(
                             repoName = repoName,
                             description = description,
                             isPrivate = isPrivate,
-                            framework = framework,
-                            buildType = buildType,
-                            useExistingWorkflowIfPresent = useExistingWorkflow
+                            framework = wizardDraft.framework,
+                            buildType = com.example.data.model.BuildOutputType.DEBUG_APK,
+                            useExistingWorkflowIfPresent = true
                         ) {
                             navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {
                                 popUpTo(BuildBoxRoutes.HOME)

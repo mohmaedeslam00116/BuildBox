@@ -9,6 +9,7 @@ import com.example.data.local.BuildRunEntity
 import com.example.data.local.KeystoreEntity
 import com.example.data.local.PreferencesManager
 import com.example.data.local.ProjectEntity
+import com.example.data.notifications.BuildNotificationHelper
 import com.example.data.model.BuildOutputType
 import com.example.data.model.BuildStatus
 import com.example.data.model.GitHubRepoItem
@@ -417,15 +418,8 @@ class BuildBoxRepository(
             val filesToUpload = rawFiles.toMutableMap()
             val existingWorkflowKey = filesToUpload.keys.firstOrNull {
                 it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
-            }
-            val activeWorkflowFileName: String
-            if (existingWorkflowKey != null && useExistingWorkflowIfPresent) {
-                activeWorkflowFileName = existingWorkflowKey.substringAfterLast("/")
-            } else {
-                val generatedYaml = WorkflowYamlGenerator.generate(project)
-                filesToUpload[".github/workflows/build.yml"] = generatedYaml.toByteArray(Charsets.UTF_8)
-                activeWorkflowFileName = "build.yml"
-            }
+            } ?: throw IllegalStateException("لم يتم العثور على ملف Workflow داخل الـ ZIP (.github/workflows/build.yml).")
+            val activeWorkflowFileName = existingWorkflowKey.substringAfterLast("/")
 
             val entries = mutableListOf<GitTreeEntryDto>()
             val totalFiles = filesToUpload.size
@@ -692,6 +686,16 @@ class BuildBoxRepository(
 
                     var downloadUrl: String? = current.artifactDownloadUrl
                     var artifactSize = current.artifactSizeMb
+                    var detailedLogs = logLines
+                    if (mappedStatus == BuildStatus.FAILED) {
+                        val failedJobId = jobsResp?.body()?.jobs?.firstOrNull()?.id
+                        if (failedJobId != null) {
+                            val tail = fetchJobLogTail(auth, owner, repo, failedJobId)
+                            if (!tail.isNullOrBlank()) {
+                                detailedLogs = logLines + "\n\n--- تفاصيل الخطأ ---\n" + tail
+                            }
+                        }
+                    }
                     if (mappedStatus == BuildStatus.SUCCESS) {
                         val artResp = runCatching { gitHubApi.listRunArtifacts(auth, owner, repo, ghRun.id) }.getOrNull()
                         val firstArt = artResp?.body()?.artifacts?.firstOrNull()
@@ -712,13 +716,28 @@ class BuildBoxRepository(
                         currentStepIndex = stepIndex,
                         artifactDownloadUrl = downloadUrl,
                         artifactSizeMb = artifactSize,
-                        logsText = logLines,
+                        logsText = detailedLogs,
                         finishedAtMillis = if (mappedStatus != BuildStatus.RUNNING) System.currentTimeMillis() else null,
                         errorHeadline = if (mappedStatus == BuildStatus.FAILED) "فشل البناء على GitHub Actions" else null,
                         errorDetail = if (mappedStatus == BuildStatus.FAILED) "انتهت المحاولة رقم #${ghRun.runNumber} بالحالة '${ghRun.conclusion}'." else null,
                         errorSuggestion = if (mappedStatus == BuildStatus.FAILED) "افحص سجل الخطوات أو تأكد من توافق إعدادات Gradle/Flutter في المشروع." else null
                     )
                     buildRunDao.upsert(current)
+                    if (mappedStatus == BuildStatus.SUCCESS && preferences.notifyBuildFinished.first()) {
+                        BuildNotificationHelper.showBuildResultNotification(
+                            context = context,
+                            projectName = current.projectName,
+                            success = true,
+                            runNumber = current.runNumber
+                        )
+                    } else if (mappedStatus == BuildStatus.FAILED && preferences.notifyBuildFailed.first()) {
+                        BuildNotificationHelper.showBuildResultNotification(
+                            context = context,
+                            projectName = current.projectName,
+                            success = false,
+                            runNumber = current.runNumber
+                        )
+                    }
                     if (mappedStatus != BuildStatus.RUNNING) return@launch
                 } else {
                     current = current.copy(elapsedSeconds = elapsed)
@@ -920,6 +939,21 @@ class BuildBoxRepository(
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                 if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx) else null
+            }
+        }.getOrNull()
+    }
+
+    private fun fetchJobLogTail(auth: String, owner: String, repo: String, jobId: Long): String? {
+        return runCatching {
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/$owner/$repo/actions/jobs/$jobId/logs")
+                .header("Authorization", auth)
+                .header("Accept", "application/vnd.github+json")
+                .build()
+            downloadClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@runCatching null
+                val lines = resp.body?.string()?.lines().orEmpty()
+                lines.takeLast(35).joinToString("\n")
             }
         }.getOrNull()
     }

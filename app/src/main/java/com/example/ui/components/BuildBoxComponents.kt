@@ -5,7 +5,17 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -359,7 +369,16 @@ private fun BottomNavItem(
 ) {
     val activeColor = MaterialTheme.colorScheme.primary
     val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val pillColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val pillColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        animationSpec = tween(220),
+        label = "nav_pill_color"
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "nav_icon_scale"
+    )
 
     Column(
         modifier = modifier
@@ -381,7 +400,7 @@ private fun BottomNavItem(
                 imageVector = if (selected) selectedIcon else unselectedIcon,
                 contentDescription = label,
                 tint = if (selected) activeColor else inactiveColor,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(22.dp).scale(iconScale)
             )
         }
         Text(
@@ -438,8 +457,13 @@ fun WizardStepHeader(
                 )
             }
         }
+        val animatedProgress by animateFloatAsState(
+            targetValue = step.toFloat() / totalSteps.toFloat(),
+            animationSpec = tween(350),
+            label = "wizard_progress"
+        )
         LinearProgressIndicator(
-            progress = { step.toFloat() / totalSteps.toFloat() },
+            progress = { animatedProgress },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
@@ -475,10 +499,18 @@ fun PrimaryPillButton(
     containerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.97f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "pill_btn_scale"
+    )
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(50.dp),
+        interactionSource = interactionSource,
+        modifier = modifier.height(52.dp).scale(scale),
         shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -506,22 +538,44 @@ fun BuildBoxCard(
     content: @Composable () -> Unit
 ) {
     val extended = BuildBoxTheme.extended
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else extended.outlineVariant
-    val borderWidth = if (selected) 2.dp else 1.dp
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else extended.outlineVariant,
+        animationSpec = tween(220),
+        label = "card_border_color"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = tween(200),
+        label = "card_border_width"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (onClick != null && isPressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "card_press_scale"
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .scale(scale)
+            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
             .then(
                 if (onClick != null) {
                     Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable(onClick = onClick)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = onClick
+                        )
                 } else Modifier
             )
-            .border(BorderStroke(borderWidth, borderColor), RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = extended.surfaceLowest
+            .border(BorderStroke(borderWidth, borderColor), RoundedCornerShape(24.dp)),
+        shape = RoundedCornerShape(24.dp),
+        color = extended.surfaceLowest,
+        tonalElevation = if (selected) 2.dp else 0.dp
     ) {
         content()
     }
