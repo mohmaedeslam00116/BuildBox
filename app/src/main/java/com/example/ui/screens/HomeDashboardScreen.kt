@@ -438,7 +438,7 @@ fun HomeDashboardScreen(
                             }
 
                             uploadState.zipInfo?.let { info ->
-                                val bg = if (info.hasExistingWorkflow) extended.semanticSuccessBg.copy(alpha = 0.45f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                                val bg = if (info.hasExistingWorkflow) extended.successBg.copy(alpha = 0.45f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
                                 val fg = if (info.hasExistingWorkflow) extended.onSuccessBg else MaterialTheme.colorScheme.onErrorContainer
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
