@@ -172,9 +172,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-label text-label-md" data-i18n="btnDownloadShort" data-design-text-token="label-md">تنزيل APK</span>
           </a>
 
-          <button id="mobile-menu-open" type="button" aria-label="Open menu" class="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-surface-container-low text-on-surface border border-outline-variant">
-            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
-          </button>
           <button id="mobile-menu-btn" type="button" aria-label="فتح القائمة" aria-expanded="false" class="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors">
             <span id="mobile-menu-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
           </button>
@@ -186,6 +183,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <a href="#pipeline" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navPipeline">المسار</a>
           <a href="#stacks" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navStacks">البيئات</a>
           <a href="#prompt" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navPrompt">البرومبت</a>
+          <a href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noopener noreferrer" class="mobile-nav-link mt-2 inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+            <span class="font-label text-label-md" data-i18n="btnDownloadShort">تنزيل APK</span>
+          </a>
         </nav>
       </div>
     </header>
@@ -216,6 +217,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               </a>
             </div>
 
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 font-mono text-mono-sm text-outline tabular-nums">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-primary"></span>
+                <span id="hero-release-meta">v2.0.24 · APK</span>
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-title-md text-warning" aria-hidden="true">star</span>
+                <span id="hero-stars-meta">GitHub Stars: —</span>
+              </span>
+              <span>License: MIT</span>
+            </div>
+
             <div class="flex flex-wrap items-center gap-3 pt-4 border-t border-outline-variant font-mono text-mono-sm text-outline tabular-nums">
               <span class="text-on-surface" data-design-text-token="mono-sm">v2.0.24</span>
               <span>·</span>
@@ -241,7 +254,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                     <span class="material-symbols-outlined text-primary text-title-md" aria-hidden="true">deployed_code</span>
                     <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">BuildBox</span>
                   </div>
-                  <span class="px-2.5 py-0.5 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">v2.0.24</span>
+                  <span id="phone-version-text" class="px-2.5 py-0.5 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">v2.0.24</span>
                 </div>
 
                 <!-- ZIP Selected -->
@@ -910,6 +923,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         faq2Q: 'Is my GitHub token safe?', faq2A: 'Your token is encrypted on-device with Android Keystore and communicates directly with the GitHub API.',
         faq3Q: 'Does it need a PC?', faq3A: 'No. Upload, cloud compilation, signing, and installation all happen from your Android phone.',
         faq4Q: 'Which projects are supported?', faq4A: 'Android (Kotlin/Compose) and Flutter for APKs, plus React/Vite/Node and Static HTML for GitHub Pages.',
+        phoneBuilding: 'Build & Signing Complete',
+        phoneInstall: 'Install',
+        stack1Desc: 'Unified auto-signing, version bump, and direct install via FileProvider.',
+        stack2Desc: 'Automatic pubspec version bump and full cloud Gradle APK build.',
+        stack3Desc: 'Installs dependencies, builds production bundles on Node 20, and deploys to GitHub Pages.',
+        stack4Desc: 'Instant zero-config deployment for static HTML, CSS, and JS files.',
         ctaTitle: 'Ready to ship your next app from your phone?',
         footerLeft: 'BuildBox · Open Source under MIT License',
       };
@@ -928,6 +947,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           const key = el.getAttribute('data-i18n');
           el.textContent = currentLang === 'ar' ? AR_CACHE[key] : (EN_DICT[key] || AR_CACHE[key]);
         });
+        if (expanded) {
+          expandLabel.textContent = currentLang === 'ar' ? 'عرض أقل' : 'Show less';
+        }
       }
       document.getElementById('lang-toggle').addEventListener('click', toggleLang);
       document.getElementById('footer-lang-toggle').addEventListener('click', toggleLang);
@@ -952,22 +974,46 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         });
       }
 
-      // Live GitHub Release version & direct APK asset fetch
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && mobileDrawer && !mobileDrawer.classList.contains('hidden')) {
+          mobileDrawer.classList.add('hidden');
+          if (mobileMenuBtn) mobileMenuBtn.setAttribute('aria-expanded', 'false');
+          if (mobileMenuIcon) mobileMenuIcon.textContent = 'menu';
+        }
+      });
+
+      // Live GitHub Release version, APK size, & Repo Stars fetch
       fetch('https://api.github.com/repos/mohmaedeslam00116/Buildbox/releases/latest')
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           if (!data || !data.tag_name) return;
           const verEl = document.getElementById('nav-version-text');
+          const phoneVerEl = document.getElementById('phone-version-text');
           if (verEl) verEl.textContent = data.tag_name;
+          if (phoneVerEl) phoneVerEl.textContent = data.tag_name;
           const apkAsset = Array.isArray(data.assets)
             ? data.assets.find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); })
             : null;
+          const heroMeta = document.getElementById('hero-release-meta');
+          if (heroMeta) {
+            const sizeMb = apkAsset && apkAsset.size ? (apkAsset.size / (1024 * 1024)).toFixed(1) + ' MB' : 'APK';
+            heroMeta.textContent = data.tag_name + ' · ' + sizeMb;
+          }
           const targetUrl = (apkAsset && apkAsset.browser_download_url) || data.html_url;
           if (targetUrl) {
             document.querySelectorAll('a[href="https://github.com/mohmaedeslam00116/Buildbox/releases"]').forEach(function (a) {
               a.href = targetUrl;
             });
           }
+        })
+        .catch(function () {});
+
+      fetch('https://api.github.com/repos/mohmaedeslam00116/Buildbox')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (repoData) {
+          if (!repoData || typeof repoData.stargazers_count !== 'number') return;
+          const starsEl = document.getElementById('hero-stars-meta');
+          if (starsEl) starsEl.textContent = 'GitHub Stars: ' + repoData.stargazers_count;
         })
         .catch(function () {});
     })();
