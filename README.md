@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B0C0E,45:111317,100:06281A&height=230&section=header&text=BuildBox&fontSize=64&fontColor=3DDC97&fontAlignY=36&desc=Compile,%20Sign%20%26%20Ship%20Android%20APKs%20and%20Websites%20from%20Your%20Pocket&descAlignY=62&descSize=16&descColor=94A3B8" width="100%" alt="BuildBox Header Banner" />
+<img src="./.github/assets/banner-header.svg" width="100%" alt="BuildBox Header Banner" />
 
 <br />
 
@@ -204,5 +204,5 @@ If you fork this repository to build your own signed APK via GitHub Actions, con
   &nbsp;&bull;&nbsp;
   <a href="https://github.com/mohmaedeslam00116/Buildbox/issues">🐛 Report an Issue</a>
   <br /><br />
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:06281A,55:111317,100:0B0C0E&height=100&section=footer" width="100%" alt="BuildBox Footer" />
+  <img src="./.github/assets/banner-footer.svg" width="100%" alt="BuildBox Footer" />
 </div>
