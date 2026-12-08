@@ -583,6 +583,15 @@ class BuildBoxRepository(
         }
     }
 
+    private fun isPagesWorkflowRun(run: WorkflowRunDto): Boolean {
+        return run.path.endsWith("deploy-pages.yml") ||
+            run.path.contains("pages-build-deployment", ignoreCase = true) ||
+            run.name.equals("pages-build-deployment", ignoreCase = true) ||
+            run.name.contains("Deploy to GitHub Pages", ignoreCase = true) ||
+            run.headBranch == "gh-pages" ||
+            run.headBranch == "gh-pages-site"
+    }
+
     suspend fun syncRepoRunsFromGitHub(project: ProjectEntity): Result<List<BuildRunEntity>> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
@@ -597,7 +606,7 @@ class BuildBoxRepository(
             if (!resp.isSuccessful) {
                 throw IllegalStateException("تعذّر جلب سجل التشغيلات (${resp.code()})")
             }
-            val ghRuns = resp.body()?.workflowRuns.orEmpty()
+            val ghRuns = resp.body()?.workflowRuns.orEmpty().filterNot { isPagesWorkflowRun(it) }
             val mapped = ghRuns.map { ghRun ->
                 val status = when {
                     ghRun.status != "completed" -> BuildStatus.RUNNING
@@ -616,7 +625,7 @@ class BuildBoxRepository(
                 var artifactSize = if (status == BuildStatus.SUCCESS) "جاهز" else "-"
                 if (status == BuildStatus.SUCCESS) {
                     val artResp = runCatching { gitHubApi.listRunArtifacts(auth, owner, repo, ghRun.id) }.getOrNull()
-                    val firstArt = artResp?.body()?.artifacts?.firstOrNull()
+                    val firstArt = artResp?.body()?.artifacts?.firstOrNull { !it.name.equals("github-pages", ignoreCase = true) }
                     if (firstArt != null) {
                         downloadUrl = firstArt.archiveDownloadUrl
                         artifactName = "${firstArt.name}.apk"
@@ -1198,7 +1207,8 @@ class BuildBoxRepository(
                 if (latestInDb == null || latestInDb.status == BuildStatus.CANCELLED) return@launch
 
                 val runsResp = runCatching { gitHubApi.listWorkflowRuns(auth, owner, repo, 5) }.getOrNull()
-                val ghRun = runsResp?.body()?.workflowRuns?.firstOrNull()
+                val nonPagesRuns = runsResp?.body()?.workflowRuns.orEmpty().filterNot { isPagesWorkflowRun(it) }
+                val ghRun = nonPagesRuns.firstOrNull { it.headBranch == current.branch } ?: nonPagesRuns.firstOrNull()
                 if (ghRun != null) {
                     val jobsResp = runCatching {
                         gitHubApi.listWorkflowRunJobs(auth, owner, repo, ghRun.id)
