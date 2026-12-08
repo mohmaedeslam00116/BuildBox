@@ -1364,7 +1364,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                             error = null
                         )
                     }
-                    loadGitHubRepositories()
+                    loadRepositories()
                 },
                 onFailure = { err ->
                     _pagesState.update {

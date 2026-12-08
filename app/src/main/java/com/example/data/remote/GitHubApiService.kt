@@ -252,7 +252,6 @@ data class GitHubReleaseDto(
 )
 
 @JsonClass(generateAdapter = true)
-@JsonClass(generateAdapter = true)
 data class GitHubPagesSourceDto(
     val branch: String = "main",
     val path: String = "/"
@@ -273,6 +272,7 @@ data class GitHubPagesInfoDto(
     val source: GitHubPagesSourceDto? = null
 )
 
+@JsonClass(generateAdapter = true)
 data class ArtifactDto(
     val id: Long,
     val name: String,

@@ -471,7 +471,7 @@ fun BuildBoxApp(
                     repoState = repoPickerState,
                     strings = strings,
                     onNavigateTab = ::navigateBottomTab,
-                    onLoadRepositories = { viewModel.loadGitHubRepositories() },
+                    onLoadRepositories = { viewModel.loadRepositories() },
                     onDeploySite = viewModel::deployToGitHubPages,
                     onRefreshStatus = viewModel::refreshGitHubPagesStatus,
                     onClearError = viewModel::clearPagesError
