@@ -1,16 +1,977 @@
-<!doctype html>
-<html lang="ar" dir="rtl" class="scroll-smooth">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BuildBox — Mobile Cloud Build System</title>
-    <meta name="description" content="BuildBox: compile Android APKs and deploy GitHub Pages directly from your phone via GitHub Actions." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  </head>
-  <body class="bg-[#050506] text-zinc-100 antialiased selection:bg-white selection:text-black">
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
-</html>
+<!DOCTYPE html><html lang="ar" dir="rtl" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BuildBox — نظام البناء السحابي من الهاتف</title>
+    <meta name="theme-color" content="#0B0C0E" />
+    <meta name="description" content="BuildBox — تطبيق أندرويد مفتوح المصدر لرفع مشاريعك المضغوطة وبناء ملفات APK الموقّعة ونشر مواقع GitHub Pages مباشرة من الهاتف عبر GitHub Actions." />
+    <meta property="og:title" content="BuildBox — نظام البناء السحابي من الهاتف" />
+    <meta property="og:description" content="برمج، وقّع، وانشر تطبيقات أندرويد ومواقع GitHub Pages مباشرة من جيبك دون الحاجة لحاسوب." />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230B0C0E'/%3E%3Cpath d='M32 14L48 23V41L32 50L16 41V23L32 14Z' stroke='%233DDC97' stroke-width='3.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M32 32L48 23M32 32V50M32 32L16 23' stroke='%233DDC97' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#3DDC97',
+        'on-primary': '#06281A',
+        'primary-container': '#2BC483',
+        'on-primary-container': '#041E13',
+        'secondary': '#60A5FA',
+        'on-secondary': '#08203E',
+        'warning': '#FBBF24',
+        'on-warning': '#2D1B00',
+        'error': '#F87171',
+        'on-error': '#3B0A0A',
+        'surface': '#0B0C0E',
+        'surface-container-lowest': '#111317',
+        'surface-container-low': '#16181D',
+        'surface-container': '#1D2027',
+        'surface-container-high': '#252932',
+        'on-surface': '#F1F5F9',
+        'on-surface-variant': '#94A3B8',
+        'outline': '#94A3B8',
+        'outline-variant': '#2A2F3A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '72px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cairo"', 'sans-serif'],
+        'headline': ['"Cairo"', 'sans-serif'],
+        'title': ['"Cairo"', 'sans-serif'],
+        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '60px', letterSpacing: '0px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '42px', letterSpacing: '0px', fontWeight: '800' }],
+        'headline-lg': ['34px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '29px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+      html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .hero-glow {
+      background: radial-gradient(circle at 50% 50%, rgba(61, 220, 151, 0.16) 0%, rgba(61, 220, 151, 0) 68%);
+    }
+    .grid-bg {
+      background-image: linear-gradient(to right, rgba(42, 47, 58, 0.25) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(42, 47, 58, 0.25) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .fade-up {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1), transform 240ms cubic-bezier(0.2, 0, 0, 1);
+    }
+    .fade-up.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @keyframes stepperPulse {
+      to { stroke-dashoffset: -24; }
+    }
+    .animate-stepper {
+      animation: stepperPulse 1.5s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .fade-up { opacity: 1; transform: none; transition: none; }
+      .animate-stepper { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased overflow-x-hidden selection:bg-primary selection:text-on-primary">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- 1. Sticky Header with Blur -->
+    <header class="sticky top-0 z-40 bg-surface/85 backdrop-blur-md border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-4">
+        <a href="#" class="flex items-center gap-3 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md">
+          <div class="w-9 h-9 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">deployed_code</span>
+          </div>
+          <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">BuildBox</span>
+          <span id="nav-version-badge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">
+            <span class="w-2 h-2 rounded-full bg-primary"></span>
+            <span id="nav-version-text">v2.0.24</span>
+          </span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-7" aria-label="Main navigation">
+          <a href="#runner" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navStudio" data-design-text-token="label-lg">الاستوديو</a>
+          <a href="#pipeline" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navPipeline" data-design-text-token="label-lg">المسار</a>
+          <a href="#stacks" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navStacks" data-design-text-token="label-lg">البيئات</a>
+          <a href="#prompt" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navPrompt" data-design-text-token="label-lg">البرومبت</a>
+        </nav>
+
+        <div class="flex items-center gap-2.5">
+          <button id="lang-toggle" type="button" aria-label="Switch language" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span id="lang-toggle-label" class="font-mono text-mono-sm" data-design-text-token="mono-sm">EN</span>
+          </button>
+
+          <a id="header-download-btn" href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noreferrer" class="hidden sm:inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+            <span class="font-label text-label-md" data-i18n="btnDownloadShort" data-design-text-token="label-md">تنزيل APK</span>
+          </a>
+
+          <button id="mobile-menu-open" type="button" aria-label="Open menu" class="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-surface-container-low text-on-surface border border-outline-variant">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+          <button id="mobile-menu-btn" type="button" aria-label="فتح القائمة" aria-expanded="false" class="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors">
+            <span id="mobile-menu-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+      <div id="mobile-drawer" class="hidden md:hidden border-t border-outline-variant bg-surface-container-lowest/95 backdrop-blur-md">
+        <nav class="max-w-7xl mx-auto px-page-margin py-4 flex flex-col gap-2" aria-label="Mobile navigation">
+          <a href="#runner" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navStudio">الاستوديو</a>
+          <a href="#pipeline" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navPipeline">المسار</a>
+          <a href="#stacks" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navStacks">البيئات</a>
+          <a href="#prompt" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navPrompt">البرومبت</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- 2. HERO (Above the fold shows the product) -->
+      <section class="relative overflow-hidden border-b border-outline-variant grid-bg">
+        <div class="max-w-7xl mx-auto px-page-margin py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <!-- Right side (RTL start): Copy & CTAs -->
+          <div class="lg:col-span-6 flex flex-col gap-6 z-10">
+            <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance" data-i18n="heroTitle" data-design-text-token="display-lg">
+              برمج، وقّع، وانشر تطبيقاتك من جيبك.
+            </h1>
+
+            <p class="font-body text-body-lg text-outline text-pretty max-w-xl" data-i18n="heroSub" data-design-text-token="body-lg">
+              ارفع ملف ZIP لمشروعك من الهاتف مباشرةً إلى GitHub، دَع خوادم GitHub Actions تبني ملف APK موقّع أو تنشر موقعك على GitHub Pages—دون الحاجة إلى حاسوب.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-3.5 pt-1">
+              <a id="hero-download-btn" href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
+                <span class="font-label text-label-lg" data-i18n="btnDownloadHero" data-design-text-token="label-lg">تنزيل أحدث إصدار APK</span>
+              </a>
+
+              <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">code</span>
+                <span class="font-label text-label-lg" data-i18n="btnSource" data-design-text-token="label-lg">المصدر على GitHub</span>
+              </a>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 pt-4 border-t border-outline-variant font-mono text-mono-sm text-outline tabular-nums">
+              <span class="text-on-surface" data-design-text-token="mono-sm">v2.0.24</span>
+              <span>·</span>
+              <span data-design-text-token="mono-sm">14.2 MB</span>
+              <span>·</span>
+              <span data-design-text-token="mono-sm">MIT</span>
+              <span>·</span>
+              <span data-design-text-token="mono-sm">Ubuntu</span>
+              <span>·</span>
+              <span data-design-text-token="mono-sm">Java 21</span>
+            </div>
+          </div>
+
+          <!-- Left side (RTL end): Phone Mockup overlapping Floating Terminal Card -->
+          <div class="lg:col-span-6 relative flex items-center justify-center py-6">
+            <div class="absolute inset-0 hero-glow pointer-events-none"></div>
+
+            <div class="relative w-full max-w-lg flex flex-col sm:flex-row items-center justify-center">
+              <!-- Realistic Phone Mockup -->
+              <div class="relative z-20 w-72 rounded-xl bg-surface-container-lowest border border-outline-variant p-4 flex flex-col gap-4">
+                <div class="flex items-center justify-between border-b border-outline-variant pb-3">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary text-title-md" aria-hidden="true">deployed_code</span>
+                    <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">BuildBox</span>
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">v2.0.24</span>
+                </div>
+
+                <!-- ZIP Selected -->
+                <div class="p-3 rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">folder_zip</span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">compose-app.zip</span>
+                      <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">765 KB · Kotlin</span>
+                    </div>
+                  </div>
+                  <span class="material-symbols-outlined text-primary text-title-md shrink-0" aria-hidden="true">check_circle</span>
+                </div>
+
+                <!-- Build Progress -->
+                <div class="p-3 rounded-md bg-surface-container-low border border-outline-variant flex flex-col gap-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-on-surface" data-i18n="phoneBuilding" data-design-text-token="label-md">اكتمال البناء والتوقيع</span>
+                    <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">100%</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
+                    <div class="h-full bg-primary rounded-full" style="width: 100%;"></div>
+                  </div>
+                </div>
+
+                <!-- Signed APK Ready -->
+                <div class="p-3.5 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">verified</span>
+                    <div class="flex flex-col min-w-0">
+                      <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">app-release.apk</span>
+                      <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Signed · 14.2 MB</span>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full bg-primary text-on-primary font-label text-label-md shrink-0" data-i18n="phoneInstall" data-design-text-token="label-md">تثبيت</span>
+                </div>
+              </div>
+
+              <!-- Overlapping Floating Terminal Card -->
+              <div dir="ltr" class="relative z-10 sm:-ms-8 mt-4 sm:mt-20 w-72 p-4 rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-2 text-left">
+                <div class="flex items-center justify-between pb-2 border-b border-outline-variant">
+                  <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">actions/runner</span>
+                  <span class="inline-flex items-center gap-1 font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span>
+                    <span>VERIFIED</span>
+                  </span>
+                </div>
+                <div class="flex flex-col gap-1 font-mono text-mono-sm tabular-nums">
+                  <span class="text-outline" data-design-text-token="mono-sm">[00:04.18] Push 75 blobs</span>
+                  <span class="text-secondary" data-design-text-token="mono-sm">&gt; Task :app:compileKotlin</span>
+                  <span class="text-secondary" data-design-text-token="mono-sm">&gt; Task :app:packageRelease</span>
+                  <span class="text-primary" data-design-text-token="mono-sm">✓ SHA-256 verified</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. LIVE CLOUD RUNNER -->
+      <section id="runner" class="py-section px-page-margin fade-up">
+        <div class="max-w-7xl mx-auto flex flex-col gap-6">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div class="flex flex-col gap-2">
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="runnerTitle" data-design-text-token="headline-lg">
+                محاكي البناء السحابي المباشر
+              </h2>
+              <p class="font-body text-body-md text-outline" data-i18n="runnerSub" data-design-text-token="body-md">
+                شاهد كيف يرفع BuildBox ملفاتك ويشغّل خوادم GitHub Actions لحظة بلحظة.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div role="tablist" aria-label="Build simulation modes" class="inline-flex items-center gap-1 p-1 rounded-full bg-surface-container-lowest border border-outline-variant">
+                <button role="tab" data-sim-mode="debug" aria-selected="true" tabindex="0" class="sim-tab min-h-[44px] px-4 rounded-full bg-primary text-on-primary transition-colors duration-state-change">
+                  <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">Debug</span>
+                </button>
+                <button role="tab" data-sim-mode="release" aria-selected="false" tabindex="-1" class="sim-tab min-h-[44px] px-4 rounded-full text-outline hover:text-on-surface transition-colors duration-state-change">
+                  <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">Release</span>
+                </button>
+                <button role="tab" data-sim-mode="pages" aria-selected="false" tabindex="-1" class="sim-tab min-h-[44px] px-4 rounded-full text-outline hover:text-on-surface transition-colors duration-state-change">
+                  <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">Pages</span>
+                </button>
+              </div>
+
+              <button id="sim-replay-btn" type="button" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">replay</span>
+                <span class="font-label text-label-md" data-i18n="simReplay" data-design-text-token="label-md">إعادة التشغيل</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden">
+            <div dir="ltr" class="px-5 py-3.5 bg-surface-container-low border-b border-outline-variant flex items-center justify-between gap-3">
+              <span id="sim-cmd-line" class="font-mono text-mono-sm text-on-surface break-all" data-design-text-token="mono-sm">$ gradle :app:assembleDebug --no-daemon</span>
+              <span id="sim-status-chip" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-warning shrink-0" data-design-text-token="mono-sm">
+                <span id="sim-status-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">pending</span>
+                <span id="sim-status-text">RUNNING</span>
+              </span>
+            </div>
+
+            <div class="w-full h-1 bg-surface-container overflow-hidden">
+              <div id="sim-progress-bar" class="h-full bg-primary transition-all duration-surface-enter" style="width: 0%;"></div>
+            </div>
+
+            <div id="sim-logs-container" dir="ltr" class="p-5 min-h-[260px] flex flex-col gap-2 font-mono text-mono-sm tabular-nums text-left"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. PIPELINE (Connected Horizontal Stepper on Desktop / Vertical Timeline on Mobile) -->
+      <section id="pipeline" class="py-section px-page-margin border-t border-outline-variant fade-up">
+        <div class="max-w-7xl mx-auto flex flex-col gap-12">
+          <div class="flex flex-col gap-2 max-w-2xl">
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="pipeTitle" data-design-text-token="headline-lg">
+              مسار التنفيذ الفعلي
+            </h2>
+            <p class="font-body text-body-md text-outline" data-i18n="pipeSub" data-design-text-token="body-md">
+              أربع مراحل مترابطة تحوّل ملفاتك على الهاتف إلى تطبيق مثبّت أو موقع منشور.
+            </p>
+          </div>
+
+          <!-- Desktop Connected Horizontal Stepper -->
+          <div class="hidden lg:block relative">
+            <div dir="ltr" class="absolute top-6 left-12 right-12 h-0.5 bg-outline-variant z-0">
+              <svg class="w-full h-full overflow-visible" aria-hidden="true">
+                <line x1="0" y1="1" x2="100%" y2="1" stroke="#3DDC97" stroke-width="2" stroke-dasharray="6 6" class="animate-stepper"></line>
+              </svg>
+            </div>
+
+            <div class="grid grid-cols-4 gap-8 relative z-10">
+              <div class="flex flex-col gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-primary flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">upload_file</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">01</span>
+                </div>
+                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe1Title" data-design-text-token="title-lg">استيراد محلي</h3>
+                <p class="font-body text-body-md text-outline" data-i18n="pipe1Desc" data-design-text-token="body-md">قراءة أرشيف ZIP أو ملف HTML على الهاتف وتنظيف المجلدات المتداخلة.</p>
+              </div>
+
+              <div class="flex flex-col gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">commit</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">02</span>
+                </div>
+                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe2Title" data-design-text-token="title-lg">رفع ذري عبر API</h3>
+                <p class="font-body text-body-md text-outline" data-i18n="pipe2Desc" data-design-text-token="body-md">إنشاء Blobs و Tree و Commit واحدة مباشرةً عبر Git Data API.</p>
+              </div>
+
+              <div class="flex flex-col gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-secondary text-title-lg" aria-hidden="true">memory</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">03</span>
+                </div>
+                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe3Title" data-design-text-token="title-lg">بناء سحابي</h3>
+                <p class="font-body text-body-md text-outline" data-i18n="pipe3Desc" data-design-text-token="body-md">تشغيل Gradle أو Flutter أو Node.js على خوادم Ubuntu في GitHub Actions.</p>
+              </div>
+
+              <div class="flex flex-col gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">rocket_launch</span>
+                  </div>
+                  <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">04</span>
+                </div>
+                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe4Title" data-design-text-token="title-lg">تسليم مباشر</h3>
+                <p class="font-body text-body-md text-outline" data-i18n="pipe4Desc" data-design-text-token="body-md">تثبيت APK موقّع، نشر في GitHub Releases، أو إطلاق موقع على github.io.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mobile/Tablet Vertical Timeline -->
+          <div class="lg:hidden flex flex-col gap-6 border-s-2 border-outline-variant ps-6 ms-4">
+            <div class="relative flex flex-col gap-1.5">
+              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">01</span>
+              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe1Title" data-design-text-token="title-lg">استيراد محلي</h3>
+              <p class="font-body text-body-md text-outline" data-i18n="pipe1Desc" data-design-text-token="body-md">قراءة أرشيف ZIP أو ملف HTML على الهاتف وتنظيف المجلدات المتداخلة.</p>
+            </div>
+            <div class="relative flex flex-col gap-1.5">
+              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">02</span>
+              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe2Title" data-design-text-token="title-lg">رفع ذري عبر API</h3>
+              <p class="font-body text-body-md text-outline" data-i18n="pipe2Desc" data-design-text-token="body-md">إنشاء Blobs و Tree و Commit واحدة مباشرةً عبر Git Data API.</p>
+            </div>
+            <div class="relative flex flex-col gap-1.5">
+              <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">03</span>
+              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe3Title" data-design-text-token="title-lg">بناء سحابي</h3>
+              <p class="font-body text-body-md text-outline" data-i18n="pipe3Desc" data-design-text-token="body-md">تشغيل Gradle أو Flutter أو Node.js على خوادم Ubuntu في GitHub Actions.</p>
+            </div>
+            <div class="relative flex flex-col gap-1.5">
+              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">04</span>
+              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe4Title" data-design-text-token="title-lg">تسليم مباشر</h3>
+              <p class="font-body text-body-md text-outline" data-i18n="pipe4Desc" data-design-text-token="body-md">تثبيت APK موقّع، نشر في GitHub Releases، أو إطلاق موقع على github.io.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. SIGNING / SECURITY -->
+      <section id="signing" class="py-section px-page-margin border-t border-outline-variant fade-up">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div class="lg:col-span-6 rounded-lg overflow-hidden border border-outline-variant bg-surface-container-lowest">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBXaCvNkfpEGsRYcS74mTeUlXTKCjYyQWjqqBtSLnoSf21vFQSpZ0VGhFdlk1cQqd329pXMAKE5gVaD6QQJ44CdLtYIulheQ4TnTWYjzof8YXBn-Dmyr_Rj1GQN7pckkPWSLRbxfIWBqZ12ayM7WIHW8Df4M-G8WIzEc0ZBo7vV6cobUn-hECvn1MW1fet47zdSx0mcBAxoSnZ0AD8I-YIpXrQRUrfuowvMxbHMdXn7f2gHuR0dmQ0" alt="BuildBox cryptographic keystore vault" class="w-full h-72 object-cover">
+          </div>
+
+          <div class="lg:col-span-6 flex flex-col gap-6">
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface text-balance" data-i18n="signTitle" data-design-text-token="headline-lg">
+              مفتاح توقيع واحد، معزول لكل حساب.
+            </h2>
+            <p class="font-body text-body-md text-outline text-pretty max-w-prose" data-i18n="signBody" data-design-text-token="body-md">
+              بدلاً من فقدان التوقيع عند كل بناء سحابي، يظل مفتاحك معزولاً بالكامل في حسابك الشخصي ولا يُحقن أبداً في المستودعات العامة، مع إمكانية نسخه بصيغة Base64 إلى GitHub Secrets بضغطة زر.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">key</span>
+                <span>RSA-2048 PKCS12</span>
+              </span>
+              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">
+                <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">enhanced_encryption</span>
+                <span>AES-GCM token vault</span>
+              </span>
+              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">
+                <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">lock</span>
+                <span>private repo buildbox-signing-key</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. SUPPORTED STACKS (All 4 cards at once, no filter) -->
+      <section id="stacks" class="py-section px-page-margin border-t border-outline-variant fade-up">
+        <div class="max-w-7xl mx-auto flex flex-col gap-8">
+          <div class="flex flex-col gap-2">
+            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="stacksTitle" data-design-text-token="headline-lg">
+              البيئات المدعومة
+            </h2>
+            <p class="font-body text-body-md text-outline" data-i18n="stacksSub" data-design-text-token="body-md">
+              دعم متكامل لتطبيقات أندرويد الأصلية ومشاريع الويب الحديثة.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-primary text-headline-md" aria-hidden="true">android</span>
+                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Android Kotlin / Compose</h3>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Mobile → APK</span>
+              </div>
+              <p class="font-body text-body-md text-outline" data-i18n="stack1Desc" data-design-text-token="body-md">
+                توقيع موحّد تلقائي مع رفع رقم الإصدار وتثبيت مباشر عبر FileProvider.
+              </p>
+            </article>
+
+            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-primary text-headline-md" aria-hidden="true">flutter_dash</span>
+                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Flutter</h3>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Mobile → APK</span>
+              </div>
+              <p class="font-body text-body-md text-outline" data-i18n="stack2Desc" data-design-text-token="body-md">
+                تحديث تلقائي لملف pubspec وبناء Gradle سحابي متكامل.
+              </p>
+            </article>
+
+            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-secondary text-headline-md" aria-hidden="true">deployed_code</span>
+                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">React / Vite / Node</h3>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">Web → Pages</span>
+              </div>
+              <p class="font-body text-body-md text-outline" data-i18n="stack3Desc" data-design-text-token="body-md">
+                تثبيت التبعيات وبناء حزمة الإنتاج عبر Node 20 ونشرها على GitHub Pages.
+              </p>
+            </article>
+
+            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-secondary text-headline-md" aria-hidden="true">html</span>
+                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Static HTML</h3>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">Web → Pages</span>
+              </div>
+              <p class="font-body text-body-md text-outline" data-i18n="stack4Desc" data-design-text-token="body-md">
+                نشر فوري لملفات HTML/CSS/JS بدون تبعيات أو إعدادات مسبقة.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. GET STARTED IN 3 STEPS -->
+      <section id="get-started" class="py-section px-page-margin border-t border-outline-variant fade-up">
+        <div class="max-w-7xl mx-auto flex flex-col gap-8">
+          <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="startTitle" data-design-text-token="headline-lg">
+            ابدأ في 3 خطوات
+          </h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="flex flex-col gap-2">
+              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">01</span>
+              <h3 class="font-title text-title-lg text-on-surface" data-i18n="start1Title" data-design-text-token="title-lg">تنزيل التطبيق</h3>
+              <p class="font-body text-body-md text-outline" data-i18n="start1Desc" data-design-text-token="body-md">ثبّت أحدث ملف APK مباشرةً على هاتفك الأندرويد وسجّل الدخول بحساب GitHub.</p>
+            </div>
+            <div class="flex flex-col gap-2">
+              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">02</span>
+              <h3 class="font-title text-title-lg text-on-surface" data-i18n="start2Title" data-design-text-token="title-lg">ارفع مشروعك</h3>
+              <p class="font-body text-body-md text-outline text-pretty" data-i18n="start2Desc" data-design-text-token="body-md">اختر ملف ZIP أو ملف HTML من مدير الملفات ليبدأ البناء السحابي فوراً.</p>
+            </div>
+            <div class="flex flex-col gap-2">
+              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">03</span>
+              <h3 class="font-title text-title-lg text-on-surface" data-i18n="start3Title" data-design-text-token="title-lg">استلم الـ APK</h3>
+              <p class="font-body text-body-md text-outline" data-i18n="start3Desc" data-design-text-token="body-md">ثبّت التطبيق الموقّع مباشرةً على جهازك أو افتح رابط موقعك المنشور.</p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-md bg-surface-container-low border border-outline-variant flex items-center gap-3">
+            <span class="material-symbols-outlined text-warning text-title-lg shrink-0" aria-hidden="true">info</span>
+            <p class="font-body text-body-md text-outline" data-i18n="unknownSourcesNote" data-design-text-token="body-md">
+              ملاحظة: قد يطلب نظام Android تفعيل خيار &#34;التثبيت من مصادر غير معروفة&#34; عند تثبيت الـ APK للمرة الأولى.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. AI PROJECT PROMPT (4-line preview + expander + copy) -->
+      <section id="prompt" class="py-section px-page-margin border-t border-outline-variant fade-up">
+        <div class="max-w-7xl mx-auto flex flex-col gap-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="flex flex-col gap-2">
+              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="promptTitle" data-design-text-token="headline-lg">
+                برومبت تجهيز المشاريع
+              </h2>
+              <p class="font-body text-body-md text-outline" data-i18n="promptSub" data-design-text-token="body-md">
+                استخدمه مع أي نموذج ذكاء اصطناعي لإنتاج أرشيف ZIP متوافق مع BuildBox من المحاولة الأولى.
+              </p>
+            </div>
+
+            <button id="copy-prompt-btn" type="button" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change self-start shrink-0">
+              <span id="copy-prompt-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">content_copy</span>
+              <span id="copy-prompt-label" class="font-label text-label-md" data-i18n="copy" data-design-text-token="label-md">نسخ البرومبت</span>
+            </button>
+          </div>
+
+          <div class="p-5 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-4">
+            <div dir="auto" id="prompt-code-box" class="font-mono text-mono-md text-on-surface leading-relaxed line-clamp-4">
+              أنشئ مشروع Android (Kotlin + Jetpack Compose) كامل داخل ملف ZIP جاهز للبناء عبر GitHub Actions،
+              بحيث يحتوي في جذره على build.gradle.kts و settings.gradle.kts و .github/workflows/build.yml،
+              مع تشغيل gradle :app:assembleDebug ورفع الـ APK عبر actions/upload-artifact@v4.
+              تأكد من توافق إصدارات Gradle و Kotlin مع Java 21 على خوادم ubuntu-latest،
+              ولا تضع المشروع داخل مجلد فرعي إضافي. فكرة التطبيق: [اكتب فكرتك هنا].
+            </div>
+
+            <button id="prompt-expand-btn" type="button" class="inline-flex items-center gap-1.5 min-h-[44px] self-start font-label text-label-md text-primary hover:underline">
+              <span id="prompt-expand-label" data-i18n="showMore" data-design-text-token="label-md">عرض المزيد</span>
+              <span id="prompt-expand-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. FAQ ACCORDION -->
+      <section id="faq" class="py-section px-page-margin border-t border-outline-variant fade-up">
+        <div class="max-w-4xl mx-auto flex flex-col gap-6">
+          <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="faqTitle" data-design-text-token="headline-lg">
+            الأسئلة الشائعة
+          </h2>
+
+          <div class="divide-y divide-outline-variant border-y border-outline-variant">
+            <div class="faq-item">
+              <button type="button" aria-expanded="true" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
+                <span class="font-title text-title-md text-on-surface" data-i18n="faq1Q" data-design-text-token="title-md">هل التطبيق مجاني؟</span>
+                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_less</span>
+              </button>
+              <div class="faq-panel pb-4">
+                <p class="font-body text-body-md text-outline" data-i18n="faq1A" data-design-text-token="body-md">نعم، BuildBox أداة مجانية ومفتوحة المصدر بالكامل تحت رخصة MIT، وتعتمد على دقائق GitHub Actions المجانية في حسابك.</p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" aria-expanded="false" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
+                <span class="font-title text-title-md text-on-surface" data-i18n="faq2Q" data-design-text-token="title-md">هل رمز GitHub Token الخاص بي آمن؟</span>
+                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_more</span>
+              </button>
+              <div class="faq-panel pb-4 hidden">
+                <p class="font-body text-body-md text-outline" data-i18n="faq2A" data-design-text-token="body-md">يُشفَّر الرمز محلياً داخل جهازك باستخدام Android Keystore ولا يُرسَل إلى أي خادم وسيط، بل يتواصل مباشرةً مع GitHub API.</p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" aria-expanded="false" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
+                <span class="font-title text-title-md text-on-surface" data-i18n="faq3Q" data-design-text-token="title-md">هل يحتاج إلى حاسوب؟</span>
+                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_more</span>
+              </button>
+              <div class="faq-panel pb-4 hidden">
+                <p class="font-body text-body-md text-outline" data-i18n="faq3A" data-design-text-token="body-md">لا، تتم جميع خطوات الرفع، البناء السحابي، التوقيع، والتثبيت مباشرةً من هاتفك الأندرويد.</p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" aria-expanded="false" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
+                <span class="font-title text-title-md text-on-surface" data-i18n="faq4Q" data-design-text-token="title-md">ما المشاريع المدعومة؟</span>
+                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_more</span>
+              </button>
+              <div class="faq-panel pb-4 hidden">
+                <p class="font-body text-body-md text-outline" data-i18n="faq4A" data-design-text-token="body-md">يدعم مشاريع Android (Kotlin/Compose) وFlutter لإنتاج APK، بالإضافة إلى React/Vite/Node وStatic HTML للنشر على GitHub Pages.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. FINAL CTA BAND -->
+      <section class="py-section px-page-margin border-t border-outline-variant bg-surface-container-lowest">
+        <div class="max-w-4xl mx-auto text-center flex flex-col items-center gap-6">
+          <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="ctaTitle" data-design-text-token="headline-lg">
+            جاهز لبناء تطبيقك القادم من هاتفك؟
+          </h2>
+          <div class="flex flex-wrap items-center justify-center gap-4">
+            <a href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-8 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
+              <span class="font-label text-label-lg" data-i18n="btnDownloadHero" data-design-text-token="label-lg">تنزيل أحدث إصدار APK</span>
+            </a>
+            <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">code</span>
+              <span class="font-label text-label-lg" data-i18n="btnSource" data-design-text-token="label-lg">المصدر على GitHub</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 11. FOOTER -->
+    <footer class="border-t border-outline-variant bg-surface">
+      <div class="max-w-7xl mx-auto px-page-margin py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <span class="font-mono text-mono-sm text-outline" data-i18n="footerLeft" data-design-text-token="mono-sm">
+          BuildBox · رخصة MIT مفتوحة المصدر
+        </span>
+        <div class="flex items-center gap-4">
+          <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noreferrer" class="font-mono text-mono-sm text-outline hover:text-primary transition-colors duration-state-change" data-design-text-token="mono-sm">
+            github.com/mohmaedeslam00116/Buildbox
+          </a>
+          <button id="footer-lang-toggle" type="button" class="min-h-[44px] px-3 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface hover:border-primary">
+            <span id="footer-lang-label" data-design-text-token="mono-sm">EN</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const SIMULATIONS = {
+        debug: {
+          cmd: '$ gradle :app:assembleDebug --no-daemon',
+          logs: [
+            { t: 'muted', text: '[00:00.12] Reading archive compose-app.zip (765 KB)' },
+            { t: 'muted', text: '[00:02.41] Injecting unified keystore -> .buildbox/debug.keystore' },
+            { t: 'muted', text: '[00:04.18] Pushing atomic Git tree (75 blobs) to main' },
+            { t: 'task', text: '[00:38.60] > Task :app:compileDebugKotlin' },
+            { t: 'task', text: '[00:44.12] > Task :app:packageDebug' },
+            { t: 'success', text: '[00:45.00] Artifact ready: app-debug.apk (14.2 MB) · SHA-256 verified' },
+          ],
+        },
+        release: {
+          cmd: '$ gradle :app:assembleRelease --no-daemon',
+          logs: [
+            { t: 'muted', text: '[00:00.10] Reading archive & bumping versionCode (+1)' },
+            { t: 'muted', text: '[00:01.35] Loading keystore from buildbox-signing-key' },
+            { t: 'task', text: '[00:34.80] > Task :app:compileReleaseKotlin' },
+            { t: 'task', text: '[00:41.15] > Task :app:validateSigningRelease' },
+            { t: 'success', text: '[00:47.05] Done. Signed release v2.0.24 live on GitHub Releases.' },
+          ],
+        },
+        pages: {
+          cmd: '$ actions/deploy-pages@v4',
+          logs: [
+            { t: 'muted', text: '[00:00.08] Detecting package.json (React + Vite + Tailwind)' },
+            { t: 'task', text: '[00:14.22] > Task npm install && npm run build' },
+            { t: 'task', text: '[00:21.05] > Task actions/upload-pages-artifact@v3' },
+            { t: 'success', text: '[00:27.40] Deployed -> https://mohmaedeslam00116.github.io/Buildbox/' },
+          ],
+        },
+      };
+
+      let currentMode = 'debug';
+      let currentLang = 'ar';
+      let hasAutoPlayed = false;
+      let simTimer = null;
+
+      const logsContainer = document.getElementById('sim-logs-container');
+      const cmdLine = document.getElementById('sim-cmd-line');
+      const statusChip = document.getElementById('sim-status-chip');
+      const statusIcon = document.getElementById('sim-status-icon');
+      const statusText = document.getElementById('sim-status-text');
+      const progressBar = document.getElementById('sim-progress-bar');
+
+      function renderSimLines(mode, count) {
+        const sim = SIMULATIONS[mode];
+        cmdLine.textContent = sim.cmd;
+        const lines = sim.logs.slice(0, count);
+        progressBar.style.width = Math.round((lines.length / sim.logs.length) * 100) + '%';
+        logsContainer.innerHTML = '';
+        lines.forEach(function (item) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 break-words';
+          if (item.t === 'success') {
+            row.className += ' text-primary';
+            row.innerHTML = '<span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">check_circle</span><span></span>';
+            row.querySelector('span:last-child').textContent = item.text;
+          } else if (item.t === 'task') {
+            row.className += ' text-secondary';
+            row.textContent = item.text;
+          } else {
+            row.className += ' text-outline';
+            row.textContent = item.text;
+          }
+          logsContainer.appendChild(row);
+        });
+      }
+
+      function runSimulation(mode) {
+        if (simTimer) clearInterval(simTimer);
+        currentMode = mode;
+        const sim = SIMULATIONS[mode];
+        let count = 0;
+        progressBar.style.width = '0%';
+        statusChip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-warning shrink-0';
+        statusIcon.textContent = 'pending';
+        statusText.textContent = 'RUNNING';
+
+        document.querySelectorAll('.sim-tab').forEach(function (tab) {
+          const active = tab.getAttribute('data-sim-mode') === mode;
+          tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          tab.className = active
+            ? 'sim-tab min-h-[44px] px-4 rounded-full bg-primary text-on-primary transition-colors duration-state-change'
+            : 'sim-tab min-h-[44px] px-4 rounded-full text-outline hover:text-on-surface transition-colors duration-state-change';
+        });
+
+        renderSimLines(mode, 0);
+        simTimer = setInterval(function () {
+          count += 1;
+          renderSimLines(mode, count);
+          if (count >= sim.logs.length) {
+            clearInterval(simTimer);
+            simTimer = null;
+            statusChip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary shrink-0';
+            statusIcon.textContent = 'verified';
+            statusText.textContent = 'VERIFIED';
+          }
+        }, 300);
+      }
+
+      document.querySelectorAll('.sim-tab').forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          runSimulation(tab.getAttribute('data-sim-mode'));
+        });
+      });
+
+      document.getElementById('sim-replay-btn').addEventListener('click', function () {
+        runSimulation(currentMode);
+      });
+
+      // Auto-play runner once when scrolled into view; fade-up observer
+      const runnerEl = document.getElementById('runner');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              if (entry.target === runnerEl && !hasAutoPlayed) {
+                hasAutoPlayed = true;
+                runSimulation('debug');
+              }
+            }
+          });
+        }, { threshold: 0.15 });
+        document.querySelectorAll('.fade-up').forEach(function (el) { io.observe(el); });
+      } else {
+        document.querySelectorAll('.fade-up').forEach(function (el) { el.classList.add('is-visible'); });
+        runSimulation('debug');
+      }
+      // Show initial state in static render before scroll
+      renderSimLines('debug', SIMULATIONS.debug.logs.length);
+      statusChip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary shrink-0';
+      statusIcon.textContent = 'verified';
+      statusText.textContent = 'VERIFIED';
+
+      // Prompt expander + copy
+      const promptBox = document.getElementById('prompt-code-box');
+      const expandBtn = document.getElementById('prompt-expand-btn');
+      const expandLabel = document.getElementById('prompt-expand-label');
+      const expandIcon = document.getElementById('prompt-expand-icon');
+      let expanded = false;
+
+      expandBtn.addEventListener('click', function () {
+        expanded = !expanded;
+        promptBox.classList.toggle('line-clamp-4', !expanded);
+        expandIcon.textContent = expanded ? 'expand_less' : 'expand_more';
+        expandLabel.textContent = expanded ? (currentLang === 'ar' ? 'عرض أقل' : 'Show less') : (currentLang === 'ar' ? 'عرض المزيد' : 'Show more');
+      });
+
+      const copyBtn = document.getElementById('copy-prompt-btn');
+      const copyIcon = document.getElementById('copy-prompt-icon');
+      const copyLabel = document.getElementById('copy-prompt-label');
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(promptBox.textContent.trim()).catch(function () {});
+        }
+        copyIcon.textContent = 'check';
+        copyLabel.textContent = currentLang === 'ar' ? 'تم النسخ' : 'Copied';
+        setTimeout(function () {
+          copyIcon.textContent = 'content_copy';
+          copyLabel.textContent = currentLang === 'ar' ? 'نسخ البرومبت' : 'Copy Prompt';
+        }, 1800);
+      });
+
+      // FAQ Accordion
+      document.querySelectorAll('.faq-trigger').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const panel = btn.nextElementSibling;
+          const icon = btn.querySelector('.faq-icon');
+          const isOpen = btn.getAttribute('aria-expanded') === 'true';
+          btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+          panel.classList.toggle('hidden', isOpen);
+          icon.textContent = isOpen ? 'expand_more' : 'expand_less';
+        });
+      });
+
+      // EN / AR toggle
+      const EN_DICT = {
+        navStudio: 'Studio', navPipeline: 'Pipeline', navStacks: 'Stacks', navPrompt: 'Prompt',
+        btnDownloadShort: 'Get APK', btnDownloadHero: 'Download Latest APK', btnSource: 'Source on GitHub',
+        heroTitle: 'Compile, sign, and ship from your pocket.',
+        heroSub: 'Upload a project ZIP from your phone to GitHub, and let GitHub Actions build signed Android APKs or deploy GitHub Pages—with no PC.',
+        runnerTitle: 'Live Cloud Runner', runnerSub: 'Watch BuildBox push your code and execute GitHub Actions runners in real time.',
+        simReplay: 'Replay', pipeTitle: 'How every build executes', pipeSub: 'Four connected stages from your phone to a signed APK or live site.',
+        pipe1Title: 'Local Ingestion', pipe1Desc: 'Reads ZIP or HTML files on-device and cleans nested folders.',
+        pipe2Title: 'Atomic Git Push', pipe2Desc: 'Creates blobs, tree, and commit directly via Git Data API.',
+        pipe3Title: 'Cloud Runner', pipe3Desc: 'Runs Gradle, Flutter, or Node.js on Ubuntu GitHub Actions.',
+        pipe4Title: 'Direct Delivery', pipe4Desc: 'Installs signed APKs, publishes Releases, or deploys github.io.',
+        signTitle: 'One signing key, isolated per GitHub account.',
+        signBody: 'Instead of ephemeral runner keys breaking updates, your key stays isolated in your account and never touches public repos, with 1-tap Base64 export for GitHub Secrets.',
+        stacksTitle: 'Supported Stacks', stacksSub: 'Built for native Android apps and modern web projects.',
+        startTitle: 'Get started in 3 steps',
+        start1Title: 'Download the app', start1Desc: 'Install the latest APK on your Android phone and sign in with GitHub.',
+        start2Title: 'Upload your project', start2Desc: 'Pick a ZIP archive or HTML file to trigger the cloud build immediately.',
+        start3Title: 'Receive your APK', start3Desc: 'Install the signed APK directly or open your live GitHub Pages URL.',
+        unknownSourcesNote: 'Note: Android may ask you to enable "Install from unknown sources" on first install.',
+        promptTitle: 'AI Project Prompt', promptSub: 'Paste this into any AI model to generate a build-ready ZIP archive.',
+        copy: 'Copy Prompt', showMore: 'Show more', faqTitle: 'Frequently Asked Questions',
+        faq1Q: 'Is it free?', faq1A: 'Yes, BuildBox is 100% free and open-source under MIT, using your GitHub Actions free minutes.',
+        faq2Q: 'Is my GitHub token safe?', faq2A: 'Your token is encrypted on-device with Android Keystore and communicates directly with the GitHub API.',
+        faq3Q: 'Does it need a PC?', faq3A: 'No. Upload, cloud compilation, signing, and installation all happen from your Android phone.',
+        faq4Q: 'Which projects are supported?', faq4A: 'Android (Kotlin/Compose) and Flutter for APKs, plus React/Vite/Node and Static HTML for GitHub Pages.',
+        ctaTitle: 'Ready to ship your next app from your phone?',
+        footerLeft: 'BuildBox · Open Source under MIT License',
+      };
+      const AR_CACHE = {};
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        AR_CACHE[el.getAttribute('data-i18n')] = el.textContent;
+      });
+
+      function toggleLang() {
+        currentLang = currentLang === 'ar' ? 'en' : 'ar';
+        document.documentElement.lang = currentLang;
+        document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+        document.getElementById('lang-toggle-label').textContent = currentLang === 'ar' ? 'EN' : 'AR';
+        document.getElementById('footer-lang-label').textContent = currentLang === 'ar' ? 'EN' : 'AR';
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          const key = el.getAttribute('data-i18n');
+          el.textContent = currentLang === 'ar' ? AR_CACHE[key] : (EN_DICT[key] || AR_CACHE[key]);
+        });
+      }
+      document.getElementById('lang-toggle').addEventListener('click', toggleLang);
+      document.getElementById('footer-lang-toggle').addEventListener('click', toggleLang);
+
+      // Mobile drawer toggle
+      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+      const mobileDrawer = document.getElementById('mobile-drawer');
+      const mobileMenuIcon = document.getElementById('mobile-menu-icon');
+      if (mobileMenuBtn && mobileDrawer) {
+        mobileMenuBtn.addEventListener('click', function () {
+          const isOpen = !mobileDrawer.classList.contains('hidden');
+          mobileDrawer.classList.toggle('hidden', isOpen);
+          mobileMenuBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+          if (mobileMenuIcon) mobileMenuIcon.textContent = isOpen ? 'menu' : 'close';
+        });
+        document.querySelectorAll('.mobile-nav-link').forEach(function (link) {
+          link.addEventListener('click', function () {
+            mobileDrawer.classList.add('hidden');
+            mobileMenuBtn.setAttribute('aria-expanded', 'false');
+            if (mobileMenuIcon) mobileMenuIcon.textContent = 'menu';
+          });
+        });
+      }
+
+      // Live GitHub Release version & direct APK asset fetch
+      fetch('https://api.github.com/repos/mohmaedeslam00116/Buildbox/releases/latest')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !data.tag_name) return;
+          const verEl = document.getElementById('nav-version-text');
+          if (verEl) verEl.textContent = data.tag_name;
+          const apkAsset = Array.isArray(data.assets)
+            ? data.assets.find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); })
+            : null;
+          const targetUrl = (apkAsset && apkAsset.browser_download_url) || data.html_url;
+          if (targetUrl) {
+            document.querySelectorAll('a[href="https://github.com/mohmaedeslam00116/Buildbox/releases"]').forEach(function (a) {
+              a.href = targetUrl;
+            });
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
+
+
+</body></html>
