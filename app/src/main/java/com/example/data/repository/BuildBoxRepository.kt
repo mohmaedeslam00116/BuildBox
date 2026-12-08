@@ -527,16 +527,23 @@ class BuildBoxRepository(
                 throw IllegalStateException("فشل تحديث الفرع $branch (${updateRefResp.code()})")
             }
 
-            // Also dispatch workflow in case push trigger was skipped
-            delay(1500L)
-            runCatching {
-                gitHubApi.dispatchWorkflow(
-                    authHeader = auth,
-                    owner = owner,
-                    repo = repo,
-                    workflowId = activeWorkflowFileName,
-                    body = WorkflowDispatchRequestDto(ref = branch)
-                )
+            // Only dispatch manually if the push trigger did not already start a run for this commit
+            delay(2500L)
+            val pushStartedRun = runCatching {
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 5)
+                    .body()?.workflowRuns.orEmpty()
+                    .any { it.headSha == newCommitSha }
+            }.getOrDefault(false)
+            if (!pushStartedRun) {
+                runCatching {
+                    gitHubApi.dispatchWorkflow(
+                        authHeader = auth,
+                        owner = owner,
+                        repo = repo,
+                        workflowId = activeWorkflowFileName,
+                        body = WorkflowDispatchRequestDto(ref = branch)
+                    )
+                }
             }
 
             val nextRunNumber = (buildRunDao.observeAll().first().maxOfOrNull { it.runNumber } ?: 0) + 1
@@ -1006,9 +1013,16 @@ class BuildBoxRepository(
                 it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
             }?.substringAfterLast("/") ?: "build.yml"
 
-            delay(1500L)
-            runCatching {
-                gitHubApi.dispatchWorkflow(auth, owner, repo, workflowKey, WorkflowDispatchRequestDto(ref = branch))
+            delay(2500L)
+            val pushStartedRun = runCatching {
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 5)
+                    .body()?.workflowRuns.orEmpty()
+                    .any { it.headSha == newCommitSha }
+            }.getOrDefault(false)
+            if (!pushStartedRun) {
+                runCatching {
+                    gitHubApi.dispatchWorkflow(auth, owner, repo, workflowKey, WorkflowDispatchRequestDto(ref = branch))
+                }
             }
 
             projectDao.upsert(project.copy(updatedAtMillis = System.currentTimeMillis()))
@@ -2221,14 +2235,21 @@ class BuildBoxRepository(
             }
 
             onStepProgress("جاري تشغيل بناء ونشر GitHub Pages...")
-            delay(2000L)
-            gitHubApi.dispatchWorkflow(
-                authHeader = auth,
-                owner = owner,
-                repo = repo,
-                workflowId = "deploy-pages.yml",
-                body = WorkflowDispatchRequestDto(ref = targetBranch)
-            )
+            delay(2500L)
+            val pagesPushStarted = runCatching {
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 5)
+                    .body()?.workflowRuns.orEmpty()
+                    .any { it.headSha == newCommitSha }
+            }.getOrDefault(false)
+            if (!pagesPushStarted) {
+                gitHubApi.dispatchWorkflow(
+                    authHeader = auth,
+                    owner = owner,
+                    repo = repo,
+                    workflowId = "deploy-pages.yml",
+                    body = WorkflowDispatchRequestDto(ref = targetBranch)
+                )
+            }
 
             delay(2000L)
             val runs = runCatching {
