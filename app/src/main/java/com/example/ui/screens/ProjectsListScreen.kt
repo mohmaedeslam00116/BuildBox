@@ -175,7 +175,7 @@ fun ProjectsListScreen(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = repoState.error,
+                                text = repoState.error ?: "تعذّر تحميل المستودعات",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error
                             )
