@@ -164,6 +164,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     val hasCompletedOnboarding: StateFlow<Boolean?> = preferences.hasCompletedOnboarding
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val hasSeenAppGuide: StateFlow<Boolean> = preferences.hasSeenAppGuide
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val isAuthenticated: StateFlow<Boolean?> = preferences.isAuthenticated
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -241,6 +244,10 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     val activeBuildRun: StateFlow<BuildRunEntity?> = combine(buildRuns, _activeBuildRunId) { list, id ->
         list.firstOrNull { it.id == id } ?: list.firstOrNull()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun markAppGuideSeen() {
+        viewModelScope.launch { preferences.setAppGuideSeen() }
+    }
 
     fun completeOnboarding() {
         viewModelScope.launch {

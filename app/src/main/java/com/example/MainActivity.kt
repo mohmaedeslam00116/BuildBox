@@ -35,6 +35,7 @@ import com.example.ui.screens.EmptyErrorStatesScreen
 import com.example.ui.screens.GitHubPagesScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.KeystoreManagerScreen
+import com.example.ui.screens.AppGuideScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.ProjectDetailsScreen
 import com.example.ui.screens.ProjectsListScreen
@@ -48,6 +49,7 @@ import com.example.ui.theme.BuildBoxTheme
 object BuildBoxRoutes {
     const val SPLASH = "splash"
     const val ONBOARDING = "onboarding"
+    const val APP_GUIDE = "app_guide"
     const val CONNECT_GITHUB = "connect_github"
     const val HOME = "home"
     const val PROJECTS = "projects"
@@ -105,6 +107,7 @@ fun BuildBoxApp(
     onOAuthCodeConsumed: () -> Unit = {}
 ) {
     val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
+    val hasSeenAppGuide by viewModel.hasSeenAppGuide.collectAsStateWithLifecycle()
     val isAuthenticated by viewModel.isAuthenticated.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val oauthClientId by viewModel.oauthClientId.collectAsStateWithLifecycle()
@@ -243,12 +246,13 @@ fun BuildBoxApp(
             }
 
             composable(BuildBoxRoutes.CONNECT_GITHUB) {
+                val postLoginDestination = if (hasSeenAppGuide) BuildBoxRoutes.HOME else BuildBoxRoutes.APP_GUIDE
                 ConnectGitHubScreen(
                     authState = authState,
                     savedClientId = oauthClientId,
                     onStartOAuth = { clientId ->
                         viewModel.startOAuthLogin(clientId) {
-                            navController.navigate(BuildBoxRoutes.HOME) {
+                            navController.navigate(postLoginDestination) {
                                 popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
                             }
                         }
@@ -256,19 +260,36 @@ fun BuildBoxApp(
                     onCancelOAuth = { viewModel.cancelOAuthLogin() },
                     onCheckOAuthNow = {
                         viewModel.checkOAuthNow {
-                            navController.navigate(BuildBoxRoutes.HOME) {
+                            navController.navigate(postLoginDestination) {
                                 popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
                             }
                         }
                     },
                     onConnectWithToken = { token ->
                         viewModel.connectWithToken(token) {
-                            navController.navigate(BuildBoxRoutes.HOME) {
+                            navController.navigate(postLoginDestination) {
                                 popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
                             }
                         }
                     },
                     onClearError = { viewModel.clearAuthError() }
+                )
+            }
+
+            composable(BuildBoxRoutes.APP_GUIDE) {
+                val isFirstPostLogin = !hasSeenAppGuide || navController.previousBackStackEntry == null
+                AppGuideScreen(
+                    isPostLoginFlow = isFirstPostLogin,
+                    onFinish = {
+                        viewModel.markAppGuideSeen()
+                        if (isFirstPostLogin) {
+                            navController.navigate(BuildBoxRoutes.HOME) {
+                                popUpTo(BuildBoxRoutes.APP_GUIDE) { inclusive = true }
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    }
                 )
             }
 
@@ -595,7 +616,7 @@ fun BuildBoxApp(
                         navController.navigate(BuildBoxRoutes.EMPTY_ERROR_STATES)
                     },
                     onOpenGuide = {
-                        navController.navigate(BuildBoxRoutes.ONBOARDING)
+                        navController.navigate(BuildBoxRoutes.APP_GUIDE)
                     },
                     onDisconnect = {
                         viewModel.disconnectGitHub {

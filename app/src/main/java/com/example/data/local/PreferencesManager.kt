@@ -19,6 +19,7 @@ class PreferencesManager(private val context: Context) {
     private object Keys {
         val ENCRYPTED_PAT = stringPreferencesKey("encrypted_pat")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val APP_GUIDE_DONE = booleanPreferencesKey("app_guide_done")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val IS_ARABIC_RTL = booleanPreferencesKey("is_arabic_rtl")
         val NOTIFY_FINISHED = booleanPreferencesKey("notify_finished")
@@ -32,6 +33,10 @@ class PreferencesManager(private val context: Context) {
 
     val hasCompletedOnboarding: Flow<Boolean> = context.dataStore.data.map {
         it[Keys.ONBOARDING_DONE] ?: false
+    }
+
+    val hasSeenAppGuide: Flow<Boolean> = context.dataStore.data.map {
+        it[Keys.APP_GUIDE_DONE] ?: false
     }
 
     val tokenFlow: Flow<String?> = context.dataStore.data.map { prefs ->
@@ -128,5 +133,9 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setNotifyFailed(enabled: Boolean) {
         context.dataStore.edit { it[Keys.NOTIFY_FAILED] = enabled }
+    }
+
+    suspend fun setAppGuideSeen() {
+        context.dataStore.edit { it[Keys.APP_GUIDE_DONE] = true }
     }
 }
