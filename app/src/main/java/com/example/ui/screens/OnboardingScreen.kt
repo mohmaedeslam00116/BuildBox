@@ -1,14 +1,12 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,63 +17,104 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.InstallMobile
-import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil.compose.SubcomposeAsyncImage
-import com.example.data.model.BuildBoxAssets
+import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxLogoMark
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.theme.BuildBoxTheme
 import kotlinx.coroutines.launch
 
-private data class OnboardingSlide(
-    val imageUrl: String,
+private data class GuidePage(
+    val stepLabel: String,
     val title: String,
-    val description: String,
-    val buttonLabel: String,
-    val fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector
+    val subtitle: String,
+    val icon: ImageVector,
+    val points: List<String>
 )
 
-private val onboardingSlides = listOf(
-    OnboardingSlide(
-        imageUrl = BuildBoxAssets.ONBOARD_PHONE_BUILD,
-        title = "ابنِ تطبيقاتك من هاتفك مباشرة",
-        description = "ارفع مشاريع Flutter أو Kotlin أو Android من هاتفك وأنشئ مستودعاً خاصاً بك دون الحاجة لحاسوب.",
-        buttonLabel = "التالي",
-        fallbackIcon = Icons.Rounded.PhoneAndroid
+private val guidePages = listOf(
+    GuidePage(
+        stepLabel = "دليل الاستخدام · 1 من 5",
+        title = "مرحباً بك في BuildBox",
+        subtitle = "حوّل مشاريعك إلى تطبيقات أندرويد جاهزة للتثبيت مباشرةً من هاتفك عبر GitHub Actions بدون حاسوب.",
+        icon = Icons.Rounded.RocketLaunch,
+        points = listOf(
+            "يدعم مشاريع الذكاء الاصطناعي (Android / Flutter / غيرها) طالما يحتوي ملف ZIP على مجلد .github/workflows.",
+            "كل عمليات البناء تتم مجاناً على خوادم GitHub السحابية لحسابك.",
+            "واجهة عربية مبسطة تدعم التوقيع الموحّد وإدارة الملفات والتحديثات."
+        )
     ),
-    OnboardingSlide(
-        imageUrl = BuildBoxAssets.ONBOARD_CLOUD_ACTIONS,
-        title = "بناء سحابي مجاني عبر GitHub Actions",
-        description = "ارفع ملف مشروعك المضغوط (ZIP) ليتم رفعه إلى مستودعك وبناؤه على خوادم GitHub السحابية.",
-        buttonLabel = "التالي",
-        fallbackIcon = Icons.Rounded.CloudDone
+    GuidePage(
+        stepLabel = "دليل الاستخدام · 2 من 5",
+        title = "ربط GitHub وبرومبت الذكاء الاصطناعي",
+        subtitle = "ابدأ بتسجيل الدخول بحساب GitHub، ثم انسخ البرومبت الجاهز إذا كنت تصمم تطبيقاً بالذكاء الاصطناعي.",
+        icon = Icons.Rounded.AutoAwesome,
+        points = listOf(
+            "اضغط «تسجيل الدخول عبر GitHub» لمنح التطبيق صلاحية إنشاء المستودعات وتشغيل البناء.",
+            "من الشاشة الرئيسية افتح «برومبت الذكاء الاصطناعي» وانسخه بالعربية أو الإنجليزية.",
+            "أرسل البرومبت لأي ذكاء اصطناعي مع فكرة تطبيقك ليُخرج لك ملف ZIP جاهزاً للبناء."
+        )
     ),
-    OnboardingSlide(
-        imageUrl = BuildBoxAssets.ONBOARD_DOWNLOAD_APK,
-        title = "حمّل وثبّت ملف APK في دقائق",
-        description = "نزّل ملف APK الجاهز وثبّته مباشرة على هاتفك أو شاركه بضغطة زر.",
-        buttonLabel = "ابدأ الآن",
-        fallbackIcon = Icons.Rounded.InstallMobile
+    GuidePage(
+        stepLabel = "دليل الاستخدام · 3 من 5",
+        title = "رفع ملف ZIP واختيار نوع البناء",
+        subtitle = "اختر ملف المشروع المضغوط، حدد اسم المستودع وخصوصيته، واختر بين Debug أو Release.",
+        icon = Icons.Rounded.CloudUpload,
+        points = listOf(
+            "Debug: مثالي للتجربة السريعة والاختبار أثناء التطوير.",
+            "Release: نسخة نهائية أخف حجماً وموقّعة بمفتاح حسابك الموحّد.",
+            "خاص (Private): يحفظ كودك بسريّة ويُفعّل التوقيع الموحّد تلقائياً، وعام (Public) مناسب لنشر التحديثات للجميع."
+        )
+    ),
+    GuidePage(
+        stepLabel = "دليل الاستخدام · 4 من 5",
+        title = "التوقيع الموحّد والتحديث التلقائي",
+        subtitle = "ميزات متكاملة لتحديث تطبيقاتك بسلاسة بدون تعارض في التوقيع أو نسيان رقم الإصدار.",
+        icon = Icons.Rounded.VerifiedUser,
+        points = listOf(
+            "مفتاح التوقيع الموحّد: يُحفظ في مستودع buildbox-signing-key بحسابك لتثبيت التحديثات فوق النسخ القديمة.",
+            "رفع الإصدار (+0.0.1): عند تفعيله يرفع versionCode وversionName تلقائياً قبل كل بناء.",
+            "GitHub Releases: عند تفعيله ينشر الـ APK تلقائياً في Releases المستودع لتحديث التطبيق عن بُعد."
+        )
+    ),
+    GuidePage(
+        stepLabel = "دليل الاستخدام · 5 من 5",
+        title = "إدارة الملفات والتثبيت والسجلات",
+        subtitle = "تحكم كامل في مستودعاتك وملفاتك وتثبيت التطبيقات من شاشة واحدة.",
+        icon = Icons.Rounded.FolderOpen,
+        points = listOf(
+            "تبويب «الملفات»: تصفح المجلدات، عدّل الأكواد في محرر كامل، ارفع ZIP محدّثاً، أو احذف ملفاً/مجلداً/كل الملفات.",
+            "تبويب «البناء»: تابع الخطوات لحظياً، واعرض أو انسخ سجل البناء الكامل عند حدوث أي خطأ.",
+            "التثبيت والصلاحيات: ثبّت الـ APK أو شاركه أو احفظه مع فحص وتفعيل أذونات التثبيت والإشعارات بضغطة زر."
+        )
     )
 )
 
@@ -83,7 +122,7 @@ private val onboardingSlides = listOf(
 fun OnboardingScreen(
     onFinished: () -> Unit
 ) {
-    val pagerState = rememberPagerState(pageCount = { onboardingSlides.size })
+    val pagerState = rememberPagerState(pageCount = { guidePages.size })
     val scope = rememberCoroutineScope()
     val extended = BuildBoxTheme.extended
 
@@ -97,10 +136,11 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 460.dp)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .widthIn(max = 520.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Top bar: brand + skip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -110,10 +150,10 @@ fun OnboardingScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    BuildBoxLogoMark(size = 32.dp, iconSize = 20.dp)
+                    BuildBoxLogoMark(size = 34.dp, iconSize = 20.dp)
                     Text(
-                        text = "BuildBox",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "دليل BuildBox",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -124,124 +164,175 @@ fun OnboardingScreen(
                     Text(
                         text = "تخطي",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
 
+            // Pager
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) { page ->
-                val slide = onboardingSlides[page]
+                val item = guidePages[page]
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 320.dp)
-                            .aspectRatio(1f),
-                        shape = RoundedCornerShape(28.dp),
-                        color = extended.surfaceLow,
-                        border = BorderStroke(1.dp, extended.outlineVariant)
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
-                        SubcomposeAsyncImage(
-                            model = slide.imageUrl,
-                            contentDescription = slide.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                            error = {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = slide.fallbackIcon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(96.dp)
-                                    )
-                                }
-                            }
+                        Text(
+                            text = item.stepLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                         )
                     }
 
-                    Column(
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .size(74.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = slide.title,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(38.dp)
                         )
-                        Text(
-                            text = slide.description,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.widthIn(max = 340.dp)
-                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = item.subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    BuildBoxCard {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            item.points.forEach { point ->
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = extended.semanticSuccess,
+                                        modifier = Modifier
+                                            .padding(top = 2.dp)
+                                            .size(18.dp)
+                                    )
+                                    Text(
+                                        text = point,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
 
+            // Indicators + Navigation Buttons
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    repeat(onboardingSlides.size) { index ->
-                        val active = pagerState.currentPage == index
+                    repeat(guidePages.size) { index ->
+                        val isSelected = pagerState.currentPage == index
+                        val pillWidth by animateDpAsState(
+                            targetValue = if (isSelected) 24.dp else 8.dp,
+                            label = "guide_indicator"
+                        )
                         Box(
                             modifier = Modifier
                                 .height(8.dp)
-                                .width(if (active) 24.dp else 8.dp)
-                                .animateContentSize()
-                                .clip(CircleShape)
+                                .width(pillWidth)
+                                .clip(RoundedCornerShape(999.dp))
                                 .background(
-                                    if (active) MaterialTheme.colorScheme.primary
+                                    if (isSelected) MaterialTheme.colorScheme.primary
                                     else extended.outlineVariant
                                 )
-                                .clickable {
-                                    scope.launch { pagerState.animateScrollToPage(index) }
-                                }
                         )
                     }
                 }
 
-                val currentSlide = onboardingSlides[pagerState.currentPage]
-                PrimaryPillButton(
-                    text = currentSlide.buttonLabel,
-                    trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
-                    onClick = {
-                        if (pagerState.currentPage < onboardingSlides.lastIndex) {
-                            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                        } else {
-                            onFinished()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (pagerState.currentPage > 0) {
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                }
+                            },
+                            modifier = Modifier.height(52.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text("السابق")
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("onboarding_next_button")
-                )
+                    }
+                    val isLast = pagerState.currentPage == guidePages.lastIndex
+                    PrimaryPillButton(
+                        text = if (isLast) "ابدأ الاستخدام الآن" else "التالي",
+                        onClick = {
+                            if (!isLast) {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                }
+                            } else {
+                                onFinished()
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("onboarding_next_button")
+                    )
+                }
             }
         }
     }

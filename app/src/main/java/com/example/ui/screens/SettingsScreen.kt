@@ -27,6 +27,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.example.data.model.GitHubUserProfile
 import com.example.ui.BuildBoxStrings
+import com.example.ui.SelfUpdateUiState
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
@@ -74,6 +80,9 @@ fun SettingsScreen(
     notifyFinished: Boolean,
     notifyFailed: Boolean,
     storageUsedLabel: String,
+    selfUpdateState: SelfUpdateUiState = SelfUpdateUiState(),
+    onCheckSelfUpdate: (String) -> Unit = {},
+    onInstallSelfUpdate: () -> Unit = {},
     strings: BuildBoxStrings,
     onNavigateTab: (BottomTab) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -82,6 +91,7 @@ fun SettingsScreen(
     onSetNotifyFailed: (Boolean) -> Unit,
     onOpenKeystoreManager: () -> Unit,
     onOpenAboutStates: () -> Unit,
+    onOpenGuide: () -> Unit = {},
     onDisconnect: () -> Unit
 ) {
     val extended = BuildBoxTheme.extended
@@ -445,6 +455,98 @@ fun SettingsScreen(
                     }
                 }
 
+                // BuildBox Self-Update via GitHub Releases
+                item {
+                    var updateRepo by remember(selfUpdateState.repoFullName) {
+                        mutableStateOf(selfUpdateState.repoFullName)
+                    }
+                    BuildBoxCard {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "تحديثات BuildBox (GitHub Releases)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "الإصدار الحالي: v${com.example.BuildConfig.VERSION_NAME} (${com.example.BuildConfig.VERSION_CODE})",
+                                style = CodeTypography.CodeSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = updateRepo,
+                                onValueChange = { updateRepo = it },
+                                label = { Text("مستودع التطبيق (owner/repo)") },
+                                singleLine = true,
+                                textStyle = CodeTypography.CodeSmall,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            FilledTonalButton(
+                                onClick = { onCheckSelfUpdate(updateRepo) },
+                                enabled = !selfUpdateState.isChecking && updateRepo.isNotBlank(),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                if (selfUpdateState.isChecking) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("جاري التحقق من الإصدارات...")
+                                } else {
+                                    Text("التحقق من وجود تحديث")
+                                }
+                            }
+                            val info = selfUpdateState.updateInfo
+                            if (info != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (info.isNewerAvailable) MaterialTheme.colorScheme.primaryContainer else extended.surfaceLow
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = if (info.isNewerAvailable) {
+                                                "يتوفر إصدار جديد: ${info.latestTag}"
+                                            } else {
+                                                "أنت على أحدث إصدار (${info.latestTag})"
+                                            },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (info.isNewerAvailable) MaterialTheme.colorScheme.onPrimaryContainer else extended.semanticSuccess
+                                        )
+                                        Text(
+                                            text = "${info.assetName} · ${info.releaseNotes}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Button(
+                                            onClick = onInstallSelfUpdate,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("تنزيل وتثبيت ${info.latestTag}")
+                                        }
+                                    }
+                                }
+                            }
+                            if (selfUpdateState.error != null) {
+                                Text(
+                                    text = selfUpdateState.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Storage, About & Keystore
                 item {
                     BuildBoxCard {
@@ -488,6 +590,27 @@ fun SettingsScreen(
                                     text = storageUsedLabel,
                                     style = CodeTypography.CodeSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.6f))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .clickable(onClick = onOpenGuide)
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "دليل استخدام التطبيق",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.6f))

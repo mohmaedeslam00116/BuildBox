@@ -45,6 +45,8 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
@@ -52,8 +54,23 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -135,6 +152,9 @@ fun ProjectDetailsScreen(
     onCloseFile: () -> Unit,
     onSaveFile: (ProjectEntity, String, String, String, String?) -> Unit,
     onDeleteFile: (ProjectEntity, String, String) -> Unit,
+    onDeleteMultipleFiles: (ProjectEntity, Set<String>) -> Unit = { _, _ -> },
+    onDeleteAllFiles: (ProjectEntity) -> Unit = {},
+    onToggleRepoVisibility: (ProjectEntity, Boolean) -> Unit = { _, _ -> },
     onUploadZipUpdate: (ProjectEntity, Uri) -> Unit
 ) {
     val extended = BuildBoxTheme.extended
@@ -147,6 +167,12 @@ fun ProjectDetailsScreen(
     var newFilePath by remember { mutableStateOf("") }
     var newFileContent by remember { mutableStateOf("") }
     var confirmDeleteFile by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedPaths by remember { mutableStateOf(setOf<String>()) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
+    var confirmToggleVisibility by remember { mutableStateOf(false) }
+    var pendingDeleteBatch by remember { mutableStateOf<Set<String>?>(null) }
+    var pendingDeleteLabel by remember { mutableStateOf("") }
 
     val displayedRun = remember(projectBuilds, activeBuildRun) {
         if (activeBuildRun != null && projectBuilds.any { it.id == activeBuildRun.id }) {
@@ -158,6 +184,8 @@ fun ProjectDetailsScreen(
 
     LaunchedEffect(selectedProject?.id) {
         currentFolder = ""
+        selectionMode = false
+        selectedPaths = emptySet()
         if (selectedProject != null) {
             onSyncRuns(selectedProject)
             onLoadFiles(selectedProject)
@@ -218,11 +246,40 @@ fun ProjectDetailsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = {
-                                onSyncRuns(selectedProject)
-                                onLoadFiles(selectedProject)
-                            }) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "تحديث")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val isCurrentlyPrivate = selectedProject.iconKey == "lock"
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isCurrentlyPrivate) extended.surfaceLow else MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable { confirmToggleVisibility = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isCurrentlyPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = if (isCurrentlyPrivate) "خاص" else "عام",
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = {
+                                    onSyncRuns(selectedProject)
+                                    onLoadFiles(selectedProject)
+                                }) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = "تحديث")
+                                }
                             }
                         }
                     }
@@ -665,11 +722,11 @@ fun ProjectDetailsScreen(
                             }
                         }
                     } else {
-                        // FILES TAB (like reference 1511.jpg)
+                        // FILES TAB (Enhanced: Multi-select, Delete Folder/All, Full-Screen LTR Editor)
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 OutlinedButton(
                                     onClick = {
@@ -678,22 +735,100 @@ fun ProjectDetailsScreen(
                                         showNewFileDialog = true
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("إضافة")
+                                    Text("إضافة", maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = {
                                         zipUpdateLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
                                     },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                                 ) {
-                                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("رفع ZIP")
+                                    Text("رفع ZIP", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        selectionMode = !selectionMode
+                                        if (!selectionMode) selectedPaths = emptySet()
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                    colors = if (selectionMode) ButtonDefaults.outlinedButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                                    ) else ButtonDefaults.outlinedButtonColors()
+                                ) {
+                                    Icon(Icons.Rounded.Checklist, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(if (selectionMode) "إنهاء" else "تحديد", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = { confirmDeleteAll = true },
+                                    enabled = repoFilesState.files.isNotEmpty() && !repoFilesState.isSavingFile,
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+                                ) {
+                                    Icon(Icons.Rounded.DeleteSweep, contentDescription = "حذف الكل", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
+                        if (selectionMode) {
+                            item {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "المحدد: ${selectedPaths.size} ملف",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            val allBlobPaths = repoFilesState.files.filter { it.type == "blob" }.map { it.path }.toSet()
+                                            val allSelected = allBlobPaths.isNotEmpty() && selectedPaths.containsAll(allBlobPaths)
+                                            TextButton(
+                                                onClick = {
+                                                    selectedPaths = if (allSelected) emptySet() else allBlobPaths
+                                                }
+                                            ) {
+                                                Text(if (allSelected) "إلغاء الكل" else "تحديد الكل")
+                                            }
+                                            Button(
+                                                onClick = {
+                                                    pendingDeleteBatch = selectedPaths
+                                                    pendingDeleteLabel = "${selectedPaths.size} ملف محدد"
+                                                },
+                                                enabled = selectedPaths.isNotEmpty() && !repoFilesState.isSavingFile,
+                                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                                shape = RoundedCornerShape(12.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                            ) {
+                                                Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("حذف (${selectedPaths.size})")
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -710,7 +845,7 @@ fun ProjectDetailsScreen(
                             )
                         }
 
-                        // Breadcrumb Navigation (like reference 1511.jpg)
+                        // Breadcrumb Navigation
                         if (repoFilesState.searchQuery.isBlank()) {
                             item {
                                 Row(
@@ -760,19 +895,41 @@ fun ProjectDetailsScreen(
                             }
                         }
 
-                        if (repoFilesState.isLoadingFiles) {
+                        if (repoFilesState.isLoadingFiles || repoFilesState.isSavingFile) {
                             item {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(32.dp),
+                                        .padding(24.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CircularProgressIndicator()
                                 }
                             }
+                        } else if (repoFilesState.files.isEmpty()) {
+                            item {
+                                BuildBoxCard {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "المستودع فارغ حالياً",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "اضغط على "إضافة" لإنشاء ملف أو "رفع ZIP" لرفع مشروع كامل.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         } else if (repoFilesState.searchQuery.isNotBlank()) {
-                            // Flat search results
                             val matched = repoFilesState.files.filter {
                                 it.path.contains(repoFilesState.searchQuery, ignoreCase = true)
                             }
@@ -780,11 +937,23 @@ fun ProjectDetailsScreen(
                                 FileRowCard(
                                     name = item.path,
                                     sizeBytes = item.size,
-                                    onClick = { onOpenFile(selectedProject, item.path) }
+                                    selectionMode = selectionMode,
+                                    isSelected = item.path in selectedPaths,
+                                    onToggleSelect = {
+                                        selectedPaths = if (item.path in selectedPaths) {
+                                            selectedPaths - item.path
+                                        } else {
+                                            selectedPaths + item.path
+                                        }
+                                    },
+                                    onEdit = { onOpenFile(selectedProject, item.path) },
+                                    onDelete = {
+                                        pendingDeleteBatch = setOf(item.path)
+                                        pendingDeleteLabel = item.path
+                                    }
                                 )
                             }
                         } else {
-                            // Folder Browser at currentFolder
                             val prefix = if (currentFolder.isBlank()) "" else "$currentFolder/"
                             val underPrefix = repoFilesState.files.filter { it.path.startsWith(prefix) }
                             val folderCounts = linkedMapOf<String, Int>()
@@ -807,7 +976,27 @@ fun ProjectDetailsScreen(
                             val sortedFiles = directFiles.sortedBy { it.name.lowercase() }
 
                             items(folders, key = { "folder_${it.fullPath}" }) { folder ->
-                                BuildBoxCard(onClick = { currentFolder = folder.fullPath }) {
+                                val folderPrefix = "${folder.fullPath}/"
+                                val folderFilePaths = remember(repoFilesState.files, folderPrefix) {
+                                    repoFilesState.files.filter { it.path.startsWith(folderPrefix) }.map { it.path }.toSet()
+                                }
+                                val isFolderSelected = folderFilePaths.isNotEmpty() && selectedPaths.containsAll(folderFilePaths)
+                                var showFolderMenu by remember { mutableStateOf(false) }
+
+                                BuildBoxCard(
+                                    selected = selectionMode && isFolderSelected,
+                                    onClick = {
+                                        if (selectionMode) {
+                                            selectedPaths = if (isFolderSelected) {
+                                                selectedPaths - folderFilePaths
+                                            } else {
+                                                selectedPaths + folderFilePaths
+                                            }
+                                        } else {
+                                            currentFolder = folder.fullPath
+                                        }
+                                    }
+                                ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -816,15 +1005,29 @@ fun ProjectDetailsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(
+                                            modifier = Modifier.weight(1f),
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Folder,
-                                                contentDescription = null,
-                                                tint = Color(0xFFFFB300),
-                                                modifier = Modifier.size(24.dp)
-                                            )
+                                            if (selectionMode) {
+                                                Checkbox(
+                                                    checked = isFolderSelected,
+                                                    onCheckedChange = { checked ->
+                                                        selectedPaths = if (checked) {
+                                                            selectedPaths + folderFilePaths
+                                                        } else {
+                                                            selectedPaths - folderFilePaths
+                                                        }
+                                                    }
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Folder,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFFFFB300),
+                                                    modifier = Modifier.size(24.dp)
+                                                )
+                                            }
                                             Column {
                                                 Text(
                                                     text = folder.name,
@@ -839,11 +1042,39 @@ fun ProjectDetailsScreen(
                                                 )
                                             }
                                         }
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        if (!selectionMode) {
+                                            Box {
+                                                IconButton(onClick = { showFolderMenu = true }) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.MoreVert,
+                                                        contentDescription = "خيارات المجلد",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                DropdownMenu(
+                                                    expanded = showFolderMenu,
+                                                    onDismissRequest = { showFolderMenu = false }
+                                                ) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("فتح المجلد") },
+                                                        leadingIcon = { Icon(Icons.Rounded.Folder, contentDescription = null) },
+                                                        onClick = {
+                                                            showFolderMenu = false
+                                                            currentFolder = folder.fullPath
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("حذف المجلد (${folder.childCount} ملف)", color = MaterialTheme.colorScheme.error) },
+                                                        leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                                        onClick = {
+                                                            showFolderMenu = false
+                                                            pendingDeleteBatch = folderFilePaths
+                                                            pendingDeleteLabel = "مجلد ${folder.name} (${folder.childCount} ملف)"
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -852,7 +1083,20 @@ fun ProjectDetailsScreen(
                                 FileRowCard(
                                     name = fileEntry.name,
                                     sizeBytes = fileEntry.dto.size,
-                                    onClick = { onOpenFile(selectedProject, fileEntry.dto.path) }
+                                    selectionMode = selectionMode,
+                                    isSelected = fileEntry.dto.path in selectedPaths,
+                                    onToggleSelect = {
+                                        selectedPaths = if (fileEntry.dto.path in selectedPaths) {
+                                            selectedPaths - fileEntry.dto.path
+                                        } else {
+                                            selectedPaths + fileEntry.dto.path
+                                        }
+                                    },
+                                    onEdit = { onOpenFile(selectedProject, fileEntry.dto.path) },
+                                    onDelete = {
+                                        pendingDeleteBatch = setOf(fileEntry.dto.path)
+                                        pendingDeleteLabel = fileEntry.dto.path
+                                    }
                                 )
                             }
                         }
@@ -876,15 +1120,17 @@ fun ProjectDetailsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
-                        value = newFileContent,
-                        onValueChange = { newFileContent = it },
-                        label = { Text("محتوى الملف") },
-                        textStyle = CodeTypography.CodeSmall,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 160.dp, max = 280.dp)
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        OutlinedTextField(
+                            value = newFileContent,
+                            onValueChange = { newFileContent = it },
+                            label = { Text("محتوى الملف") },
+                            textStyle = CodeTypography.CodeSmall,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 160.dp, max = 280.dp)
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -904,99 +1150,282 @@ fun ProjectDetailsScreen(
         )
     }
 
-    // File Viewer & Editor Sheet
+    // Full-Screen Spacious Code Editor Dialog
     val openedPath = repoFilesState.openedFilePath
     if (openedPath != null && selectedProject != null) {
         var editedText by remember(openedPath, repoFilesState.openedFileContent) {
             mutableStateOf(repoFilesState.openedFileContent)
         }
         var commitMsg by remember(openedPath) { mutableStateOf("update: $openedPath") }
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val isModified = editedText != repoFilesState.openedFileContent
+        val lineCount = remember(editedText) { if (editedText.isEmpty()) 0 else editedText.count { it == '\n' } + 1 }
 
-        ModalBottomSheet(onDismissRequest = onCloseFile, sheetState = sheetState) {
-            Column(
+        Dialog(
+            onDismissRequest = onCloseFile,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .imePadding(),
+                color = MaterialTheme.colorScheme.background
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = openedPath,
-                        style = CodeTypography.CodeMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (repoFilesState.openedFileSha != null) {
-                        IconButton(onClick = { confirmDeleteFile = true }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "حذف الملف", tint = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-                if (repoFilesState.isLoadingFileContent) {
-                    Box(modifier = Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                } else {
-                    OutlinedTextField(
-                        value = editedText,
-                        onValueChange = { editedText = it },
-                        textStyle = CodeTypography.CodeSmall,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 380.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    OutlinedTextField(
-                        value = commitMsg,
-                        onValueChange = { commitMsg = it },
-                        label = { Text("رسالة التعديل") },
-                        singleLine = true,
+                    // Top Editor Header
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
-                    )
-                    Button(
-                        onClick = {
-                            onSaveFile(selectedProject, openedPath, editedText, commitMsg, repoFilesState.openedFileSha)
-                        },
-                        enabled = !repoFilesState.isSavingFile,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (repoFilesState.isSavingFile) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                        } else {
-                            Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
+                        IconButton(onClick = onCloseFile) {
+                            Icon(Icons.Rounded.Close, contentDescription = "إغلاق")
                         }
-                        Text("حفظ ورفع التعديل")
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = openedPath,
+                                    style = CodeTypography.CodeMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                if (isModified) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Text(
+                                            text = "معدّل",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "$lineCount سطر · ${editedText.length} حرف",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (repoFilesState.openedFileSha != null) {
+                            IconButton(onClick = { confirmDeleteFile = true }) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "حذف الملف", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+
+                    // Quick Editor Tools Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(editedText))
+                                Toast.makeText(context, "تم نسخ محتوى الملف", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("نسخ الكل")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val clip = clipboard.getText()?.text
+                                if (!clip.isNullOrEmpty()) {
+                                    editedText = clip
+                                    Toast.makeText(context, "تم لصق واستبدال المحتوى", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "الحافظة فارغة", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("لصق واستبدال")
+                        }
+                        if (isModified) {
+                            OutlinedButton(
+                                onClick = { editedText = repoFilesState.openedFileContent },
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("تراجع")
+                            }
+                        }
+                    }
+
+                    if (repoFilesState.isLoadingFileContent) {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        // LTR Code Editor filling available height
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            OutlinedTextField(
+                                value = editedText,
+                                onValueChange = { editedText = it },
+                                textStyle = CodeTypography.CodeSmall,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = commitMsg,
+                            onValueChange = { commitMsg = it },
+                            label = { Text("رسالة التعديل") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+
+                        Button(
+                            onClick = {
+                                onSaveFile(selectedProject, openedPath, editedText, commitMsg, repoFilesState.openedFileSha)
+                            },
+                            enabled = !repoFilesState.isSavingFile,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            if (repoFilesState.isSavingFile) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            } else {
+                                Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text("حفظ ورفع التعديل")
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
 
+    // Confirm Single File Delete (from Editor)
     if (confirmDeleteFile && openedPath != null && selectedProject != null && repoFilesState.openedFileSha != null) {
         AlertDialog(
             onDismissRequest = { confirmDeleteFile = false },
             title = { Text("تأكيد حذف الملف") },
             text = { Text("هل أنت متأكد من حذف $openedPath من المستودع؟") },
             confirmButton = {
-                Button(onClick = {
-                    confirmDeleteFile = false
-                    onDeleteFile(selectedProject, openedPath, repoFilesState.openedFileSha)
-                }) { Text("حذف") }
+                Button(
+                    onClick = {
+                        confirmDeleteFile = false
+                        onDeleteFile(selectedProject, openedPath, repoFilesState.openedFileSha)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("حذف") }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteFile = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // Confirm Batch / Folder Delete
+    val batchToDelete = pendingDeleteBatch
+    if (batchToDelete != null && selectedProject != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteBatch = null },
+            title = { Text("تأكيد الحذف") },
+            text = { Text("هل أنت متأكد من حذف $pendingDeleteLabel؟ سيتم الحذف من الفرع ${selectedProject.branch} في التزام واحد.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val targets = batchToDelete
+                        pendingDeleteBatch = null
+                        selectionMode = false
+                        selectedPaths = emptySet()
+                        onDeleteMultipleFiles(selectedProject, targets)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("حذف نهائياً") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteBatch = null }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // Confirm Toggle Repo Visibility
+    if (confirmToggleVisibility && selectedProject != null) {
+        val isCurrentlyPrivate = selectedProject.iconKey == "lock"
+        val makePrivate = !isCurrentlyPrivate
+        AlertDialog(
+            onDismissRequest = { confirmToggleVisibility = false },
+            title = { Text(if (makePrivate) "تحويل المستودع إلى خاص" else "تحويل المستودع إلى عام") },
+            text = {
+                Text(
+                    if (makePrivate) {
+                        "سيصبح المستودع ${selectedProject.name} خاصاً ومقتصراً على حسابك."
+                    } else {
+                        "سيصبح المستودع ${selectedProject.name} عاماً ومرئياً للجميع على GitHub."
+                    }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmToggleVisibility = false
+                        onToggleRepoVisibility(selectedProject, makePrivate)
+                    }
+                ) { Text(if (makePrivate) "تحويل إلى خاص" else "تحويل إلى عام") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmToggleVisibility = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    // Confirm Delete All Files (Clear Repo)
+    if (confirmDeleteAll && selectedProject != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteAll = false },
+            title = { Text("تفريغ المستودع بالكامل") },
+            text = {
+                Text("سيتم حذف جميع الملفات (${repoFilesState.files.size} ملف) من الفرع ${selectedProject.branch} في التزام واحد مع إبقاء المستودع جاهزاً لرفع ملف ZIP جديد. هل تريد المتابعة؟")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDeleteAll = false
+                        selectionMode = false
+                        selectedPaths = emptySet()
+                        currentFolder = ""
+                        onDeleteAllFiles(selectedProject)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("حذف الكل") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteAll = false }) { Text("إلغاء") }
             }
         )
     }
@@ -1006,24 +1435,40 @@ fun ProjectDetailsScreen(
 private fun FileRowCard(
     name: String,
     sizeBytes: Long?,
-    onClick: () -> Unit
+    selectionMode: Boolean,
+    isSelected: Boolean,
+    onToggleSelect: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
-    BuildBoxCard(onClick = onClick) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    BuildBoxCard(
+        selected = selectionMode && isSelected,
+        onClick = { if (selectionMode) onToggleSelect() else onEdit() }
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val isCode = name.endsWith(".kt") || name.endsWith(".dart") || name.endsWith(".yml") ||
-                name.endsWith(".yaml") || name.endsWith(".kts") || name.endsWith(".xml")
-            Icon(
-                imageVector = if (isCode) Icons.Rounded.Code else Icons.Rounded.Description,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onToggleSelect() }
+                )
+            } else {
+                val isCode = name.endsWith(".kt") || name.endsWith(".dart") || name.endsWith(".yml") ||
+                    name.endsWith(".yaml") || name.endsWith(".kts") || name.endsWith(".xml")
+                Icon(
+                    imageVector = if (isCode) Icons.Rounded.Code else Icons.Rounded.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = name,
@@ -1039,6 +1484,38 @@ private fun FileRowCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+            if (!selectionMode) {
+                Box {
+                    IconButton(onClick = { showMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "خيارات الملف",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("تعديل الملف") },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onEdit()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("حذف الملف", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                showMenu = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
             }
         }

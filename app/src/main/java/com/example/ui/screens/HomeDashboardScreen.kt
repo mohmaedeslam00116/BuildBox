@@ -55,7 +55,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
+import com.example.data.model.BuildOutputType
 import com.example.data.model.GitHubUserProfile
 import com.example.ui.BuildBoxStrings
 import com.example.ui.NewProjectUploadUiState
@@ -162,7 +165,7 @@ fun HomeDashboardScreen(
     onOpenSettings: () -> Unit,
     onDisconnect: () -> Unit,
     onPickZipUri: (Uri) -> Unit,
-    onCreateRepoAndBuild: (repoName: String, isPrivate: Boolean) -> Unit
+    onCreateRepoAndBuild: (repoName: String, isPrivate: Boolean, buildType: BuildOutputType, enableGitHubReleases: Boolean, autoBumpVersion: Boolean) -> Unit
 ) {
     val extended = BuildBoxTheme.extended
     val clipboard = LocalClipboardManager.current
@@ -172,6 +175,9 @@ fun HomeDashboardScreen(
     var promptLangTab by remember { mutableIntStateOf(0) }
     var repoName by remember { mutableStateOf("") }
     var isPrivate by remember { mutableStateOf(true) }
+    var selectedBuildType by remember { mutableStateOf(BuildOutputType.DEBUG_APK) }
+    var enableGitHubReleases by remember { mutableStateOf(false) }
+    var autoBumpVersion by remember { mutableStateOf(false) }
 
     LaunchedEffect(uploadState.zipInfo) {
         uploadState.zipInfo?.let { info ->
@@ -512,6 +518,35 @@ fun HomeDashboardScreen(
                                 )
                             }
                             Text(
+                                text = "نوع البناء",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = selectedBuildType == BuildOutputType.DEBUG_APK,
+                                    onClick = { selectedBuildType = BuildOutputType.DEBUG_APK },
+                                    label = { Text("Debug (تجريبي)") },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilterChip(
+                                    selected = selectedBuildType == BuildOutputType.RELEASE_APK,
+                                    onClick = { selectedBuildType = BuildOutputType.RELEASE_APK },
+                                    label = { Text("Release (نهائي)") },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (selectedBuildType == BuildOutputType.RELEASE_APK && !isPrivate) {
+                                Text(
+                                    text = "تنبيه: لبناء Release موقّع بمفتاح حسابك الموحّد تلقائياً، يُفضّل أن يكون المستودع خاصاً.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = extended.semanticWarning
+                                )
+                            }
+                            Text(
                                 text = if (isPrivate) {
                                     "✓ سيُوقّع تلقائياً بمفتاح حسابك الموحّد لتثبيت التحديثات بسلاسة."
                                 } else {
@@ -520,6 +555,80 @@ fun HomeDashboardScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isPrivate) extended.semanticSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "نشر التحديثات عبر GitHub Releases",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "ينشر كل APK ناجح في Releases المستودع لتحديث التطبيق عن بُعد",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = enableGitHubReleases,
+                                    onCheckedChange = { enableGitHubReleases = it }
+                                )
+                            }
+                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "رفع الإصدار تلقائياً قبل البناء (+0.0.1)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "يرفع versionCode بـ 1 وversionName بـ 0.0.1 قبل كل بناء",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = autoBumpVersion,
+                                    onCheckedChange = { autoBumpVersion = it }
+                                )
+                            }
+                            if (enableGitHubReleases) {
+                                val ownerName = userProfile?.login?.ifBlank { "username" } ?: "username"
+                                val cleanName = repoName.trim().ifBlank { "my-app" }
+                                val apiUrl = "https://api.github.com/repos/$ownerName/$cleanName/releases/latest"
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (isPrivate) {
+                                        Text(
+                                            text = "تنبيه: إذا أردت أن يفحص التطبيق التحديثات بدون تسجيل دخول، اجعل المستودع "عام".",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = extended.semanticWarning
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(apiUrl))
+                                            Toast.makeText(context, "تم نسخ رابط التحديثات (API)", Toast.LENGTH_SHORT).show()
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("نسخ رابط التحديثات عن بُعد (Releases API)")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -578,7 +687,7 @@ fun HomeDashboardScreen(
                         text = if (uploadState.isUploading) "جاري الرفع..." else "رفع",
                         leadingIcon = Icons.Rounded.CloudUpload,
                         enabled = uploadState.zipInfo != null && repoName.isNotBlank() && !uploadState.isUploading && !uploadState.isInspecting,
-                        onClick = { onCreateRepoAndBuild(repoName, isPrivate) },
+                        onClick = { onCreateRepoAndBuild(repoName, isPrivate, selectedBuildType, enableGitHubReleases, autoBumpVersion) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

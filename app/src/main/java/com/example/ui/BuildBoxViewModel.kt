@@ -116,6 +116,13 @@ data class RepoFilesUiState(
     val error: String? = null
 )
 
+data class SelfUpdateUiState(
+    val repoFullName: String = "mohmaedeslam00116/bynBuild-BuildBox",
+    val isChecking: Boolean = false,
+    val updateInfo: com.example.data.repository.AppUpdateInfo? = null,
+    val error: String? = null
+)
+
 data class ApkInstallUiState(
     val isOpen: Boolean = false,
     val buildRun: BuildRunEntity? = null,
@@ -198,6 +205,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
 
     private val _activeBuildRunId = MutableStateFlow<String?>(null)
     val activeBuildRunId: StateFlow<String?> = _activeBuildRunId.asStateFlow()
+
+    private val _selfUpdateState = MutableStateFlow(SelfUpdateUiState())
+    val selfUpdateState: StateFlow<SelfUpdateUiState> = _selfUpdateState.asStateFlow()
 
     private val _apkInstallState = MutableStateFlow(ApkInstallUiState())
     val apkInstallState: StateFlow<ApkInstallUiState> = _apkInstallState.asStateFlow()
@@ -677,6 +687,30 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun toggleRepoVisibility(repoFullName: String, makePrivate: Boolean) {
+        viewModelScope.launch {
+            val res = repository.updateRepoVisibility(repoFullName, makePrivate)
+            res.fold(
+                onSuccess = { actualPrivate ->
+                    _repoPickerState.update { state ->
+                        state.copy(
+                            repos = state.repos.map { repo ->
+                                if (repo.fullName.equals(repoFullName, ignoreCase = true)) {
+                                    repo.copy(isPrivate = actualPrivate)
+                                } else repo
+                            }
+                        )
+                    }
+                    val msg = if (actualPrivate) "تم تحويل $repoFullName إلى خاص" else "تم تحويل $repoFullName إلى عام"
+                    Toast.makeText(getApplication(), msg, Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { err ->
+                    _actionError.value = err.message ?: "تعذّر تغيير خصوصية المستودع."
+                }
+            )
+        }
+    }
+
     fun syncProjectRuns(project: ProjectEntity) {
         viewModelScope.launch {
             repository.syncRepoRunsFromGitHub(project)
@@ -760,6 +794,41 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun deleteMultipleFiles(project: ProjectEntity, paths: Set<String>) {
+        if (paths.isEmpty()) return
+        viewModelScope.launch {
+            _repoFilesState.update { it.copy(isSavingFile = true, error = null) }
+            val res = repository.deleteMultipleRepoPaths(project.repoFullName, project.branch, paths)
+            res.fold(
+                onSuccess = { count ->
+                    _repoFilesState.update { it.copy(isSavingFile = false, openedFilePath = null) }
+                    loadProjectFiles(project)
+                    Toast.makeText(getApplication(), "تم حذف $count ملف بنجاح", Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { err ->
+                    _repoFilesState.update { it.copy(isSavingFile = false, error = err.message ?: "فشل حذف الملفات المحددة") }
+                }
+            )
+        }
+    }
+
+    fun deleteAllFiles(project: ProjectEntity) {
+        viewModelScope.launch {
+            _repoFilesState.update { it.copy(isSavingFile = true, error = null) }
+            val res = repository.deleteAllRepoFiles(project.repoFullName, project.branch)
+            res.fold(
+                onSuccess = { count ->
+                    _repoFilesState.update { it.copy(isSavingFile = false, openedFilePath = null) }
+                    loadProjectFiles(project)
+                    Toast.makeText(getApplication(), "تم تفريغ المستودع (حذف $count ملف)", Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { err ->
+                    _repoFilesState.update { it.copy(isSavingFile = false, error = err.message ?: "فشل تفريغ المستودع") }
+                }
+            )
+        }
+    }
+
     fun deleteRepoFile(project: ProjectEntity, path: String, sha: String) {
         viewModelScope.launch {
             _repoFilesState.update { it.copy(isSavingFile = true, error = null) }
@@ -777,10 +846,16 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun uploadZipUpdateForProject(project: ProjectEntity, zipUri: Uri, onStarted: (BuildRunEntity) -> Unit) {
+    fun uploadZipUpdateForProject(
+        project: ProjectEntity,
+        zipUri: Uri,
+        enableGitHubReleases: Boolean = false,
+        autoBumpVersion: Boolean = false,
+        onStarted: (BuildRunEntity) -> Unit
+    ) {
         viewModelScope.launch {
             _repoFilesState.update { it.copy(isUpdatingZip = true, zipProgress = "جاري تحضير التحديث...", error = null) }
-            val res = repository.updateExistingRepoFromZip(project, zipUri) { msg ->
+            val res = repository.updateExistingRepoFromZip(project, zipUri, enableGitHubReleases = enableGitHubReleases) { msg ->
                 _repoFilesState.update { it.copy(zipProgress = msg) }
             }
             res.fold(
@@ -864,6 +939,73 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             ctx.startActivity(Intent.createChooser(intent, "تصدير ${keystore.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
             Toast.makeText(ctx, "تعذّر تصدير ${keystore.fileName}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun checkForSelfUpdate(repoFullName: String) {
+        viewModelScope.launch {
+            _selfUpdateState.update { it.copy(repoFullName = repoFullName, isChecking = true, error = null) }
+            val res = repository.checkBuildBoxSelfUpdate(repoFullName)
+            res.fold(
+                onSuccess = { info ->
+                    _selfUpdateState.update { it.copy(isChecking = false, updateInfo = info, error = null) }
+                },
+                onFailure = { err ->
+                    _selfUpdateState.update {
+                        it.copy(isChecking = false, updateInfo = null, error = err.message ?: "تعذّر التحقق من التحديثات")
+                    }
+                }
+            )
+        }
+    }
+
+    fun installSelfUpdateFromRelease() {
+        val info = _selfUpdateState.value.updateInfo ?: return
+        val dummyRun = BuildRunEntity(
+            id = "self-update-${info.latestTag}",
+            projectId = "self-update",
+            projectName = "BuildBox",
+            repoFullName = _selfUpdateState.value.repoFullName,
+            branch = "main",
+            commitSha = info.latestTag,
+            runNumber = 0,
+            status = BuildStatus.SUCCESS,
+            buildType = BuildOutputType.DEBUG_APK,
+            versionName = info.latestTag,
+            versionCode = 0,
+            durationSeconds = 0,
+            artifactName = info.assetName,
+            artifactSizeMb = String.format(java.util.Locale.US, "%.1f MB", (info.assetSizeBytes / (1024.0 * 1024.0)).coerceAtLeast(0.1)),
+            artifactDownloadUrl = info.assetApiUrl,
+            logsText = "",
+            startedAtMillis = System.currentTimeMillis()
+        )
+        _apkInstallState.value = ApkInstallUiState(
+            isOpen = true,
+            buildRun = dummyRun,
+            isDownloading = true,
+            hasInstallPermission = hasInstallPackagesPermission(),
+            hasNotificationPermission = hasNotificationsPermission()
+        )
+        viewModelScope.launch {
+            val res = repository.downloadReleaseApkAsset(info.assetApiUrl, info.assetName) { downloaded, total ->
+                val progress = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                _apkInstallState.update {
+                    it.copy(downloadedBytes = downloaded, totalBytes = total, downloadProgress = progress)
+                }
+            }
+            res.fold(
+                onSuccess = { file ->
+                    _apkInstallState.update {
+                        it.copy(isDownloading = false, downloadProgress = 1f, downloadedFile = file, error = null)
+                    }
+                },
+                onFailure = { err ->
+                    _apkInstallState.update {
+                        it.copy(isDownloading = false, error = err.message ?: "فشل تنزيل التحديث")
+                    }
+                }
+            )
         }
     }
 

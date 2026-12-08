@@ -53,6 +53,11 @@ data class CreateRepoRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class UpdateRepoVisibilityRequestDto(
+    val private: Boolean
+)
+
+@JsonClass(generateAdapter = true)
 data class GitHubRepoDto(
     val name: String,
     @Json(name = "full_name") val fullName: String,
@@ -229,6 +234,24 @@ data class ArtifactsResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class GitHubReleaseAssetDto(
+    val id: Long,
+    val name: String,
+    val size: Long = 0L,
+    val url: String = "",
+    @Json(name = "browser_download_url") val browserDownloadUrl: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class GitHubReleaseDto(
+    @Json(name = "tag_name") val tagName: String = "",
+    val name: String? = null,
+    val body: String? = null,
+    @Json(name = "published_at") val publishedAt: String? = null,
+    val assets: List<GitHubReleaseAssetDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
 data class ArtifactDto(
     val id: Long,
     val name: String,
@@ -295,6 +318,14 @@ interface GitHubApiService {
         @Header("Authorization") authHeader: String,
         @Path("owner") owner: String,
         @Path("repo") repo: String
+    ): Response<GitHubRepoDto>
+
+    @PATCH("repos/{owner}/{repo}")
+    suspend fun updateRepositoryVisibility(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: UpdateRepoVisibilityRequestDto
     ): Response<GitHubRepoDto>
 
     @POST("user/repos")
@@ -434,6 +465,13 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Path("run_id") runId: Long
     ): Response<ArtifactsResponseDto>
+
+    @GET("repos/{owner}/{repo}/releases/latest")
+    suspend fun getLatestRelease(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubReleaseDto>
 
     @POST("repos/{owner}/{repo}/actions/runs/{run_id}/cancel")
     suspend fun cancelWorkflowRun(

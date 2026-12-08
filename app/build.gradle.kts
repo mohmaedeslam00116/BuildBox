@@ -15,9 +15,9 @@ android {
     versionCode = 2
     versionName = "2.0.0"
 
-    val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID")?.takeIf { it.isNotBlank() } ?: "Ov23linIsYS4m3SMgqCa"
+    val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID")?.takeIf { it.isNotBlank() } ?: ""
     buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
-    val oauthClientSecret = System.getenv("GITHUB_OAUTH_CLIENT_SECRET")?.takeIf { it.isNotBlank() } ?: "bf47224cd0c2dc39e20401c36323c095e3e653df"
+    val oauthClientSecret = System.getenv("GITHUB_OAUTH_CLIENT_SECRET")?.takeIf { it.isNotBlank() } ?: ""
     buildConfigField("String", "GITHUB_OAUTH_CLIENT_SECRET", "\"$oauthClientSecret\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

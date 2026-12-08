@@ -47,6 +47,15 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
+data class AppUpdateInfo(
+    val latestTag: String,
+    val releaseNotes: String,
+    val assetName: String,
+    val assetSizeBytes: Long,
+    val assetApiUrl: String,
+    val isNewerAvailable: Boolean
+)
+
 class BuildBoxRepository(
     private val context: Context,
     private val database: BuildBoxDatabase,
@@ -430,8 +439,27 @@ class BuildBoxRepository(
                     filesToUpload[".buildbox/debug.keystore"] = ksFile.readBytes()
                     val origYaml = filesToUpload[existingWorkflowKey]?.toString(Charsets.UTF_8)
                     if (origYaml != null) {
-                        filesToUpload[existingWorkflowKey] = injectUnifiedSigningStep(origYaml).toByteArray(Charsets.UTF_8)
+                        var patched = injectUnifiedSigningStep(origYaml)
+                        if (buildType == BuildOutputType.RELEASE_APK) {
+                            patched = injectReleaseBuildMode(patched)
+                        }
+                        if (autoBumpVersion) {
+                            patched = injectAutoVersionBumpStep(patched)
+                        }
+                        if (enableGitHubReleases) {
+                            patched = injectGitHubReleaseStep(patched)
+                        }
+                        filesToUpload[existingWorkflowKey] = patched.toByteArray(Charsets.UTF_8)
                     }
+                }
+            } else if (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK) {
+                val origYaml = filesToUpload[existingWorkflowKey]?.toString(Charsets.UTF_8)
+                if (origYaml != null) {
+                    var patched = origYaml
+                    if (buildType == BuildOutputType.RELEASE_APK) patched = injectReleaseBuildMode(patched)
+                    if (autoBumpVersion) patched = injectAutoVersionBumpStep(patched)
+                    if (enableGitHubReleases) patched = injectGitHubReleaseStep(patched)
+                    filesToUpload[existingWorkflowKey] = patched.toByteArray(Charsets.UTF_8)
                 }
             }
 
@@ -736,9 +764,142 @@ class BuildBoxRepository(
         }
     }
 
+    suspend fun deleteMultipleRepoPaths(
+        repoFullName: String,
+        branch: String,
+        pathsToDelete: Set<String>
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        if (pathsToDelete.isEmpty()) return@withContext Result.success(0)
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        val owner = parts[0]
+        val repo = parts[1]
+        val auth = "Bearer $token"
+
+        runCatching {
+            val refResp = gitHubApi.getBranchRef(auth, owner, repo, branch)
+            val headCommitSha = refResp.body()?.obj?.sha
+                ?: throw IllegalStateException("تعذّر الوصول إلى الفرع $branch")
+            val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
+                ?: throw IllegalStateException("تعذّر قراءة شجرة الملفات الحالية")
+
+            val treeResp = gitHubApi.getGitTreeRecursive(auth, owner, repo, baseTreeSha, recursive = 1)
+            val allBlobs = treeResp.body()?.tree?.filter { it.type == "blob" } ?: emptyList()
+
+            val remaining = allBlobs
+                .filter { it.path !in pathsToDelete }
+                .map {
+                    GitTreeEntryDto(
+                        path = it.path,
+                        mode = it.mode.ifBlank { "100644" },
+                        type = "blob",
+                        sha = it.sha
+                    )
+                }.toMutableList()
+
+            val deletedCount = (allBlobs.size - remaining.size).coerceAtLeast(pathsToDelete.size)
+
+            if (remaining.isEmpty()) {
+                val keepBlob = gitHubApi.createBlob(
+                    auth, owner, repo,
+                    CreateBlobRequestDto(content = "", encoding = "utf-8")
+                ).body()?.sha ?: throw IllegalStateException("تعذّر تفريغ المستودع")
+                remaining.add(GitTreeEntryDto(path = ".gitkeep", mode = "100644", type = "blob", sha = keepBlob))
+            }
+
+            val newTreeSha = gitHubApi.createTree(
+                auth, owner, repo,
+                CreateTreeRequestDto(baseTree = null, tree = remaining)
+            ).body()?.sha ?: throw IllegalStateException("فشل إنشاء شجرة الحذف")
+
+            val commitMsg = if (deletedCount == allBlobs.size) {
+                "chore: clear all repository files via BuildBox"
+            } else {
+                "chore: delete $deletedCount file(s) via BuildBox"
+            }
+
+            val newCommitSha = gitHubApi.createCommit(
+                auth, owner, repo,
+                CreateCommitRequestDto(
+                    message = commitMsg,
+                    tree = newTreeSha,
+                    parents = listOf(headCommitSha)
+                )
+            ).body()?.sha ?: throw IllegalStateException("فشل إنشاء التعديل")
+
+            val updateResp = gitHubApi.updateBranchRef(
+                auth, owner, repo, branch,
+                UpdateRefRequestDto(sha = newCommitSha, force = true)
+            )
+            if (!updateResp.isSuccessful) {
+                throw IllegalStateException("فشل تحديث الفرع (${updateResp.code()})")
+            }
+            deletedCount
+        }
+    }
+
+    suspend fun deleteAllRepoFiles(
+        repoFullName: String,
+        branch: String
+    ): Result<Int> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        val owner = parts[0]
+        val repo = parts[1]
+        val auth = "Bearer $token"
+
+        runCatching {
+            val refResp = gitHubApi.getBranchRef(auth, owner, repo, branch)
+            val headCommitSha = refResp.body()?.obj?.sha
+                ?: throw IllegalStateException("تعذّر الوصول إلى الفرع $branch")
+            val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
+                ?: throw IllegalStateException("تعذّر قراءة شجرة الملفات الحالية")
+            val treeResp = gitHubApi.getGitTreeRecursive(auth, owner, repo, baseTreeSha, recursive = 1)
+            val allBlobs = treeResp.body()?.tree?.filter { it.type == "blob" } ?: emptyList()
+
+            val keepBlob = gitHubApi.createBlob(
+                auth, owner, repo,
+                CreateBlobRequestDto(content = "", encoding = "utf-8")
+            ).body()?.sha ?: throw IllegalStateException("تعذّر تفريغ المستودع")
+
+            val newTreeSha = gitHubApi.createTree(
+                auth, owner, repo,
+                CreateTreeRequestDto(
+                    baseTree = null,
+                    tree = listOf(GitTreeEntryDto(path = ".gitkeep", mode = "100644", type = "blob", sha = keepBlob))
+                )
+            ).body()?.sha ?: throw IllegalStateException("فشل إنشاء شجرة التفريغ")
+
+            val newCommitSha = gitHubApi.createCommit(
+                auth, owner, repo,
+                CreateCommitRequestDto(
+                    message = "chore: clear all repository files via BuildBox",
+                    tree = newTreeSha,
+                    parents = listOf(headCommitSha)
+                )
+            ).body()?.sha ?: throw IllegalStateException("فشل حفظ التعديل")
+
+            val updateResp = gitHubApi.updateBranchRef(
+                auth, owner, repo, branch,
+                UpdateRefRequestDto(sha = newCommitSha, force = true)
+            )
+            if (!updateResp.isSuccessful) {
+                throw IllegalStateException("فشل تحديث الفرع (${updateResp.code()})")
+            }
+            allBlobs.size
+        }
+    }
+
     suspend fun updateExistingRepoFromZip(
         project: ProjectEntity,
         zipUri: Uri,
+        buildType: BuildOutputType = project.buildType,
+        enableGitHubReleases: Boolean = false,
+        autoBumpVersion: Boolean = false,
         onStepProgress: (String) -> Unit
     ): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
@@ -779,8 +940,25 @@ class BuildBoxRepository(
                     }.forEach { wfKey ->
                         val origYaml = filesToUpload[wfKey]?.toString(Charsets.UTF_8)
                         if (origYaml != null) {
-                            filesToUpload[wfKey] = injectUnifiedSigningStep(origYaml).toByteArray(Charsets.UTF_8)
+                            var patched = injectUnifiedSigningStep(origYaml)
+                            if (buildType == BuildOutputType.RELEASE_APK) patched = injectReleaseBuildMode(patched)
+                            if (autoBumpVersion) patched = injectAutoVersionBumpStep(patched)
+                            if (enableGitHubReleases) patched = injectGitHubReleaseStep(patched)
+                            filesToUpload[wfKey] = patched.toByteArray(Charsets.UTF_8)
                         }
+                    }
+                }
+            } else if (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK) {
+                filesToUpload.keys.filter {
+                    it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+                }.forEach { wfKey ->
+                    val origYaml = filesToUpload[wfKey]?.toString(Charsets.UTF_8)
+                    if (origYaml != null) {
+                        var patched = origYaml
+                        if (buildType == BuildOutputType.RELEASE_APK) patched = injectReleaseBuildMode(patched)
+                        if (autoBumpVersion) patched = injectAutoVersionBumpStep(patched)
+                        if (enableGitHubReleases) patched = injectGitHubReleaseStep(patched)
+                        filesToUpload[wfKey] = patched.toByteArray(Charsets.UTF_8)
                     }
                 }
             }
@@ -1150,6 +1328,104 @@ class BuildBoxRepository(
         }
     }
 
+    suspend fun checkBuildBoxSelfUpdate(repoFullName: String): Result<AppUpdateInfo> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub للتحقق من التحديثات."))
+        val parts = repoFullName.trim().split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("صيغة المستودع غير صالحة (owner/repo)."))
+        runCatching {
+            val resp = gitHubApi.getLatestRelease("Bearer $token", parts[0], parts[1])
+            if (resp.code() == 404) {
+                throw IllegalStateException("لا توجد إصدارات منشورة (Releases) في $repoFullName بعد.")
+            }
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("تعذّر التحقق من التحديثات (${resp.code()})")
+            }
+            val rel = resp.body() ?: throw IllegalStateException("لم يرجع GitHub بيانات الإصدار.")
+            val apkAsset = rel.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                ?: throw IllegalStateException("الإصدار ${rel.tagName} لا يحتوي على ملف APK مرفق.")
+            val currentTag = "v${com.example.BuildConfig.VERSION_NAME}"
+            val isNewer = rel.tagName.trim() != currentTag
+            AppUpdateInfo(
+                latestTag = rel.tagName,
+                releaseNotes = rel.body?.takeIf { it.isNotBlank() } ?: (rel.name ?: "تحديث جديد متاح"),
+                assetName = apkAsset.name,
+                assetSizeBytes = apkAsset.size,
+                assetApiUrl = apkAsset.url.ifBlank { apkAsset.browserDownloadUrl },
+                isNewerAvailable = isNewer
+            )
+        }
+    }
+
+    suspend fun downloadReleaseApkAsset(
+        assetApiUrl: String,
+        fileName: String,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = preferences.tokenFlow.first()
+                ?: throw IllegalStateException("يرجى تسجيل الدخول إلى GitHub لتنزيل التحديث.")
+            val outDir = File(context.filesDir, "artifacts").apply { mkdirs() }
+            val outFile = File(outDir, fileName.ifBlank { "BuildBox-update.apk" })
+            val request = Request.Builder()
+                .url(assetApiUrl)
+                .header("Authorization", "Bearer $token")
+                .header("Accept", "application/octet-stream")
+                .build()
+            val response = downloadClient.newCall(request).execute()
+            if (!response.isSuccessful) {
+                throw IllegalStateException("فشل تنزيل التحديث (${response.code})")
+            }
+            val body = response.body ?: throw IllegalStateException("ملف التحديث فارغ.")
+            val totalLen = body.contentLength()
+            outFile.outputStream().use { fos ->
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    var totalRead = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        fos.write(buffer, 0, read)
+                        totalRead += read
+                        onProgress(totalRead, totalLen)
+                    }
+                }
+            }
+            outFile
+        }
+    }
+
+    suspend fun updateRepoVisibility(repoFullName: String, makePrivate: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        runCatching {
+            val resp = gitHubApi.updateRepositoryVisibility(
+                authHeader = "Bearer $token",
+                owner = parts[0],
+                repo = parts[1],
+                body = UpdateRepoVisibilityRequestDto(private = makePrivate)
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("تعذّر تغيير خصوصية المستودع (${resp.code()})")
+            }
+            val updatedPrivate = resp.body()?.private ?: makePrivate
+            val existingProj = projectDao.observeAll().first().firstOrNull {
+                it.repoFullName.equals(repoFullName, ignoreCase = true)
+            }
+            if (existingProj != null) {
+                projectDao.upsert(
+                    existingProj.copy(
+                        iconKey = if (updatedPrivate) "lock" else "cloud_download",
+                        updatedAtMillis = System.currentTimeMillis()
+                    )
+                )
+            }
+            updatedPrivate
+        }
+    }
+
     suspend fun cancelBuild(runId: String) = withContext(Dispatchers.IO) {
         activeMonitorJobs[runId]?.cancel()
         activeMonitorJobs.remove(runId)
@@ -1371,9 +1647,138 @@ class BuildBoxRepository(
             "${stepIndent}- name: Setup BuildBox Unified Signing Key",
             "${stepIndent}  run: |",
             "${stepIndent}    mkdir -p ~/.android",
-            "${stepIndent}    if [ -f .buildbox/debug.keystore ]; then cp .buildbox/debug.keystore ~/.android/debug.keystore; fi"
+            "${stepIndent}    if [ -f .buildbox/debug.keystore ]; then",
+            "${stepIndent}      cp .buildbox/debug.keystore ~/.android/debug.keystore",
+            "${stepIndent}      echo \"KEYSTORE_PATH=\$PWD/.buildbox/debug.keystore\" >> \$GITHUB_ENV",
+            "${stepIndent}      echo \"STORE_PASSWORD=android\" >> \$GITHUB_ENV",
+            "${stepIndent}      echo \"KEY_ALIAS=androiddebugkey\" >> \$GITHUB_ENV",
+            "${stepIndent}      echo \"KEY_PASSWORD=android\" >> \$GITHUB_ENV",
+            "${stepIndent}    fi"
         )
         lines.addAll(insertIdx, stepLines)
+        return lines.joinToString("\n")
+    }
+
+    private fun injectReleaseBuildMode(yamlText: String): String {
+        return yamlText
+            .replace("assembleDebug", "assembleRelease")
+            .replace("flutter build apk --debug", "flutter build apk --release")
+            .replace("outputs/apk/debug", "outputs/apk/release")
+    }
+
+    private fun injectAutoVersionBumpStep(yamlText: String): String {
+        if (yamlText.contains("Auto Bump Version (+0.0.1)")) return yamlText
+        val lines = yamlText.lines().toMutableList()
+
+        if (lines.none { it.trimStart().startsWith("permissions:") }) {
+            val jobsIdx = lines.indexOfFirst { it.trim() == "jobs:" }
+            val permLines = listOf("permissions:", "  contents: write", "")
+            if (jobsIdx != -1) {
+                lines.addAll(jobsIdx, permLines)
+            } else {
+                lines.addAll(0, permLines)
+            }
+        }
+
+        val stepsIdx = lines.indexOfFirst { it.trim() == "steps:" }
+        if (stepsIdx == -1) return lines.joinToString("\n")
+
+        var firstStepIdx = -1
+        var stepIndent = "      "
+        for (i in (stepsIdx + 1) until lines.size) {
+            val trimmed = lines[i].trimStart()
+            if (trimmed.startsWith("- ")) {
+                firstStepIdx = i
+                stepIndent = lines[i].substring(0, lines[i].length - trimmed.length)
+                break
+            }
+        }
+        if (firstStepIdx == -1) return lines.joinToString("\n")
+
+        var insertIdx = firstStepIdx
+        val checkoutIdx = (firstStepIdx until lines.size).firstOrNull {
+            lines[it].contains("actions/checkout")
+        }
+        if (checkoutIdx != null) {
+            insertIdx = checkoutIdx + 1
+            while (insertIdx < lines.size) {
+                val l = lines[insertIdx]
+                val trimmed = l.trimStart()
+                val leading = l.length - trimmed.length
+                if (trimmed.startsWith("- ") && leading <= stepIndent.length) break
+                if (trimmed.isNotEmpty() && !trimmed.startsWith("#") && leading < stepIndent.length) break
+                insertIdx++
+            }
+        }
+
+        val bumpStep = listOf(
+            "${stepIndent}- name: Auto Bump Version (+0.0.1)",
+            "${stepIndent}  run: |",
+            "${stepIndent}    python3 - << 'PY'",
+            "${stepIndent}    import os, re",
+            "${stepIndent}    def bump_ver(v):",
+            "${stepIndent}        parts = [int(x) for x in v.split('.')]",
+            "${stepIndent}        while len(parts) < 3: parts.append(0)",
+            "${stepIndent}        parts[-1] += 1",
+            "${stepIndent}        return '.'.join(str(x) for x in parts)",
+            "${stepIndent}    for p in ['app/build.gradle.kts', 'app/build.gradle']:",
+            "${stepIndent}        if os.path.exists(p):",
+            "${stepIndent}            t = open(p).read()",
+            "${stepIndent}            t = re.sub(r'(versionCode\s*=?\s*)(\d+)', lambda m: m.group(1) + str(int(m.group(2)) + 1), t, count=1)",
+            "${stepIndent}            t = re.sub(r'(versionName\\s*=?\\s*[\x22\x27])([0-9]+(?:\\.[0-9]+)*)([\x22\x27])', lambda m: m.group(1) + bump_ver(m.group(2)) + m.group(3), t, count=1)",
+            "${stepIndent}            open(p, 'w').write(t)",
+            "${stepIndent}    if os.path.exists('pubspec.yaml'):",
+            "${stepIndent}        t = open('pubspec.yaml').read()",
+            "${stepIndent}        t = re.sub(r'^(version:\s*)([0-9]+(?:\.[0-9]+)*)\+(\d+)', lambda m: m.group(1) + bump_ver(m.group(2)) + '+' + str(int(m.group(3)) + 1), t, count=1, flags=re.M)",
+            "${stepIndent}        open('pubspec.yaml', 'w').write(t)",
+            "${stepIndent}    PY",
+            "${stepIndent}    git config user.name "BuildBox" && git config user.email "buildbox@users.noreply.github.com"",
+            "${stepIndent}    git add -A && (git commit -m "chore: bump version (+0.0.1) [skip ci]" && git push || true)"
+        )
+        lines.addAll(insertIdx, bumpStep)
+        return lines.joinToString("\n")
+    }
+
+    private fun injectGitHubReleaseStep(yamlText: String): String {
+        if (yamlText.contains("Publish APK to GitHub Releases")) return yamlText
+        val lines = yamlText.lines().toMutableList()
+
+        // Ensure contents: write permission if no permissions block exists
+        if (lines.none { it.trimStart().startsWith("permissions:") }) {
+            val jobsIdx = lines.indexOfFirst { it.trim() == "jobs:" }
+            val permLines = listOf("permissions:", "  contents: write", "")
+            if (jobsIdx != -1) {
+                lines.addAll(jobsIdx, permLines)
+            } else {
+                lines.addAll(0, permLines)
+            }
+        }
+
+        val stepsIdx = lines.indexOfFirst { it.trim() == "steps:" }
+        if (stepsIdx == -1) return lines.joinToString("\n")
+
+        var stepIndent = "      "
+        for (i in (stepsIdx + 1) until lines.size) {
+            val trimmed = lines[i].trimStart()
+            if (trimmed.startsWith("- ")) {
+                stepIndent = lines[i].substring(0, lines[i].length - trimmed.length)
+                break
+            }
+        }
+
+        val releaseStep = listOf(
+            "${stepIndent}- name: Publish APK to GitHub Releases",
+            "${stepIndent}  if: success()",
+            "${stepIndent}  env:",
+            "${stepIndent}    GH_TOKEN: \${{ github.token }}",
+            "${stepIndent}  run: |",
+            "${stepIndent}    APK_FILE=\$(find . -type f -name '*.apk' \( -path '*/outputs/apk/*' -o -path '*/outputs/flutter-apk/*' \) | head -n 1)",
+            "${stepIndent}    if [ -n "\$APK_FILE" ]; then",
+            "${stepIndent}      TAG="v1.0.\${{ github.run_number }}"",
+            "${stepIndent}      gh release create "\$TAG" "\$APK_FILE" --title "BuildBox \$TAG" --notes "تم النشر تلقائياً عبر BuildBox" || true",
+            "${stepIndent}    fi"
+        )
+        lines.addAll(releaseStep)
         return lines.joinToString("\n")
     }
 

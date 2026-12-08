@@ -121,6 +121,7 @@ fun BuildBoxApp(
     val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
     val activeBuildRun by viewModel.activeBuildRun.collectAsStateWithLifecycle()
     val apkInstallState by viewModel.apkInstallState.collectAsStateWithLifecycle()
+    val selfUpdateState by viewModel.selfUpdateState.collectAsStateWithLifecycle()
     val isSyncingUnifiedKey by viewModel.isSyncingUnifiedKey.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
@@ -282,14 +283,16 @@ fun BuildBoxApp(
                         }
                     },
                     onPickZipUri = viewModel::inspectSelectedZip,
-                    onCreateRepoAndBuild = { repoName, isPrivate ->
+                    onCreateRepoAndBuild = { repoName, isPrivate, buildType, enableGitHubReleases, autoBumpVersion ->
                         viewModel.createNewRepoAndBuild(
                             repoName = repoName,
                             description = "",
                             isPrivate = isPrivate,
                             framework = wizardDraft.framework,
-                            buildType = com.example.data.model.BuildOutputType.DEBUG_APK,
-                            useExistingWorkflowIfPresent = true
+                            buildType = buildType,
+                            useExistingWorkflowIfPresent = true,
+                            enableGitHubReleases = enableGitHubReleases,
+                            autoBumpVersion = autoBumpVersion
                         ) {
                             navController.navigate(BuildBoxRoutes.PROJECT_DETAILS)
                         }
@@ -489,6 +492,9 @@ fun BuildBoxApp(
                             navController.navigate(BuildBoxRoutes.PROJECT_DETAILS)
                         }
                     },
+                    onToggleVisibility = { repo, makePrivate ->
+                        viewModel.toggleRepoVisibility(repo.fullName, makePrivate)
+                    },
                     onReconnectGitHub = {
                         navController.navigate(BuildBoxRoutes.CONNECT_GITHUB)
                     }
@@ -526,6 +532,11 @@ fun BuildBoxApp(
                         viewModel.saveRepoFile(proj, path, content, msg, sha) {}
                     },
                     onDeleteFile = viewModel::deleteRepoFile,
+                    onDeleteMultipleFiles = viewModel::deleteMultipleFiles,
+                    onDeleteAllFiles = viewModel::deleteAllFiles,
+                    onToggleRepoVisibility = { proj, makePrivate ->
+                        viewModel.toggleRepoVisibility(proj.repoFullName, makePrivate)
+                    },
                     onUploadZipUpdate = { proj, uri ->
                         viewModel.uploadZipUpdateForProject(proj, uri) {}
                     }
@@ -541,6 +552,9 @@ fun BuildBoxApp(
                     notifyFinished = notifyFinished,
                     notifyFailed = notifyFailed,
                     storageUsedLabel = storageLabel,
+                    selfUpdateState = selfUpdateState,
+                    onCheckSelfUpdate = viewModel::checkForSelfUpdate,
+                    onInstallSelfUpdate = viewModel::installSelfUpdateFromRelease,
                     strings = strings,
                     onNavigateTab = ::navigateBottomTab,
                     onSetThemeMode = viewModel::setThemeMode,
@@ -552,6 +566,9 @@ fun BuildBoxApp(
                     },
                     onOpenAboutStates = {
                         navController.navigate(BuildBoxRoutes.EMPTY_ERROR_STATES)
+                    },
+                    onOpenGuide = {
+                        navController.navigate(BuildBoxRoutes.ONBOARDING)
                     },
                     onDisconnect = {
                         viewModel.disconnectGitHub {
