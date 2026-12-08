@@ -500,6 +500,23 @@ fun GitHubPagesScreen(
                                         .padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
+                                    val isDeployed = pagesState.lastStatus == "deployed"
+                                    val isFailed = pagesState.lastStatus == "failed"
+                                    val statusBadgeText = when {
+                                        isDeployed -> "تم النشر بنجاح ✓"
+                                        isFailed -> "فشل النشر"
+                                        else -> "جاري البناء والنشر..."
+                                    }
+                                    val statusBg = when {
+                                        isDeployed -> extended.successBg
+                                        isFailed -> MaterialTheme.colorScheme.errorContainer
+                                        else -> MaterialTheme.colorScheme.primaryContainer
+                                    }
+                                    val statusFg = when {
+                                        isDeployed -> extended.onSuccessBg
+                                        isFailed -> MaterialTheme.colorScheme.onErrorContainer
+                                        else -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -512,13 +529,17 @@ fun GitHubPagesScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.Public,
                                                 contentDescription = null,
-                                                tint = extended.semanticSuccess
+                                                tint = if (isDeployed) extended.semanticSuccess else MaterialTheme.colorScheme.primary
                                             )
-                                            Text(
-                                                text = "الموقع جاهز للنشر",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                            Surface(shape = CircleShape, color = statusBg) {
+                                                Text(
+                                                    text = statusBadgeText,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = statusFg,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
                                         }
                                         IconButton(onClick = { onRefreshStatus(deployedRepo) }) {
                                             Icon(Icons.Rounded.Refresh, contentDescription = "تحديث الحالة")
@@ -561,7 +582,11 @@ fun GitHubPagesScreen(
                                     }
 
                                     Text(
-                                        text = "الحالة: ${pagesState.lastStatus ?: "queued"} · يستغرق النشر الأول دقيقة تقريباً",
+                                        text = when (pagesState.lastStatus) {
+                                            "deployed" -> "الموقع منشور ومتاح الآن عبر الرابط أعلاه."
+                                            "failed" -> "تعذّر إكمال النشر — افتح سجل النشر لمعرفة السبب."
+                                            else -> "جاري البناء على GitHub Actions (يُحدّث تلقائياً كل 4 ثوانٍ)..."
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

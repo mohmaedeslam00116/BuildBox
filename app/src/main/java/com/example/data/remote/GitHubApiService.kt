@@ -180,6 +180,12 @@ data class CreateCommitRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = true)
+data class CreateRefRequestDto(
+    val ref: String,
+    val sha: String
+)
+
 data class UpdateRefRequestDto(
     val sha: String,
     val force: Boolean = true
@@ -198,6 +204,8 @@ data class WorkflowRunsResponseDto(
 @JsonClass(generateAdapter = true)
 data class WorkflowRunDto(
     val id: Long,
+    val name: String = "",
+    val path: String = "",
     @Json(name = "run_number") val runNumber: Int = 1,
     val status: String = "queued",
     val conclusion: String? = null,
@@ -445,6 +453,14 @@ interface GitHubApiService {
         @Body body: CreateCommitRequestDto
     ): Response<GitCommitObjectDto>
 
+    @POST("repos/{owner}/{repo}/git/refs")
+    suspend fun createGitRef(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateRefRequestDto
+    ): Response<GitRefDto>
+
     @PATCH("repos/{owner}/{repo}/git/refs/heads/{branch}")
     suspend fun updateBranchRef(
         @Header("Authorization") authHeader: String,
@@ -489,7 +505,7 @@ interface GitHubApiService {
 
     @GET("repos/{owner}/{repo}/releases/latest")
     suspend fun getLatestRelease(
-        @Header("Authorization") authHeader: String,
+        @Header("Authorization") authHeader: String?,
         @Path("owner") owner: String,
         @Path("repo") repo: String
     ): Response<GitHubReleaseDto>

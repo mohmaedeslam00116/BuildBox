@@ -572,6 +572,8 @@ fun BuildBoxApp(
                     userProfile = userProfile,
                     themeMode = themeMode,
                     isArabicRtl = isArabicRtl,
+                    selfUpdateInfo = selfUpdateState.updateInfo,
+                    onInstallSelfUpdate = { viewModel.installSelfUpdateFromRelease() },
                     notifyFinished = notifyFinished,
                     notifyFailed = notifyFailed,
                     storageUsedLabel = storageLabel,

@@ -21,6 +21,7 @@ import com.example.data.remote.CreateCommitRequestDto
 import com.example.data.remote.CreateGitHubPagesRequestDto
 import com.example.data.remote.GitHubPagesInfoDto
 import com.example.data.remote.GitHubPagesSourceDto
+import com.example.data.remote.CreateRefRequestDto
 import com.example.data.remote.CreateRepoRequestDto
 import com.example.data.remote.CreateTreeRequestDto
 import com.example.data.remote.DeleteFileRequestDto
@@ -1336,11 +1337,11 @@ class BuildBoxRepository(
 
     suspend fun checkBuildBoxSelfUpdate(repoFullName: String): Result<AppUpdateInfo> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
-            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub للتحقق من التحديثات."))
+        val authHeader = token?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
         val parts = repoFullName.trim().split("/")
         if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("صيغة المستودع غير صالحة (owner/repo)."))
         runCatching {
-            val resp = gitHubApi.getLatestRelease("Bearer $token", parts[0], parts[1])
+            val resp = gitHubApi.getLatestRelease(authHeader, parts[0], parts[1])
             if (resp.code() == 404) {
                 throw IllegalStateException("لا توجد إصدارات منشورة (Releases) في $repoFullName بعد.")
             }
@@ -1937,6 +1938,47 @@ class BuildBoxRepository(
         }
     }
 
+    fun showAppUpdateNotification(latestTag: String, releaseTitle: String) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                "buildbox_updates",
+                "تحديثات BuildBox",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            )
+            manager.createNotificationChannel(channel)
+        }
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val pendingIntent = if (launchIntent != null) {
+            android.app.PendingIntent.getActivity(
+                context,
+                9901,
+                launchIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+        } else null
+
+        val notification = androidx.core.app.NotificationCompat.Builder(context, "buildbox_updates")
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("تحديث جديد متاح لـ BuildBox ($latestTag)")
+            .setContentText(releaseTitle.ifBlank { "اضغط لفتح التطبيق وتثبيت الإصدار الجديد من GitHub Releases." })
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .apply { if (pendingIntent != null) setContentIntent(pendingIntent) }
+            .build()
+
+        runCatching {
+            androidx.core.app.NotificationManagerCompat.from(context).notify(9901, notification)
+        }
+    }
+
     private fun formatIsoRelative(iso: String?): String {
         if (iso.isNullOrBlank()) return "محدّث مؤخراً"
         return "آخر تحديث ${iso.take(10)}"
@@ -1958,18 +2000,50 @@ class BuildBoxRepository(
         val workflowHtmlUrl: String?
     )
 
-    suspend fun getGitHubPagesStatus(repoFullName: String): Result<GitHubPagesInfoDto> = withContext(Dispatchers.IO) {
+    data class PagesLiveStatus(
+        val pagesUrl: String?,
+        val status: String,
+        val workflowHtmlUrl: String?,
+        val runId: Long?
+    )
+
+    suspend fun getGitHubPagesStatus(repoFullName: String, runId: Long? = null): Result<PagesLiveStatus> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
         val parts = repoFullName.split("/")
         if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        val owner = parts[0]
+        val repo = parts[1]
         val auth = "Bearer $token"
         runCatching {
-            val resp = gitHubApi.getGitHubPagesInfo(auth, parts[0], parts[1])
-            if (!resp.isSuccessful) {
-                throw IllegalStateException("تعذّر جلب حالة GitHub Pages (${resp.code()}): تأكد من تفعيل Pages على المستودع.")
+            val pagesInfo = runCatching { gitHubApi.getGitHubPagesInfo(auth, owner, repo).body() }.getOrNull()
+            val runs = runCatching {
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 8).body()?.workflowRuns.orEmpty()
+            }.getOrDefault(emptyList())
+
+            val matchedRun = (if (runId != null) runs.firstOrNull { it.id == runId } else null)
+                ?: runs.firstOrNull {
+                    it.path.endsWith("deploy-pages.yml") ||
+                        it.name.contains("Pages", ignoreCase = true) ||
+                        it.headBranch == "gh-pages"
+                }
+                ?: runs.firstOrNull()
+
+            val computedStatus = when {
+                matchedRun != null && matchedRun.status == "completed" && matchedRun.conclusion == "success" -> "deployed"
+                matchedRun != null && matchedRun.status == "completed" -> "failed"
+                matchedRun != null -> matchedRun.status
+                pagesInfo?.status == "built" -> "deployed"
+                pagesInfo?.status != null -> pagesInfo.status
+                else -> "queued"
             }
-            resp.body() ?: throw IllegalStateException("لم يرجع GitHub بيانات Pages.")
+
+            PagesLiveStatus(
+                pagesUrl = pagesInfo?.htmlUrl?.takeIf { it.isNotBlank() },
+                status = computedStatus,
+                workflowHtmlUrl = matchedRun?.htmlUrl?.takeIf { it.isNotBlank() },
+                runId = matchedRun?.id ?: runId
+            )
         }
     }
 
@@ -2006,7 +2080,9 @@ class BuildBoxRepository(
 
             val owner: String
             val repo: String
-            var branch = "main"
+            val targetBranch: String
+            val baseCommitSha: String
+            val useBaseTree: String?
 
             if (createNewRepo) {
                 val cleanName = newRepoName.trim()
@@ -2031,22 +2107,42 @@ class BuildBoxRepository(
                 val fullParts = created.fullName.split("/")
                 owner = fullParts[0]
                 repo = fullParts[1]
-                branch = created.defaultBranch.ifBlank { "main" }
+                targetBranch = created.defaultBranch.ifBlank { "main" }
                 delay(1500L)
+                val refResp = gitHubApi.getBranchRef(auth, owner, repo, targetBranch)
+                baseCommitSha = refResp.body()?.obj?.sha
+                    ?: throw IllegalStateException("تعذّر الوصول إلى الفرع $targetBranch")
+                useBaseTree = gitHubApi.getGitCommit(auth, owner, repo, baseCommitSha).body()?.tree?.sha
             } else {
                 val parts = existingRepoFullName.split("/")
                 if (parts.size != 2) throw IllegalArgumentException("يرجى اختيار مستودع صالح.")
                 owner = parts[0]
                 repo = parts[1]
                 val repoInfo = gitHubApi.getRepository(auth, owner, repo).body()
-                branch = repoInfo?.defaultBranch?.ifBlank { "main" } ?: "main"
-            }
+                val defaultBranch = repoInfo?.defaultBranch?.ifBlank { "main" } ?: "main"
+                targetBranch = "gh-pages"
+                useBaseTree = null // Clean isolated tree for website so Android workflows on main never mix or trigger
 
-            onStepProgress("جاري تجهيز الفرع $branch...")
-            val refResp = gitHubApi.getBranchRef(auth, owner, repo, branch)
-            val headCommitSha = refResp.body()?.obj?.sha
-                ?: throw IllegalStateException("تعذّر الوصول إلى الفرع $branch")
-            val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
+                onStepProgress("جاري تجهيز فرع الموقع المعزول (gh-pages)...")
+                val ghPagesRef = gitHubApi.getBranchRef(auth, owner, repo, targetBranch)
+                if (ghPagesRef.isSuccessful && ghPagesRef.body()?.obj?.sha != null) {
+                    baseCommitSha = ghPagesRef.body()!!.obj.sha
+                } else {
+                    val mainRef = gitHubApi.getBranchRef(auth, owner, repo, defaultBranch)
+                    val mainSha = mainRef.body()?.obj?.sha
+                        ?: throw IllegalStateException("تعذّر الوصول إلى الفرع الرئيسي $defaultBranch")
+                    val createRefResp = gitHubApi.createGitRef(
+                        authHeader = auth,
+                        owner = owner,
+                        repo = repo,
+                        body = CreateRefRequestDto(ref = "refs/heads/$targetBranch", sha = mainSha)
+                    )
+                    if (!createRefResp.isSuccessful) {
+                        throw IllegalStateException("فشل إنشاء فرع gh-pages (${createRefResp.code()})")
+                    }
+                    baseCommitSha = mainSha
+                }
+            }
 
             val entries = mutableListOf<GitTreeEntryDto>()
             val totalFiles = filesToUpload.size
@@ -2070,12 +2166,12 @@ class BuildBoxRepository(
                 entries.add(GitTreeEntryDto(path = path, sha = blobSha))
             }
 
-            onStepProgress("جاري حفظ ملفات الموقع في المستودع...")
+            onStepProgress("جاري حفظ ملفات الموقع في الفرع $targetBranch...")
             val treeResp = gitHubApi.createTree(
                 authHeader = auth,
                 owner = owner,
                 repo = repo,
-                body = CreateTreeRequestDto(baseTree = baseTreeSha, tree = entries)
+                body = CreateTreeRequestDto(baseTree = useBaseTree, tree = entries)
             )
             val newTreeSha = treeResp.body()?.sha ?: throw IllegalStateException("فشل إنشاء شجرة الملفات")
 
@@ -2086,7 +2182,7 @@ class BuildBoxRepository(
                 body = CreateCommitRequestDto(
                     message = "deploy: publish website to GitHub Pages via BuildBox",
                     tree = newTreeSha,
-                    parents = listOf(headCommitSha)
+                    parents = listOf(baseCommitSha)
                 )
             )
             val newCommitSha = commitResp.body()?.sha ?: throw IllegalStateException("فشل إنشاء الـ Commit")
@@ -2095,11 +2191,11 @@ class BuildBoxRepository(
                 authHeader = auth,
                 owner = owner,
                 repo = repo,
-                branch = branch,
+                branch = targetBranch,
                 body = UpdateRefRequestDto(sha = newCommitSha, force = true)
             )
             if (!updateRef.isSuccessful) {
-                throw IllegalStateException("فشل تحديث الفرع (${updateRef.code()})")
+                throw IllegalStateException("فشل تحديث الفرع $targetBranch (${updateRef.code()})")
             }
 
             onStepProgress("جاري تفعيل GitHub Pages للمستودع...")
@@ -2109,7 +2205,7 @@ class BuildBoxRepository(
                 repo = repo,
                 body = CreateGitHubPagesRequestDto(
                     buildType = "workflow",
-                    source = GitHubPagesSourceDto(branch = branch, path = "/")
+                    source = GitHubPagesSourceDto(branch = targetBranch, path = "/")
                 )
             )
             if (!pagesCreate.isSuccessful && pagesCreate.code() != 409) {
@@ -2119,25 +2215,31 @@ class BuildBoxRepository(
                     repo = repo,
                     body = CreateGitHubPagesRequestDto(
                         buildType = "workflow",
-                        source = GitHubPagesSourceDto(branch = branch, path = "/")
+                        source = GitHubPagesSourceDto(branch = targetBranch, path = "/")
                     )
                 )
             }
 
             onStepProgress("جاري تشغيل بناء ونشر GitHub Pages...")
-            delay(1500L)
+            delay(2000L)
             gitHubApi.dispatchWorkflow(
                 authHeader = auth,
                 owner = owner,
                 repo = repo,
                 workflowId = "deploy-pages.yml",
-                body = WorkflowDispatchRequestDto(ref = branch)
+                body = WorkflowDispatchRequestDto(ref = targetBranch)
             )
 
             delay(2000L)
-            val latestRun = runCatching {
-                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 3).body()?.workflowRuns?.firstOrNull()
-            }.getOrNull()
+            val runs = runCatching {
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 8).body()?.workflowRuns.orEmpty()
+            }.getOrDefault(emptyList())
+
+            val pagesRun = runs.firstOrNull {
+                it.path.endsWith("deploy-pages.yml") ||
+                    it.name.contains("Pages", ignoreCase = true) ||
+                    it.headBranch == "gh-pages"
+            } ?: runs.firstOrNull()
 
             val pagesInfo = runCatching {
                 gitHubApi.getGitHubPagesInfo(auth, owner, repo).body()
@@ -2149,13 +2251,19 @@ class BuildBoxRepository(
                 "https://$owner.github.io/$repo/"
             }
             val finalUrl = pagesInfo?.htmlUrl?.takeIf { it.isNotBlank() } ?: defaultPagesUrl
+            val initialStatus = when {
+                pagesRun != null && pagesRun.status == "completed" && pagesRun.conclusion == "success" -> "deployed"
+                pagesRun != null && pagesRun.status == "completed" -> "failed"
+                pagesRun != null -> pagesRun.status
+                else -> "queued"
+            }
 
             GitHubPagesDeployResult(
                 repoFullName = "$owner/$repo",
                 pagesUrl = finalUrl,
-                status = latestRun?.status ?: pagesInfo?.status ?: "queued",
-                runId = latestRun?.id,
-                workflowHtmlUrl = latestRun?.htmlUrl
+                status = initialStatus,
+                runId = pagesRun?.id,
+                workflowHtmlUrl = pagesRun?.htmlUrl
             )
         }
     }
@@ -2215,7 +2323,7 @@ class BuildBoxRepository(
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: ["main", "master", "gh-pages"]
   workflow_dispatch:
 
 permissions:
@@ -2250,5 +2358,4 @@ $buildBlock
         uses: actions/deploy-pages@v4
 """
     }
-
 }

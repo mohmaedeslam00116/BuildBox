@@ -122,6 +122,7 @@ data class GitHubPagesUiState(
     val lastRepoFullName: String? = null,
     val lastPagesUrl: String? = null,
     val lastStatus: String? = null,
+    val lastRunId: Long? = null,
     val lastWorkflowUrl: String? = null,
     val error: String? = null
 )
@@ -219,6 +220,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     private val _pagesState = MutableStateFlow(GitHubPagesUiState())
     val pagesState: StateFlow<GitHubPagesUiState> = _pagesState.asStateFlow()
 
+    private var lastNotifiedUpdateTag: String? = null
     private val _selfUpdateState = MutableStateFlow(SelfUpdateUiState())
     val selfUpdateState: StateFlow<SelfUpdateUiState> = _selfUpdateState.asStateFlow()
 
@@ -966,6 +968,19 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun checkForSelfUpdateSilently() {
+        val repoName = _selfUpdateState.value.repoFullName
+        viewModelScope.launch {
+            repository.checkBuildBoxSelfUpdate(repoName).onSuccess { info ->
+                _selfUpdateState.update { it.copy(updateInfo = info, error = null) }
+                if (info.isUpdateAvailable && lastNotifiedUpdateTag != info.latestTag) {
+                    lastNotifiedUpdateTag = info.latestTag
+                    repository.showAppUpdateNotification(info.latestTag, info.releaseTitle)
+                }
+            }
+        }
+    }
+
     fun checkForSelfUpdate(repoFullName: String) {
         viewModelScope.launch {
             _selfUpdateState.update { it.copy(repoFullName = repoFullName, isChecking = true, error = null) }
@@ -973,6 +988,10 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             res.fold(
                 onSuccess = { info ->
                     _selfUpdateState.update { it.copy(isChecking = false, updateInfo = info, error = null) }
+                    if (info.isUpdateAvailable && lastNotifiedUpdateTag != info.latestTag) {
+                        lastNotifiedUpdateTag = info.latestTag
+                        repository.showAppUpdateNotification(info.latestTag, info.releaseTitle)
+                    }
                 },
                 onFailure = { err ->
                     _selfUpdateState.update {
@@ -1360,11 +1379,15 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                             lastRepoFullName = result.repoFullName,
                             lastPagesUrl = result.pagesUrl,
                             lastStatus = result.status,
+                            lastRunId = result.runId,
                             lastWorkflowUrl = result.workflowHtmlUrl,
                             error = null
                         )
                     }
                     loadRepositories()
+                    if (result.status != "deployed" && result.status != "failed") {
+                        monitorPagesDeployment(result.repoFullName, result.runId)
+                    }
                 },
                 onFailure = { err ->
                     _pagesState.update {
@@ -1379,14 +1402,37 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun monitorPagesDeployment(repoFullName: String, runId: Long?) {
+        viewModelScope.launch {
+            repeat(45) {
+                kotlinx.coroutines.delay(4000L)
+                val live = repository.getGitHubPagesStatus(repoFullName, runId).getOrNull() ?: return@repeat
+                _pagesState.update {
+                    it.copy(
+                        lastPagesUrl = live.pagesUrl ?: it.lastPagesUrl,
+                        lastStatus = live.status,
+                        lastRunId = live.runId ?: it.lastRunId,
+                        lastWorkflowUrl = live.workflowHtmlUrl ?: it.lastWorkflowUrl
+                    )
+                }
+                if (live.status == "deployed" || live.status == "failed") {
+                    return@launch
+                }
+            }
+        }
+    }
+
     fun refreshGitHubPagesStatus(repoFullName: String) {
         viewModelScope.launch {
-            repository.getGitHubPagesStatus(repoFullName).fold(
-                onSuccess = { info ->
+            val currentRunId = _pagesState.value.lastRunId
+            repository.getGitHubPagesStatus(repoFullName, currentRunId).fold(
+                onSuccess = { live ->
                     _pagesState.update {
                         it.copy(
-                            lastPagesUrl = info.htmlUrl ?: it.lastPagesUrl,
-                            lastStatus = info.status ?: it.lastStatus,
+                            lastPagesUrl = live.pagesUrl ?: it.lastPagesUrl,
+                            lastStatus = live.status,
+                            lastRunId = live.runId ?: it.lastRunId,
+                            lastWorkflowUrl = live.workflowHtmlUrl ?: it.lastWorkflowUrl,
                             error = null
                         )
                     }
