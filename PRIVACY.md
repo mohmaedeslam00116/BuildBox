@@ -1,42 +1,53 @@
-# سياسة الخصوصية — BuildBox Privacy Policy
+# Privacy Policy
 
-**آخر تحديث / Last Updated:** 2026-12-08  
-**المستودع الرسمي / Repository:** [mohmaedeslam00116/Buildbox](https://github.com/mohmaedeslam00116/Buildbox)
+**Effective Date:** December 8, 2026  
+**Project:** [BuildBox](https://github.com/mohmaedeslam00116/Buildbox)  
+**License:** [GNU General Public License v3.0 (GPL-3.0)](./LICENSE)
 
 ---
 
-## العربية
+## Overview
 
-تطبيق **BuildBox** هو تطبيق مفتوح المصدر مرخّص بموجب **GNU GPL v3**. صُمّم التطبيق ليعمل بالكامل بين جهازك وحسابك الشخصي على **GitHub** دون أي خوادم وسيطة تابعة لمطوّر التطبيق.
+**BuildBox** is an open-source Android application designed to run directly between your Android device and your personal **GitHub** account. **BuildBox does not operate any backend servers, analytics pipelines, or advertising SDKs.**
 
-### 1. البيانات التي يتعامل معها التطبيق
-- **رمز الدخول إلى GitHub (OAuth Token / PAT):** يُستخدم فقط للوصول إلى مستودعاتك وتشغيل مهام GitHub Actions ورفع الملفات بناءً على طلبك، ويُخزَّن محلياً على جهازك فقط.
-- **ملفات المشاريع المضغوطة (ZIP / HTML):** تُقرأ من جهازك وتُرفع مباشرة إلى مستودعاتك على GitHub عبر واجهة `api.github.com` دون المرور بأي خادم خارجي.
-- **مفتاح التوقيع الموحّد (`buildbox-signing-key`):** يُنشأ على جهازك ويُحفظ في مستودع **خاص (Private)** داخل حسابك الشخصي على GitHub فقط، ولا يملك مطوّر التطبيق أي صلاحية للوصول إليه.
-- **البيانات المحلية:** سجل المشاريع وحالات البناء وتفضيلات الواجهة تُحفظ محلياً في قاعدة بيانات التطبيق (`Room` و`DataStore`).
+---
 
-### 2. جمع البيانات والتحليلات
-- **لا توجد خوادم تتبّع:** التطبيق لا يجمع أي تحليلات استخدام، ولا يرسل تقارير أعطال تلقائية، ولا يحتوي على إعلانات أو أدوات تتبّع خارجية.
-- **التحقق من التحديثات:** قد يتواصل التطبيق مع واجهة GitHub العامة (`api.github.com/repos/mohmaedeslam00116/Buildbox/releases/latest`) للتحقق من وجود إصدار أحدث للتطبيق.
+## 1. Data We Handle (On-Device & Your GitHub Account Only)
 
-### 3. أذونات أندرويد المستخدمة
-| الإذن | الغرض من استخدامه |
+| Data Type | Where It Is Stored | How It Is Used |
+| :--- | :--- | :--- |
+| **GitHub Credentials (OAuth Token / PAT)** | Locally on your device (`DataStore`) | Authenticates API requests directly to `api.github.com` on your behalf. Never sent to the developer. |
+| **Project Archives (`.zip` / `.html`)** | Locally until uploaded to your chosen repo | Pushed directly to your GitHub repositories via the GitHub Git Data API. |
+| **Unified Signing Keystore (`buildbox-signing-key`)** | Locally & in a **private** repo under your GitHub account | Signs your private Android builds consistently so app updates install without signature conflicts. |
+| **Projects, Build History & Preferences** | Locally on your device (`Room` & `DataStore`) | Displays your build runs, repository list, and UI preferences (theme & language). |
+
+---
+
+## 2. Third-Party Services
+
+BuildBox communicates exclusively with **GitHub** (`github.com` and `api.github.com`) to perform actions you initiate (signing in, pushing code, running GitHub Actions, deploying GitHub Pages, or checking for public BuildBox releases). Your use of GitHub is governed by the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+---
+
+## 3. Android Permissions
+
+| Permission | Purpose |
 | :--- | :--- |
-| `INTERNET` / `ACCESS_NETWORK_STATE` | الاتصال بواجهة GitHub API وتحميل حزم APK وإرسال ملفات المشاريع. |
-| `REQUEST_INSTALL_PACKAGES` | تثبيت ملفات APK التي قمت ببنائها أو تحديث التطبيق نفسه بموافقتك. |
-| `POST_NOTIFICATIONS` | تنبيهك عند اكتمال أو فشل البناء أو توفر تحديث جديد للتطبيق. |
-
-### 4. حقوقك والتحكم ببياناتك
-يمكنك في أي وقت تسجيل الخروج لمسح رمز الدخول من الجهاز، أو حذف المستودع الخاص `buildbox-signing-key` من حسابك على GitHub، أو إلغاء صلاحيات تطبيق OAuth من إعدادات حسابك في GitHub.
+| `INTERNET` / `ACCESS_NETWORK_STATE` | Communicate with GitHub APIs and download compiled APK artifacts or releases. |
+| `REQUEST_INSTALL_PACKAGES` | Install compiled APKs or user-confirmed BuildBox app updates on your device. |
+| `POST_NOTIFICATIONS` | Notify you when a cloud build completes, fails, or when a new BuildBox release is available. |
 
 ---
 
-## English
+## 4. Data Control & Deletion
 
-**BuildBox** is an open-source Android application licensed under the **GNU General Public License v3.0 (GPL-3.0)**. It operates directly between your Android device and your personal **GitHub** account with **no developer-operated backend servers**.
+You retain complete control over all data at all times:
+- **Sign Out:** Signing out in **Settings** clears your stored GitHub token from the device.
+- **Revoke Access:** You can revoke the BuildBox OAuth authorization anytime in your [GitHub Authorized OAuth Apps](https://github.com/settings/applications) settings.
+- **Delete Signing Key:** You can delete `<username>/buildbox-signing-key` from your GitHub account or uninstall BuildBox to remove all local database records.
 
-1. **GitHub Credentials (OAuth / PAT):** Stored locally on your device and used strictly to communicate directly with `api.github.com` on your behalf.
-2. **Project Archives & Signing Keys:** Your `.zip`/`.html` files and unified signing keystore (`<username>/buildbox-signing-key`, private repo) stay under your sole control. The developer has zero access to your code, tokens, or keys.
-3. **No Analytics or Ads:** BuildBox includes no third-party tracking, telemetry, or advertising SDKs. Public release checks only query GitHub Releases.
-4. **Android Permissions:** `INTERNET` and `ACCESS_NETWORK_STATE` (GitHub API & APK downloads), `REQUEST_INSTALL_PACKAGES` (user-initiated APK installation), and `POST_NOTIFICATIONS` (build & release alerts).
-5. **Contact:** For privacy questions or security reports, please open an issue on [GitHub Issues](https://github.com/mohmaedeslam00116/Buildbox/issues).
+---
+
+## 5. Contact
+
+For privacy questions or security disclosures, please open an issue on [GitHub Issues](https://github.com/mohmaedeslam00116/Buildbox/issues).
