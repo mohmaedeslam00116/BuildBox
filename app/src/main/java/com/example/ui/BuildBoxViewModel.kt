@@ -113,6 +113,7 @@ data class RepoFilesUiState(
     val openedFileSha: String? = null,
     val isLoadingFileContent: Boolean = false,
     val isSavingFile: Boolean = false,
+    val infoMessage: String? = null,
     val error: String? = null
 )
 
@@ -865,29 +866,50 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun clearRepoInfoMessage() {
+        _repoFilesState.update { it.copy(infoMessage = null) }
+    }
+
     fun uploadZipUpdateForProject(
         project: ProjectEntity,
         zipUri: Uri,
         buildType: BuildOutputType = project.buildType,
         enableGitHubReleases: Boolean = false,
         autoBumpVersion: Boolean = false,
-        onStarted: (BuildRunEntity) -> Unit
+        pushCodeOnly: Boolean = false,
+        onStarted: (BuildRunEntity?) -> Unit
     ) {
         viewModelScope.launch {
-            _repoFilesState.update { it.copy(isUpdatingZip = true, zipProgress = "جاري تحضير التحديث...", error = null) }
+            _repoFilesState.update {
+                it.copy(
+                    isUpdatingZip = true,
+                    zipProgress = if (pushCodeOnly) "جاري رفع الكود فقط..." else "جاري تحضير التحديث...",
+                    infoMessage = null,
+                    error = null
+                )
+            }
             val res = repository.updateExistingRepoFromZip(
                 project = project,
                 zipUri = zipUri,
                 buildType = buildType,
                 enableGitHubReleases = enableGitHubReleases,
-                autoBumpVersion = autoBumpVersion
+                autoBumpVersion = autoBumpVersion,
+                pushCodeOnly = pushCodeOnly
             ) { msg ->
                 _repoFilesState.update { it.copy(zipProgress = msg) }
             }
             res.fold(
                 onSuccess = { run ->
-                    _repoFilesState.update { it.copy(isUpdatingZip = false, zipProgress = null) }
-                    _activeBuildRunId.value = run.id
+                    _repoFilesState.update {
+                        it.copy(
+                            isUpdatingZip = false,
+                            zipProgress = null,
+                            infoMessage = if (run == null) "تم رفع الكود إلى المستودع بنجاح (بدون تشغيل بناء أو Release)." else null
+                        )
+                    }
+                    if (run != null) {
+                        _activeBuildRunId.value = run.id
+                    }
                     loadProjectFiles(project)
                     onStarted(run)
                 },

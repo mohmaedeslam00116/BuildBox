@@ -460,7 +460,7 @@ class BuildBoxRepository(
                         filesToUpload[existingWorkflowKey] = patched.toByteArray(Charsets.UTF_8)
                     }
                 }
-            } else if (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK) {
+            } else if (!pushCodeOnly && (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK)) {
                 val origYaml = filesToUpload[existingWorkflowKey]?.toString(Charsets.UTF_8)
                 if (origYaml != null) {
                     var patched = origYaml
@@ -915,8 +915,9 @@ class BuildBoxRepository(
         buildType: BuildOutputType = project.buildType,
         enableGitHubReleases: Boolean = false,
         autoBumpVersion: Boolean = false,
+        pushCodeOnly: Boolean = false,
         onStepProgress: (String) -> Unit
-    ): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
+    ): Result<BuildRunEntity?> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
         val parts = project.repoFullName.split("/")
@@ -941,10 +942,10 @@ class BuildBoxRepository(
             val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
 
             val filesToUpload = rawFiles.toMutableMap()
-            val isRepoPrivate = runCatching {
+            val isRepoPrivate = if (pushCodeOnly) false else runCatching {
                 gitHubApi.getRepository(auth, owner, repo).body()?.private == true
             }.getOrDefault(false)
-            if (isRepoPrivate) {
+            if (!pushCodeOnly && isRepoPrivate) {
                 onStepProgress("جاري تطبيق مفتاح التوقيع الموحّد للحساب...")
                 val unifiedKs = runCatching { ensureAccountUnifiedKeystore().getOrNull() }.getOrNull()
                 val ksFile = unifiedKs?.filePath?.let { File(it) }?.takeIf { it.exists() }
@@ -999,7 +1000,7 @@ class BuildBoxRepository(
             val newCommitSha = gitHubApi.createCommit(
                 auth, owner, repo,
                 CreateCommitRequestDto(
-                    message = "update: project files uploaded via BuildBox",
+                    message = if (pushCodeOnly) "chore: sync project code via BuildBox [skip ci]" else "update: project files uploaded via BuildBox",
                     tree = newTreeSha,
                     parents = listOf(headCommitSha)
                 )
@@ -1008,6 +1009,11 @@ class BuildBoxRepository(
             val updateRefResp = gitHubApi.updateBranchRef(auth, owner, repo, branch, UpdateRefRequestDto(sha = newCommitSha, force = true))
             if (!updateRefResp.isSuccessful) {
                 throw IllegalStateException("فشل تحديث الفرع $branch (${updateRefResp.code()})")
+            }
+
+            projectDao.upsert(project.copy(updatedAtMillis = System.currentTimeMillis()))
+            if (pushCodeOnly) {
+                return@runCatching null
             }
 
             val workflowKey = rawFiles.keys.firstOrNull {
@@ -1025,8 +1031,6 @@ class BuildBoxRepository(
                     gitHubApi.dispatchWorkflow(auth, owner, repo, workflowKey, WorkflowDispatchRequestDto(ref = branch))
                 }
             }
-
-            projectDao.upsert(project.copy(updatedAtMillis = System.currentTimeMillis()))
             val nextRunNumber = (buildRunDao.observeAll().first().maxOfOrNull { it.runNumber } ?: 0) + 1
             val runId = UUID.randomUUID().toString()
             val newRun = BuildRunEntity(

@@ -556,13 +556,15 @@ fun BuildBoxApp(
                     onToggleRepoVisibility = { proj, makePrivate ->
                         viewModel.toggleRepoVisibility(proj.repoFullName, makePrivate)
                     },
-                    onUploadZipUpdate = { proj, uri, buildType, enableReleases, autoBump ->
+                    onClearInfoMessage = viewModel::clearRepoInfoMessage,
+                    onUploadZipUpdate = { proj, uri, buildType, enableReleases, autoBump, pushCodeOnly ->
                         viewModel.uploadZipUpdateForProject(
                             project = proj,
                             zipUri = uri,
                             buildType = buildType,
                             enableGitHubReleases = enableReleases,
-                            autoBumpVersion = autoBump
+                            autoBumpVersion = autoBump,
+                            pushCodeOnly = pushCodeOnly
                         ) {}
                     }
                 )

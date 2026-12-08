@@ -161,7 +161,8 @@ fun ProjectDetailsScreen(
     onDeleteMultipleFiles: (ProjectEntity, Set<String>) -> Unit = { _, _ -> },
     onDeleteAllFiles: (ProjectEntity) -> Unit = {},
     onToggleRepoVisibility: (ProjectEntity, Boolean) -> Unit = { _, _ -> },
-    onUploadZipUpdate: (ProjectEntity, Uri, BuildOutputType, Boolean, Boolean) -> Unit
+    onClearInfoMessage: () -> Unit = {},
+    onUploadZipUpdate: (ProjectEntity, Uri, BuildOutputType, Boolean, Boolean, Boolean) -> Unit
 ) {
     val extended = BuildBoxTheme.extended
     val context = LocalContext.current
@@ -337,7 +338,50 @@ fun ProjectDetailsScreen(
                         }
                     }
 
-                    if (repoFilesState.isUpdatingZip && repoFilesState.zipProgress != null) {
+                    if (repoFilesState.infoMessage != null) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = SemanticSuccess.copy(alpha = 0.14f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = SemanticSuccess,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = repoFilesState.infoMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SemanticSuccess,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        IconButton(onClick = onClearInfoMessage, modifier = Modifier.size(28.dp)) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "إغلاق",
+                                tint = SemanticSuccess,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (repoFilesState.isUpdatingZip && repoFilesState.zipProgress != null) {
                         item {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
@@ -1573,7 +1617,8 @@ fun ProjectDetailsScreen(
                             uriToUpload,
                             zipBuildType,
                             zipEnableReleases,
-                            zipAutoBumpVersion
+                            zipAutoBumpVersion,
+                            false
                         )
                     },
                     modifier = Modifier
@@ -1584,6 +1629,29 @@ fun ProjectDetailsScreen(
                     Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("رفع التحديث وتشغيل البناء", fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val uriToUpload = activeZipUri
+                        pendingZipUri = null
+                        onUploadZipUpdate(
+                            selectedProject,
+                            uriToUpload,
+                            zipBuildType,
+                            false,
+                            false,
+                            true
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("رفع الكود فقط (بدون بناء أو Release)", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
