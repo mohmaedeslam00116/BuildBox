@@ -4,6 +4,12 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import com.example.ui.components.BuildBoxOrbitalLoader
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -110,6 +116,16 @@ fun ConnectGitHubScreen(
     val context = LocalContext.current
     val extended = BuildBoxTheme.extended
     val primaryGlow = MaterialTheme.colorScheme.primary
+    val glowTransition = rememberInfiniteTransition(label = "connect_glow")
+    val glowAlpha by glowTransition.animateFloat(
+        initialValue = 0.10f,
+        targetValue = 0.22f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow_alpha"
+    )
 
     Box(
         modifier = Modifier
@@ -126,7 +142,7 @@ fun ConnectGitHubScreen(
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            primaryGlow.copy(alpha = 0.14f),
+                            primaryGlow.copy(alpha = glowAlpha),
                             Color.Transparent
                         ),
                         radius = 850f
@@ -201,10 +217,10 @@ fun ConnectGitHubScreen(
                     contentPadding = PaddingValues(horizontal = 20.dp)
                 ) {
                     if (authState.isConnecting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.2.dp,
-                            color = Color(0xFF0B1020)
+                        BuildBoxOrbitalLoader(
+                            size = 24.dp,
+                            primaryColor = Color(0xFF0B1020),
+                            secondaryColor = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
@@ -226,6 +242,7 @@ fun ConnectGitHubScreen(
 
                 // Device Flow Fallback Card (only visible when active)
                 val oauthPrompt = authState.oauthPrompt
+                AnimatedVisibility(visible = oauthPrompt != null) {
                 if (oauthPrompt != null) {
                     BuildBoxCard(selected = true) {
                         Column(
@@ -292,6 +309,7 @@ fun ConnectGitHubScreen(
                             }
                         }
                     }
+                }
                 }
 
                 // Error Pill (only visible on error)

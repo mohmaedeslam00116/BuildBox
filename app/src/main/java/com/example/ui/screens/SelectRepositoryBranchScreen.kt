@@ -25,7 +25,7 @@ import androidx.compose.material.icons.rounded.AltRoute
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
+import com.example.ui.components.RepoListSkeletonLoader
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -173,14 +173,10 @@ fun SelectRepositoryBranchScreen(
 
                     if (repoState.isLoading) {
                         item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 32.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator()
-                            }
+                            RepoListSkeletonLoader(
+                                count = 4,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
                         }
                     } else if (repoState.error != null) {
                         item {

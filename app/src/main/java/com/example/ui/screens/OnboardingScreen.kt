@@ -46,6 +46,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.AnimatedGuideHeroIcon
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxLogoMark
 import com.example.ui.components.PrimaryPillButton
@@ -199,20 +201,10 @@ fun OnboardingScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .size(74.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(38.dp)
-                        )
-                    }
+                    AnimatedGuideHeroIcon(
+                        icon = item.icon,
+                        isActive = pagerState.currentPage == page
+                    )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -235,6 +227,7 @@ fun OnboardingScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
+                    AnimatedEntrance(delayMillis = 80) {
                     BuildBoxCard {
                         Column(
                             modifier = Modifier
@@ -263,6 +256,7 @@ fun OnboardingScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

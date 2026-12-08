@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.BuildRunEntity
+import com.example.ui.components.AnimatedEntrance
+import com.example.ui.components.AnimatedSuccessBurst
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.components.ProjectIconBadge
@@ -134,20 +136,10 @@ fun BuildSuccessScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(80.dp)
-                                .clip(CircleShape)
-                                .background(extended.successBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "تم بنجاح",
-                                tint = extended.onSuccessBg,
-                                modifier = Modifier.size(44.dp)
-                            )
-                        }
+                        AnimatedSuccessBurst(
+                            circleColor = extended.successBg,
+                            checkColor = extended.onSuccessBg
+                        )
                         Text(
                             text = "ملف APK جاهز!",
                             style = MaterialTheme.typography.headlineLarge,
@@ -165,6 +157,7 @@ fun BuildSuccessScreen(
 
                 // File Info Card
                 item {
+                    AnimatedEntrance(delayMillis = 160) {
                     BuildBoxCard {
                         Column(
                             modifier = Modifier.padding(20.dp),
@@ -222,6 +215,7 @@ fun BuildSuccessScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
 

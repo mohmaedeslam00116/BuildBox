@@ -41,7 +41,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.ui.components.AnimatedEntrance
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +79,12 @@ fun BuildFailedScreen(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var showFullLogs by remember { mutableStateOf(true) }
+    val shakeOffset = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        for (target in listOf(-14f, 14f, -10f, 10f, -5f, 5f, 0f)) {
+            shakeOffset.animateTo(target, tween(45))
+        }
+    }
 
     val headline = buildRun?.errorHeadline ?: "Gradle couldn't find a dependency"
     val detail = buildRun?.errorDetail
@@ -143,7 +154,8 @@ fun BuildFailedScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(16f / 10f),
+                            .aspectRatio(16f / 10f)
+                            .graphicsLayer { translationX = shakeOffset.value },
                         shape = RoundedCornerShape(20.dp),
                         color = extended.surfaceLow,
                         border = BorderStroke(1.dp, extended.outlineVariant)
@@ -198,6 +210,7 @@ fun BuildFailedScreen(
 
                 // Suggested Fix Card
                 item {
+                    AnimatedEntrance(delayMillis = 140) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
@@ -230,6 +243,7 @@ fun BuildFailedScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                    }
                     }
                 }
 

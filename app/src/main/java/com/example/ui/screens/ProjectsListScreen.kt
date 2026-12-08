@@ -29,7 +29,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.rotate
+import com.example.ui.components.RepoListSkeletonLoader
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -113,10 +121,21 @@ fun ProjectsListScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    val refreshTransition = rememberInfiniteTransition(label = "refresh_spin")
+                    val refreshAngle by refreshTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(900, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "refresh_angle"
+                    )
                     IconButton(onClick = onLoadRepositories) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "تحديث المستودعات"
+                            contentDescription = "تحديث المستودعات",
+                            modifier = if (repoState.isLoading) Modifier.rotate(refreshAngle) else Modifier
                         )
                     }
                 }
@@ -136,17 +155,18 @@ fun ProjectsListScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                when {
-                    repoState.isLoading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
+                val listUiState = when {
+                    repoState.isLoading -> 0
+                    repoState.error != null -> 1
+                    else -> 2
+                }
+                Crossfade(targetState = listUiState, label = "projects_state") { state ->
+                when (state) {
+                    0 -> {
+                        RepoListSkeletonLoader(count = 5)
                     }
 
-                    repoState.error != null -> {
+                    1 -> {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -269,6 +289,7 @@ fun ProjectsListScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

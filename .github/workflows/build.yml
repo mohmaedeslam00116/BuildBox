@@ -14,10 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup BuildBox Unified Signing Key
-        run: |
-          mkdir -p ~/.android
-          if [ -f .buildbox/debug.keystore ]; then cp .buildbox/debug.keystore ~/.android/debug.keystore; fi
       - name: Clean duplicate legacy icon resources
         run: rm -f app/src/main/res/drawable/ic_buildbox_foreground_1796655550912.*
 

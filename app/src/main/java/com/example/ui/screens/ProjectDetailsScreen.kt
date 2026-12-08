@@ -109,6 +109,9 @@ import com.example.data.model.BuildStatus
 import com.example.data.remote.GitTreeItemDto
 import com.example.ui.RepoFilesUiState
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxOrbitalLoader
+import com.example.ui.components.CodeEditorSkeletonLoader
+import com.example.ui.components.FileTreeSkeletonLoader
 import com.example.ui.components.BuildStatusBadge
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
@@ -895,7 +898,7 @@ fun ProjectDetailsScreen(
                             }
                         }
 
-                        if (repoFilesState.isLoadingFiles || repoFilesState.isSavingFile) {
+                        if (repoFilesState.isSavingFile) {
                             item {
                                 Box(
                                     modifier = Modifier
@@ -903,8 +906,12 @@ fun ProjectDetailsScreen(
                                         .padding(24.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator()
+                                    BuildBoxOrbitalLoader(label = "جاري حفظ التغييرات على GitHub...")
                                 }
+                            }
+                        } else if (repoFilesState.isLoadingFiles) {
+                            item {
+                                FileTreeSkeletonLoader(count = 6)
                             }
                         } else if (repoFilesState.files.isEmpty()) {
                             item {
@@ -1277,9 +1284,7 @@ fun ProjectDetailsScreen(
                     }
 
                     if (repoFilesState.isLoadingFileContent) {
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
+                        CodeEditorSkeletonLoader(modifier = Modifier.weight(1f))
                     } else {
                         // LTR Code Editor filling available height
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

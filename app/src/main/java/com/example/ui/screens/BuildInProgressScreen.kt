@@ -3,7 +3,9 @@ package com.example.ui.screens
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -120,6 +122,20 @@ fun BuildInProgressScreen(
             repeatMode = RepeatMode.Restart
         ),
         label = "spin"
+    )
+    val pulseGlow by infiniteTransition.animateFloat(
+        initialValue = 0.10f,
+        targetValue = 0.28f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1300, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse_glow"
+    )
+    val animatedPct by animateIntAsState(
+        targetValue = progressPct,
+        animationSpec = tween(500),
+        label = "animated_pct"
     )
 
     Scaffold(
@@ -261,7 +277,7 @@ fun BuildInProgressScreen(
                                         )
                                     }
                                     Text(
-                                        text = "$progressPct%",
+                                        text = "$animatedPct%",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
