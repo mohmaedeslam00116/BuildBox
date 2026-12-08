@@ -181,11 +181,20 @@ fun ProjectDetailsScreen(
     var pendingDeleteBatch by remember { mutableStateOf<Set<String>?>(null) }
     var pendingDeleteLabel by remember { mutableStateOf("") }
 
-    val displayedRun = remember(projectBuilds, activeBuildRun) {
-        if (activeBuildRun != null && projectBuilds.any { it.id == activeBuildRun.id }) {
+    val sortedProjectBuilds = remember(projectBuilds) {
+        projectBuilds
+            .filterNot { it.branch == "gh-pages" || it.branch == "gh-pages-site" }
+            .sortedWith(
+                compareByDescending<BuildRunEntity> { it.githubRunId ?: 0L }
+                    .thenByDescending { it.startedAtMillis }
+            )
+    }
+
+    val displayedRun = remember(sortedProjectBuilds, activeBuildRun) {
+        if (activeBuildRun != null && sortedProjectBuilds.any { it.id == activeBuildRun.id }) {
             activeBuildRun
         } else {
-            projectBuilds.firstOrNull()
+            sortedProjectBuilds.firstOrNull()
         }
     }
 
@@ -734,14 +743,14 @@ fun ProjectDetailsScreen(
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
-                                    if (projectBuilds.isEmpty()) {
+                                    if (sortedProjectBuilds.isEmpty()) {
                                         Text(
                                             text = "لا توجد تشغيلات سابقة لهذا المستودع.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     } else {
-                                        projectBuilds.forEach { run ->
+                                        sortedProjectBuilds.forEach { run ->
                                             val isSelected = run.id == displayedRun?.id
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),

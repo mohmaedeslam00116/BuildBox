@@ -460,7 +460,7 @@ class BuildBoxRepository(
                         filesToUpload[existingWorkflowKey] = patched.toByteArray(Charsets.UTF_8)
                     }
                 }
-            } else if (!pushCodeOnly && (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK)) {
+            } else if (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK) {
                 val origYaml = filesToUpload[existingWorkflowKey]?.toString(Charsets.UTF_8)
                 if (origYaml != null) {
                     var patched = origYaml
@@ -606,8 +606,14 @@ class BuildBoxRepository(
             if (!resp.isSuccessful) {
                 throw IllegalStateException("تعذّر جلب سجل التشغيلات (${resp.code()})")
             }
+            // Clean up any previously cached gh-pages runs for this project
+            val existingRuns = buildRunDao.observeAll().first().filter { it.projectId == project.id }
+            existingRuns.filter { it.branch == "gh-pages" || it.branch == "gh-pages-site" }
+                .forEach { buildRunDao.deleteById(it.id) }
+
+            val baseSyncNow = System.currentTimeMillis()
             val ghRuns = resp.body()?.workflowRuns.orEmpty().filterNot { isPagesWorkflowRun(it) }
-            val mapped = ghRuns.map { ghRun ->
+            val mapped = ghRuns.mapIndexed { index, ghRun ->
                 val status = when {
                     ghRun.status != "completed" -> BuildStatus.RUNNING
                     ghRun.conclusion == "success" -> BuildStatus.SUCCESS
@@ -674,8 +680,14 @@ class BuildBoxRepository(
                     errorDetail = if (status == BuildStatus.FAILED) "انتهت المحاولة بالحالة: ${ghRun.conclusion ?: "failure"}" else null,
                     errorSuggestion = null,
                     logsText = logs,
-                    startedAtMillis = System.currentTimeMillis(),
-                    finishedAtMillis = if (status != BuildStatus.RUNNING) System.currentTimeMillis() else null,
+                    startedAtMillis = runCatching {
+                        if (ghRun.createdAt.isNotBlank()) java.time.Instant.parse(ghRun.createdAt).toEpochMilli() else null
+                    }.getOrNull() ?: (baseSyncNow - index * 60_000L),
+                    finishedAtMillis = if (status != BuildStatus.RUNNING) {
+                        runCatching {
+                            if (ghRun.createdAt.isNotBlank()) java.time.Instant.parse(ghRun.createdAt).toEpochMilli() else null
+                        }.getOrNull() ?: (baseSyncNow - index * 60_000L)
+                    } else null,
                     iconKey = project.iconKey
                 )
                 buildRunDao.upsert(entity)
@@ -973,7 +985,7 @@ class BuildBoxRepository(
                         }
                     }
                 }
-            } else if (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK) {
+            } else if (!pushCodeOnly && (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK)) {
                 filesToUpload.keys.filter {
                     it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
                 }.forEach { wfKey ->

@@ -211,7 +211,8 @@ data class WorkflowRunDto(
     val conclusion: String? = null,
     @Json(name = "head_sha") val headSha: String = "",
     @Json(name = "head_branch") val headBranch: String = "main",
-    @Json(name = "html_url") val htmlUrl: String = ""
+    @Json(name = "html_url") val htmlUrl: String = "",
+    @Json(name = "created_at") val createdAt: String = ""
 )
 
 @JsonClass(generateAdapter = true)
