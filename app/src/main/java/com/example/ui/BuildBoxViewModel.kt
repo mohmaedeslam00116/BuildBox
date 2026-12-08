@@ -117,7 +117,7 @@ data class RepoFilesUiState(
 )
 
 data class SelfUpdateUiState(
-    val repoFullName: String = "mohmaedeslam00116/bynBuild-BuildBox",
+    val repoFullName: String = "mohmaedeslam00116/Buildbox",
     val isChecking: Boolean = false,
     val updateInfo: com.example.data.repository.AppUpdateInfo? = null,
     val error: String? = null
