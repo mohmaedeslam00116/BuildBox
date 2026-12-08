@@ -67,6 +67,7 @@ import com.example.ui.SelfUpdateUiState
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 import com.example.ui.theme.ThemeMode
@@ -556,7 +557,8 @@ fun SettingsScreen(
                                     .height(54.dp)
                                     .clickable(onClick = onOpenKeystoreManager)
                                     .padding(horizontal = 16.dp)
-                                    .testTag("settings_keystore_row"),
+                                    .testTag("settings_keystore_row")
+                                    .tourTarget("settings_keystore_row"),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -597,6 +599,7 @@ fun SettingsScreen(
                                     .fillMaxWidth()
                                     .height(54.dp)
                                     .clickable(onClick = onOpenGuide)
+                                    .tourTarget("settings_guide_row")
                                     .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -85,6 +86,7 @@ import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.PrimaryPillButton
+import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 
@@ -165,6 +167,7 @@ fun HomeDashboardScreen(
     onInstallSelfUpdate: () -> Unit = {},
     onNavigateTab: (BottomTab) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenLearningCenter: () -> Unit = {},
     onDisconnect: () -> Unit,
     onPickZipUri: (Uri) -> Unit,
     onCreateRepoAndBuild: (repoName: String, isPrivate: Boolean, buildType: BuildOutputType, enableGitHubReleases: Boolean, autoBumpVersion: Boolean) -> Unit
@@ -235,12 +238,42 @@ fun HomeDashboardScreen(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = strings.settings,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                onClick = onOpenLearningCenter,
+                                modifier = Modifier.tourTarget("home_learn_btn"),
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MenuBook,
+                                        contentDescription = "الدليل والتعلم",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "الدليل والتعلم",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Settings,
+                                    contentDescription = strings.settings,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -428,6 +461,7 @@ fun HomeDashboardScreen(
                                     zipPickerLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
                                 },
                                 enabled = !uploadState.isUploading && !uploadState.isInspecting,
+                                modifier = Modifier.tourTarget("home_zip_btn"),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp),
@@ -689,6 +723,7 @@ fun HomeDashboardScreen(
                         text = if (uploadState.isUploading) "جاري الرفع..." else "رفع",
                         leadingIcon = Icons.Rounded.CloudUpload,
                         enabled = uploadState.zipInfo != null && repoName.isNotBlank() && !uploadState.isUploading && !uploadState.isInspecting,
+                        modifier = Modifier.tourTarget("home_build_btn"),
                         onClick = { onCreateRepoAndBuild(repoName, isPrivate, selectedBuildType, enableGitHubReleases, autoBumpVersion) },
                         modifier = Modifier.fillMaxWidth()
                     )

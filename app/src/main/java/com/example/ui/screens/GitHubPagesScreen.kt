@@ -77,6 +77,7 @@ import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxOrbitalLoader
 import com.example.ui.components.PrimaryPillButton
+import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 
@@ -264,6 +265,7 @@ fun GitHubPagesScreen(
                 // Upload File Card
                 item {
                     BuildBoxCard(
+                        modifier = Modifier.tourTarget("pages_file_picker"),
                         selected = selectedUri != null,
                         onClick = {
                             filePickerLauncher.launch(
@@ -450,6 +452,7 @@ fun GitHubPagesScreen(
                         PrimaryPillButton(
                             text = "بناء ونشر على GitHub Pages",
                             leadingIcon = Icons.Rounded.RocketLaunch,
+                            modifier = Modifier.tourTarget("pages_deploy_btn"),
                             enabled = selectedUri != null && (createNewRepo || selectedExistingRepo.isNotBlank()),
                             onClick = {
                                 val uri = selectedUri ?: return@PrimaryPillButton

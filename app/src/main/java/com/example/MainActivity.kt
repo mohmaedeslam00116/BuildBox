@@ -23,7 +23,18 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.model.BuildStatus
 import com.example.ui.BuildBoxViewModel
 import com.example.ui.components.ApkInstallAndPermissionsSheet
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.example.ui.components.BottomTab
+import com.example.ui.components.InAppTourOverlay
+import com.example.ui.components.LocalTourRegistry
+import com.example.ui.components.TourTargetRegistry
+import com.example.ui.components.buildBoxTourSteps
 import com.example.ui.screens.BuildConfigurationScreen
 import com.example.ui.screens.BuildFailedScreen
 import com.example.ui.screens.BuildHistoryScreen
@@ -34,6 +45,7 @@ import com.example.ui.screens.CreateNewProjectScreen
 import com.example.ui.screens.EmptyErrorStatesScreen
 import com.example.ui.screens.GitHubPagesScreen
 import com.example.ui.screens.HomeDashboardScreen
+import com.example.ui.screens.LearningCenterScreen
 import com.example.ui.screens.KeystoreManagerScreen
 import com.example.ui.screens.AppGuideScreen
 import com.example.ui.screens.OnboardingScreen
@@ -50,6 +62,7 @@ object BuildBoxRoutes {
     const val SPLASH = "splash"
     const val ONBOARDING = "onboarding"
     const val APP_GUIDE = "app_guide"
+    const val LEARNING_CENTER = "learning_center"
     const val CONNECT_GITHUB = "connect_github"
     const val HOME = "home"
     const val PROJECTS = "projects"
@@ -108,6 +121,9 @@ fun BuildBoxApp(
 ) {
     val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val hasSeenAppGuide by viewModel.hasSeenAppGuide.collectAsStateWithLifecycle()
+    val tourRegistry = remember { TourTargetRegistry() }
+    var isTourActive by remember { mutableStateOf(false) }
+    var tourStepIndex by remember { mutableIntStateOf(0) }
     val isAuthenticated by viewModel.isAuthenticated.collectAsStateWithLifecycle()
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     val oauthClientId by viewModel.oauthClientId.collectAsStateWithLifecycle()
@@ -147,7 +163,29 @@ fun BuildBoxApp(
     ) {
         val navController = rememberNavController()
 
-        LaunchedEffect(pendingOAuthCode) {
+        LaunchedEffect(isTourActive, tourStepIndex) {
+        if (isTourActive) {
+            val step = buildBoxTourSteps.getOrNull(tourStepIndex)
+            if (step != null) {
+                val route = when (step.tab) {
+                    BottomTab.HOME -> BuildBoxRoutes.HOME
+                    BottomTab.PROJECTS -> BuildBoxRoutes.PROJECTS
+                    BottomTab.PAGES -> BuildBoxRoutes.PAGES
+                    BottomTab.BUILDS -> BuildBoxRoutes.BUILDS
+                    BottomTab.SETTINGS -> BuildBoxRoutes.SETTINGS
+                }
+                if (navController.currentDestination?.route != route) {
+                    navController.navigate(route) {
+                        popUpTo(BuildBoxRoutes.HOME) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(pendingOAuthCode) {
             if (!pendingOAuthCode.isNullOrBlank()) {
                 val code = pendingOAuthCode
                 onOAuthCodeConsumed()
@@ -184,6 +222,8 @@ fun BuildBoxApp(
             navController.navigate(route)
         }
 
+        CompositionLocalProvider(LocalTourRegistry provides tourRegistry) {
+            Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
             startDestination = BuildBoxRoutes.SPLASH,
@@ -246,33 +286,40 @@ fun BuildBoxApp(
             }
 
             composable(BuildBoxRoutes.CONNECT_GITHUB) {
-                val postLoginDestination = if (hasSeenAppGuide) BuildBoxRoutes.HOME else BuildBoxRoutes.APP_GUIDE
+                val finishLogin = {
+                    if (!hasSeenAppGuide) {
+                        tourStepIndex = 0
+                        isTourActive = true
+                    }
+                    navController.navigate(BuildBoxRoutes.HOME) {
+                        popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
+                    }
+                }
                 ConnectGitHubScreen(
                     authState = authState,
                     savedClientId = oauthClientId,
                     onStartOAuth = { clientId ->
-                        viewModel.startOAuthLogin(clientId) {
-                            navController.navigate(postLoginDestination) {
-                                popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
-                            }
-                        }
+                        viewModel.startOAuthLogin(clientId) { finishLogin() }
                     },
                     onCancelOAuth = { viewModel.cancelOAuthLogin() },
                     onCheckOAuthNow = {
-                        viewModel.checkOAuthNow {
-                            navController.navigate(postLoginDestination) {
-                                popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
-                            }
-                        }
+                        viewModel.checkOAuthNow { finishLogin() }
                     },
                     onConnectWithToken = { token ->
-                        viewModel.connectWithToken(token) {
-                            navController.navigate(postLoginDestination) {
-                                popUpTo(BuildBoxRoutes.CONNECT_GITHUB) { inclusive = true }
-                            }
-                        }
+                        viewModel.connectWithToken(token) { finishLogin() }
                     },
                     onClearError = { viewModel.clearAuthError() }
+                )
+            }
+
+            composable(BuildBoxRoutes.LEARNING_CENTER) {
+                LearningCenterScreen(
+                    onBack = { navController.popBackStack() },
+                    onReplayTour = {
+                        navController.popBackStack()
+                        tourStepIndex = 0
+                        isTourActive = true
+                    }
                 )
             }
 
@@ -302,6 +349,7 @@ fun BuildBoxApp(
                     onInstallSelfUpdate = { viewModel.installSelfUpdateFromRelease() },
                     onNavigateTab = ::navigateBottomTab,
                     onOpenSettings = { navigateBottomTab(BottomTab.SETTINGS) },
+                    onOpenLearningCenter = { navController.navigate(BuildBoxRoutes.LEARNING_CENTER) },
                     onDisconnect = {
                         viewModel.disconnectGitHub {
                             navController.navigate(BuildBoxRoutes.CONNECT_GITHUB) {
@@ -616,7 +664,8 @@ fun BuildBoxApp(
                         navController.navigate(BuildBoxRoutes.EMPTY_ERROR_STATES)
                     },
                     onOpenGuide = {
-                        navController.navigate(BuildBoxRoutes.APP_GUIDE)
+                        tourStepIndex = 0
+                        isTourActive = true
                     },
                     onDisconnect = {
                         viewModel.disconnectGitHub {
@@ -639,6 +688,34 @@ fun BuildBoxApp(
                     },
                     onBack = { navController.popBackStack() }
                 )
+            }
+        }
+                if (isTourActive) {
+                    val activeStep = buildBoxTourSteps.getOrElse(tourStepIndex) { buildBoxTourSteps.first() }
+                    InAppTourOverlay(
+                        stepIndex = tourStepIndex,
+                        totalSteps = buildBoxTourSteps.size,
+                        step = activeStep,
+                        registry = tourRegistry,
+                        onPrev = {
+                            if (tourStepIndex > 0) tourStepIndex -= 1
+                        },
+                        onNext = {
+                            if (tourStepIndex < buildBoxTourSteps.lastIndex) {
+                                tourStepIndex += 1
+                            } else {
+                                isTourActive = false
+                                viewModel.markAppGuideSeen()
+                                navigateBottomTab(BottomTab.HOME)
+                            }
+                        },
+                        onSkip = {
+                            isTourActive = false
+                            viewModel.markAppGuideSeen()
+                            navigateBottomTab(BottomTab.HOME)
+                        }
+                    )
+                }
             }
         }
 

@@ -326,7 +326,7 @@ fun BuildBoxBottomBar(
                     unselectedIcon = Icons.Outlined.Home,
                     testTag = "nav_home",
                     onClick = { onSelectTab(BottomTab.HOME) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).tourTarget("nav_tab_home")
                 )
                 BottomNavItem(
                     label = strings.projects,
@@ -335,7 +335,7 @@ fun BuildBoxBottomBar(
                     unselectedIcon = Icons.Outlined.FolderOpen,
                     testTag = "nav_projects",
                     onClick = { onSelectTab(BottomTab.PROJECTS) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).tourTarget("nav_tab_projects")
                 )
                 BottomNavItem(
                     label = strings.pages,
@@ -344,7 +344,7 @@ fun BuildBoxBottomBar(
                     unselectedIcon = Icons.Outlined.Language,
                     testTag = "nav_pages",
                     onClick = { onSelectTab(BottomTab.PAGES) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).tourTarget("nav_tab_pages")
                 )
                 BottomNavItem(
                     label = strings.builds,
@@ -353,7 +353,7 @@ fun BuildBoxBottomBar(
                     unselectedIcon = Icons.Outlined.BuildCircle,
                     testTag = "nav_builds",
                     onClick = { onSelectTab(BottomTab.BUILDS) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).tourTarget("nav_tab_builds")
                 )
                 BottomNavItem(
                     label = strings.settings,
@@ -362,7 +362,7 @@ fun BuildBoxBottomBar(
                     unselectedIcon = Icons.Outlined.Settings,
                     testTag = "nav_settings",
                     onClick = { onSelectTab(BottomTab.SETTINGS) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).tourTarget("nav_tab_settings")
                 )
             }
         }

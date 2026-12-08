@@ -251,7 +251,7 @@ fun AppGuideScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                GuideChapterHero(chapter = guideChapters[page])
+                GuideChapterHero(chapter = guideChapters[page], isActive = pagerState.currentPage == page)
                 when (page) {
                     0 -> GuidePageSetup()
                     1 -> GuidePagePrepare()
@@ -314,20 +314,16 @@ fun AppGuideScreen(
 }
 
 @Composable
-private fun GuideChapterHero(chapter: GuideChapterMeta) {
+private fun GuideChapterHero(chapter: GuideChapterMeta, isActive: Boolean) {
     AnimatedEntrance {
-        BuildBoxCard(
-            containerColor = BuildBoxTheme.extended.surfaceLow
-        ) {
+        BuildBoxCard(selected = isActive) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 AnimatedGuideHeroIcon(
                     icon = chapter.icon,
-                    accent = chapter.accent,
-                    boxSize = 56.dp,
-                    iconSize = 28.dp
+                    isActive = isActive
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -453,7 +449,7 @@ private fun GuidePagePrepare() {
                 ) {
                     Text(
                         text = "✓ project.zip/\n  ├─ app/\n  ├─ build.gradle.kts\n  └─ .github/workflows/build.yml",
-                        style = CodeTypography.bodySmall,
+                        style = CodeTypography,
                         color = SemanticSuccess,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -465,7 +461,7 @@ private fun GuidePagePrepare() {
                 ) {
                     Text(
                         text = "✕ project.zip/\n  └─ folder1/folder2/   (تداخل متعدد قد يعطل المسارات)",
-                        style = CodeTypography.bodySmall,
+                        style = CodeTypography,
                         color = SemanticDanger,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -528,7 +524,7 @@ private fun GuidePagePrepare() {
             ) {
                 Text(
                     text = aiPrompt,
-                    style = CodeTypography.bodySmall,
+                    style = CodeTypography,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp)
                 )
@@ -624,7 +620,7 @@ private fun GuidePageBuild() {
             ) {
                 Text(
                     text = "[00:04] Pushing atomic Git tree to main\n[00:38] > Task :app:compileReleaseKotlin\n[00:44] > Task :app:validateSigningRelease\n✓ app-release.apk ready · Install or Share",
-                    style = CodeTypography.bodySmall,
+                    style = CodeTypography,
                     color = SemanticSuccess,
                     modifier = Modifier.padding(12.dp)
                 )
@@ -707,9 +703,7 @@ private fun GuidePageHelpAndFaq() {
         )
     }
 
-    BuildBoxCard(
-        containerColor = BrandIndigo.copy(alpha = 0.14f)
-    ) {
+    BuildBoxCard(selected = true) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -745,7 +739,7 @@ private fun GuideGlossaryLine(term: String, desc: String) {
         ) {
             Text(
                 text = term,
-                style = CodeTypography.labelSmall,
+                style = CodeTypography,
                 fontWeight = FontWeight.Bold,
                 color = BrandIndigo,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
