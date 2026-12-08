@@ -12,8 +12,9 @@ android {
     applicationId = "com.buildbox.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 2
-    versionName = "2.0.0"
+    val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.trim()?.toIntOrNull()
+    versionCode = if (ciRunNumber != null) 2 + ciRunNumber else 3
+    versionName = if (ciRunNumber != null) "2.0.$ciRunNumber" else "2.0.1"
 
     val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID")?.trim()?.takeIf { it.isNotBlank() } ?: ""
     buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
