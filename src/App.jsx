@@ -2,277 +2,204 @@ import React, { useEffect, useState } from 'react'
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
-  CloudUpload,
-  Code2,
   Copy,
   Download,
-  FolderGit2,
   Github,
-  Globe,
-  Languages,
-  Rocket,
-  ShieldCheck,
-  Sparkles,
+  Play,
+  RotateCcw,
   Terminal,
-  Zap,
 } from 'lucide-react'
 
-const REPO_FULL_NAME = 'mohmaedeslam00116/Buildbox'
+const REPO = 'mohmaedeslam00116/Buildbox'
 
-const COPY = {
-  ar: {
-    dir: 'rtl',
-    navFeatures: 'المميزات',
-    navWorkflow: 'كيف يعمل',
-    navPrompt: 'برومبت الذكاء الاصطناعي',
-    navFaq: 'الأسئلة الشائعة',
-    downloadBtn: 'تنزيل APK',
-    badge: 'مفتوح المصدر · يبني نفسه عبر GitHub Actions',
-    heroTitle1: 'ابنِ تطبيقات أندرويد',
-    heroTitle2: 'ومواقعك من هاتفك',
-    heroSub:
-      'حوّل أي ملف ZIP أو مشروع ذكاء اصطناعي إلى تطبيق أندرويد جاهز للتثبيت (Debug أو Release) أو موقع منشور على GitHub Pages بدون حاسوب.',
-    ctaDownload: 'تنزيل أحدث إصدار',
-    ctaGithub: 'المستودع على GitHub',
-    releasePrefix: 'أحدث إصدار:',
-    loadingRelease: 'جاري جلب أحدث إصدار...',
-    fallbackRelease: 'متاح عبر GitHub Releases',
-    phoneTitle: 'جاري بناء التطبيق...',
-    phoneSub: 'ترجمة الكود وتوقيع الحزمة سحابياً',
-    phoneStep1: 'مزامنة مفتاح التوقيع الموحّد',
-    phoneStep2: 'تجميع وبناء حزمة Release APK',
-    phoneStep3: 'النشر على GitHub Releases',
-    featuresTitle: 'كل ما تحتاجه للبناء والنشر في جيبك',
-    featuresSub: 'صُمم BuildBox ليجمع قوة GitHub Actions وسهولة تطبيقات الهاتف في واجهة عربية متكاملة.',
-    features: [
-      {
-        icon: CloudUpload,
-        title: 'بناء سحابي Debug و Release',
-        desc: 'ارفع ملف ZIP لمشروع Android أو Flutter أو React Native واختر Debug للتجربة السريعة أو Release للإنتاج.',
-        color: 'from-indigo-500/20 to-indigo-500/5 text-indigo-400',
-      },
-      {
-        icon: ShieldCheck,
-        title: 'مفتاح توقيع موحّد لكل حساب',
-        desc: 'يُنشئ التطبيق مفتاح توقيع خاصاً بك ويحفظه في مستودع سري بحسابك لتثبيت التحديثات فوق النسخ القديمة بدون تعارض.',
-        color: 'from-teal-500/20 to-teal-500/5 text-teal-400',
-      },
-      {
-        icon: Globe,
-        title: 'نشر مواقع GitHub Pages',
-        desc: 'تبويب مخصص لرفع مواقع HTML/CSS/JS أو مشاريع React وVite وبنائها ونشرها تلقائياً على رابط github.io.',
-        color: 'from-sky-500/20 to-sky-500/5 text-sky-400',
-      },
-      {
-        icon: Code2,
-        title: 'تصفح الملفات ومحرر أكواد',
-        desc: 'افتح أي ملف في مستودعك، عدّل الأكواد في محرر متكامل، احذف ملفات أو مجلدات، وارفع تحديثات ZIP مباشرةً.',
-        color: 'from-violet-500/20 to-violet-500/5 text-violet-400',
-      },
-      {
-        icon: Sparkles,
-        title: 'برومبت ذكاء اصطناعي جاهز',
-        desc: 'انسخ البرومبت المدمج وأرسله لأي نموذج ذكاء اصطناعي ليُنتج لك مشروعاً جاهزاً بالهيكل الصحيح وملف Workflow.',
-        color: 'from-amber-500/20 to-amber-500/5 text-amber-400',
-      },
-      {
-        icon: Zap,
-        title: 'تحديث ذاتي ورفع إصدار تلقائي',
-        desc: 'تحقق من تحديثات التطبيق عبر GitHub Releases، وفعّل رفع رقم الإصدار (+0.0.1) تلقائياً قبل كل بناء.',
-        color: 'from-emerald-500/20 to-emerald-500/5 text-emerald-400',
-      },
+const SIMULATIONS = {
+  debug: {
+    label: 'Debug APK',
+    cmd: 'gradle :app:assembleDebug --no-daemon',
+    logs: [
+      '[00:00.12] Reading archive BuildBox-project.zip (765 KB)',
+      '[00:01.04] Flattening root directory & validating .github/workflows/build.yml',
+      '[00:02.41] Injecting unified keystore -> .buildbox/debug.keystore',
+      '[00:04.18] Pushing atomic Git tree (75 blobs) to main',
+      '[00:05.02] Dispatching GitHub Actions runner (ubuntu-latest, Java 21)',
+      '[00:38.60] > Task :app:compileDebugKotlin',
+      '[00:44.12] > Task :app:packageDebug',
+      '[00:45.00] Artifact ready: app-debug.apk (14.2 MB) · SHA-256 verified',
     ],
-    workflowTitle: 'من فكرة إلى APK أو موقع في 3 خطوات',
-    workflow: [
-      {
-        num: '01',
-        title: 'اربط حساب GitHub',
-        desc: 'سجّل الدخول بضغطة زر عبر GitHub OAuth أو باستخدام Personal Access Token.',
-      },
-      {
-        num: '02',
-        title: 'ارفع ملف ZIP أو الموقع',
-        desc: 'اختر أرشيف تطبيقك أو موقعك وحدد إعدادات البناء (Debug / Release / GitHub Pages).',
-      },
-      {
-        num: '03',
-        title: 'ثبّت التطبيق أو افتح الموقع',
-        desc: 'تابع خطوات البناء لحظياً، ثم ثبّت الـ APK مباشرةً على هاتفك أو افتح رابط موقعك المنشور.',
-      },
-    ],
-    promptTitle: 'جرّب برومبت BuildBox مع الذكاء الاصطناعي',
-    promptSub: 'أرسل هذا البرومبت مع فكرة تطبيقك لأي ذكاء اصطناعي للحصول على ملف ZIP يبنيه BuildBox بنجاح من المرة الأولى.',
-    copyPrompt: 'نسخ البرومبت',
-    copiedPrompt: 'تم النسخ!',
-    promptText:
-      'أنشئ لي مشروع Android (Kotlin + Jetpack Compose) كامل داخل ملف ZIP جاهز للبناء عبر GitHub Actions، بحيث يحتوي في جذره على build.gradle.kts و settings.gradle.kts و مجلد .github/workflows/build.yml مع استخدام gradle :app:assembleDebug و رفع الـ APK عبر actions/upload-artifact@v4. فكرة التطبيق هي: [اكتب فكرتك هنا].',
-    faqTitle: 'الأسئلة الشائعة',
-    faqs: [
-      {
-        q: 'هل أحتاج إلى حاسوب أو Android Studio؟',
-        a: 'لا، كل عمليات الترجمة والبناء والتوقيع تتم سحابياً مجاناً على خوادم GitHub Actions الخاصة بحسابك، وتثبّت التطبيق مباشرةً على هاتفك.',
-      },
-      {
-        q: 'هل مفتاح التوقيع الموحّد آمن وخاص بي؟',
-        a: 'نعم، يُنشأ المفتاح محلياً ويُحفظ في مستودع خاص (Private) باسم buildbox-signing-key داخل حسابك أنت على GitHub فقط، ولا يطّلع عليه أي مستخدم آخر.',
-      },
-      {
-        q: 'ما أنواع المواقع المدعومة في تبويب GitHub Pages؟',
-        a: 'يدعم مواقع HTML/CSS/JS الثابتة (حتى لو كان ملف HTML واحداً)، كما يكتشف مشاريع React وVite وNode.js تلقائياً ويبنيها قبل النشر.',
-      },
-      {
-        q: 'كيف يحدّث BuildBox نفسه؟',
-        a: 'من الإعدادات ← تحديثات BuildBox (GitHub Releases)، يتحقق التطبيق من أحدث إصدار منشور ويحمّل الـ APK ويثبّته مباشرةً.',
-      },
-    ],
-    footerRights: 'صُنع بكل شغف للمطورين على الهواتف · مفتوح المصدر برخصة MIT',
   },
-  en: {
-    dir: 'ltr',
-    navFeatures: 'Features',
-    navWorkflow: 'How It Works',
-    navPrompt: 'AI Prompt',
-    navFaq: 'FAQ',
-    downloadBtn: 'Download APK',
-    badge: 'Open Source · Self-Built via GitHub Actions',
-    heroTitle1: 'Build Android Apps',
-    heroTitle2: '& Websites From Your Phone',
-    heroSub:
-      'Turn any ZIP project or AI-generated codebase into an installable Android APK (Debug or Release) or a live GitHub Pages website—zero PC required.',
-    ctaDownload: 'Download Latest APK',
-    ctaGithub: 'View on GitHub',
-    releasePrefix: 'Latest Release:',
-    loadingRelease: 'Fetching latest release...',
-    fallbackRelease: 'Available on GitHub Releases',
-    phoneTitle: 'Building Your App...',
-    phoneSub: 'Compiling & signing in the cloud',
-    phoneStep1: 'Syncing unified account keystore',
-    phoneStep2: 'Compiling Release APK bundle',
-    phoneStep3: 'Publishing to GitHub Releases',
-    featuresTitle: 'Everything You Need to Build & Ship',
-    featuresSub: 'BuildBox brings the full power of GitHub Actions into a fast, native mobile experience.',
-    features: [
-      {
-        icon: CloudUpload,
-        title: 'Cloud Debug & Release Builds',
-        desc: 'Upload Android, Flutter, or React Native ZIP archives and build Debug or production Release APKs.',
-        color: 'from-indigo-500/20 to-indigo-500/5 text-indigo-400',
-      },
-      {
-        icon: ShieldCheck,
-        title: 'Unified Per-Account Keystore',
-        desc: 'Automatically stores a private signing key in your own GitHub account so app updates install seamlessly.',
-        color: 'from-teal-500/20 to-teal-500/5 text-teal-400',
-      },
-      {
-        icon: Globe,
-        title: 'GitHub Pages Deployment',
-        desc: 'Dedicated tab to upload HTML/CSS/JS or React/Vite sites and publish them straight to github.io.',
-        color: 'from-sky-500/20 to-sky-500/5 text-sky-400',
-      },
-      {
-        icon: Code2,
-        title: 'Repo Browser & Code Editor',
-        desc: 'Browse folders, edit source files in a full-screen editor, delete files/folders, and push ZIP updates.',
-        color: 'from-violet-500/20 to-violet-500/5 text-violet-400',
-      },
-      {
-        icon: Sparkles,
-        title: 'Built-In AI Prompt Helper',
-        desc: 'Copy ready-made prompts for any AI assistant to generate build-ready ZIPs with valid GitHub workflows.',
-        color: 'from-amber-500/20 to-amber-500/5 text-amber-400',
-      },
-      {
-        icon: Zap,
-        title: 'OTA Updates & Version Bump',
-        desc: 'Self-update directly via GitHub Releases and optionally auto-bump versionCode & versionName (+0.0.1).',
-        color: 'from-emerald-500/20 to-emerald-500/5 text-emerald-400',
-      },
+  release: {
+    label: 'Release Signed',
+    cmd: 'gradle :app:assembleRelease --no-daemon',
+    logs: [
+      '[00:00.10] Reading archive & bumping versionCode (+1) / versionName (+0.0.1)',
+      '[00:01.35] Loading account keystore from mohmaedeslam00116/buildbox-signing-key',
+      '[00:03.20] Exporting KEYSTORE_PATH & KEY_ALIAS to $GITHUB_ENV',
+      '[00:34.80] > Task :app:compileReleaseKotlin',
+      '[00:41.15] > Task :app:validateSigningRelease',
+      '[00:43.90] > Task :app:assembleRelease',
+      '[00:46.20] Publishing release v2.0.24 via gh release create',
+      '[00:47.05] Done. OTA update live on GitHub Releases.',
     ],
-    workflowTitle: 'From Idea to APK or Live Site in 3 Steps',
-    workflow: [
-      {
-        num: '01',
-        title: 'Connect GitHub',
-        desc: 'Sign in with 1-tap GitHub OAuth or a Personal Access Token.',
-      },
-      {
-        num: '02',
-        title: 'Upload ZIP or Website',
-        desc: 'Pick your project archive and choose Debug, Release, or GitHub Pages deployment.',
-      },
-      {
-        num: '03',
-        title: 'Install APK or Open Site',
-        desc: 'Monitor live build steps, inspect logs, and install the APK or open your live URL.',
-      },
+  },
+  pages: {
+    label: 'GitHub Pages',
+    cmd: 'actions/deploy-pages@v4',
+    logs: [
+      '[00:00.08] Detecting package.json (React + Vite + Tailwind)',
+      '[00:02.11] Creating public repository & pushing 8 source files',
+      '[00:03.40] Enabling GitHub Pages (build_type: workflow)',
+      '[00:14.22] Running npm install && npm run build',
+      '[00:18.90] Built dist/index.html + assets in 4.6s',
+      '[00:21.05] Uploading artifact via actions/upload-pages-artifact@v3',
+      '[00:27.40] Deployed -> https://mohmaedeslam00116.github.io/Buildbox/',
     ],
-    promptTitle: 'Use BuildBox AI Prompt',
-    promptSub: 'Paste this prompt with your app idea into any AI model to get a ZIP ready for BuildBox.',
-    copyPrompt: 'Copy Prompt',
-    copiedPrompt: 'Copied!',
-    promptText:
-      'Create a complete Android (Kotlin + Jetpack Compose) project inside a ZIP archive ready for GitHub Actions, with build.gradle.kts, settings.gradle.kts, and .github/workflows/build.yml at the root running gradle :app:assembleDebug and uploading the APK with actions/upload-artifact@v4. App idea: [Write your idea here].',
-    faqTitle: 'Frequently Asked Questions',
-    faqs: [
-      {
-        q: 'Do I need a PC or Android Studio?',
-        a: 'No. All compilation, signing, and deployment run in the cloud on your GitHub Actions minutes.',
-      },
-      {
-        q: 'Is my unified signing key private and secure?',
-        a: 'Yes. Your key is generated for your account and stored inside a private repository (buildbox-signing-key) that only you own.',
-      },
-      {
-        q: 'What websites can I deploy with the GitHub Pages tab?',
-        a: 'Both static HTML/CSS/JS sites (even a single .html file) and Node/React/Vite projects—BuildBox auto-detects and builds them.',
-      },
-      {
-        q: 'How does BuildBox update itself?',
-        a: 'Inside Settings → BuildBox Updates (GitHub Releases), BuildBox checks for the latest release and installs the new APK directly.',
-      },
-    ],
-    footerRights: 'Crafted for mobile builders · Open Source under MIT License',
   },
 }
 
-function BuildBoxLogo({ size = 36 }) {
+const DATA = {
+  ar: {
+    dir: 'rtl',
+    nav: [
+      { href: '#pipeline', label: 'المسار' },
+      { href: '#matrix', label: 'المواصفات' },
+      { href: '#signing', label: 'التوقيع' },
+      { href: '#prompt', label: 'البرومبت' },
+    ],
+    statusLive: 'متاح ومفتوح المصدر',
+    heroKicker: '00 / MOBILE CLOUD BUILD SYSTEM',
+    heroTitle: 'ابْنِ تطبيقات أندرويد ومواقعك من الهاتف.',
+    heroSub:
+      'أداة مفتوحة المصدر ترفع مشاريعك المضغوطة إلى GitHub، تدير التوقيع الموحّد، تترجم الكود عبر GitHub Actions، وتثبّت الـ APK أو تنشر موقعك على GitHub Pages دون الحاجة إلى حاسوب.',
+    btnDownload: 'تنزيل أحدث APK',
+    btnSource: 'المصدر على GitHub',
+    releaseText: 'الإصدار الحالي',
+    simRun: 'تشغيل المحاكاة',
+    simReset: 'إعادة',
+    pipeKicker: '01 / PIPELINE SCHEMATIC',
+    pipeTitle: 'مسار التنفيذ الفعلي',
+    pipeSteps: [
+      { n: '01', t: 'استيراد محلي', d: 'قراءة أرشيف ZIP أو ملف HTML على الهاتف وتنظيف المجلدات المتداخلة.' },
+      { n: '02', t: 'رفع ذري عبر API', d: 'إنشاء Blobs و Tree و Commit واحدة مباشرةً عبر Git Data API.' },
+      { n: '03', t: 'بناء سحابي', d: 'تشغيل Gradle أو Flutter أو Node.js على خوادم Ubuntu في GitHub Actions.' },
+      { n: '04', t: 'تسليم مباشر', d: 'تثبيت APK موقّع، نشر في GitHub Releases، أو إطلاق موقع على github.io.' },
+    ],
+    matrixKicker: '02 / TARGET MATRIX',
+    matrixTitle: 'مصفوفة الدعم والمخرجات',
+    matrixHeaders: ['البيئة', 'الملفات المطلوبة', 'التوقيع / البناء', 'المخرج'],
+    matrixRows: [
+      ['Android (Kotlin / Compose)', 'build.gradle.kts · build.yml', 'توقيع موحّد تلقائي + رفع إصدار', 'Debug / Release APK'],
+      ['Flutter', 'pubspec.yaml · build.yml', 'تحديث pubspec + Gradle', 'Android APK'],
+      ['React / Vite / Node', 'package.json · vite.config', 'Node 20 · npm run build', 'GitHub Pages (dist/)'],
+      ['Static HTML / CSS / JS', 'index.html (أو ملف .html مفرد)', 'نشر مباشر بدون تبعيات', 'GitHub Pages (/)'],
+    ],
+    signKicker: '03 / UNIFIED KEYSTORE ARCHITECTURE',
+    signTitle: 'مفتاح توقيع واحد، معزول لكل حساب.',
+    signBody:
+      'بدلاً من فقدان التوقيع عند كل بناء سحابي، يُنشئ BuildBox مفتاح RSA-2048 بصيغة PKCS12 داخل مستودع خاص (Private) في حسابك باسم buildbox-signing-key. لا يُشارَك هذا المفتاح مع أي مستخدم آخر، ولا يُحقن في المستودعات العامة لحمايتك—ويمكنك نسخه بصيغة Base64 إلى GitHub Secrets بضغطة زر.',
+    signFacts: [
+      { k: 'الخوارزمية', v: 'RSA-2048 · PKCS12' },
+      { k: 'مستودع الحفظ', v: 'buildbox-signing-key (Private)' },
+      { k: 'تخزين الرموز', v: 'Android Keystore AES-GCM' },
+      { k: 'المستودعات العامة', v: 'SIGNING_KEY_BASE64 Secret' },
+    ],
+    promptKicker: '04 / AI PROMPT',
+    promptTitle: 'برومبت تجهيز المشاريع',
+    promptSub: 'استخدمه مع أي نموذج ذكاء اصطناعي لإنتاج أرشيف ZIP متوافق مع BuildBox من المحاولة الأولى.',
+    copy: 'نسخ',
+    copied: 'نُسخ',
+    promptText:
+      'أنشئ مشروع Android (Kotlin + Jetpack Compose) كامل داخل ملف ZIP جاهز للبناء عبر GitHub Actions، بحيث يحتوي في جذره على build.gradle.kts و settings.gradle.kts و .github/workflows/build.yml مع تشغيل gradle :app:assembleDebug ورفع الـ APK عبر actions/upload-artifact@v4. فكرة التطبيق: [اكتب فكرتك هنا].',
+    footerLeft: 'BuildBox · رخصة MIT مفتوحة المصدر',
+  },
+  en: {
+    dir: 'ltr',
+    nav: [
+      { href: '#pipeline', label: 'Pipeline' },
+      { href: '#matrix', label: 'Matrix' },
+      { href: '#signing', label: 'Signing' },
+      { href: '#prompt', label: 'Prompt' },
+    ],
+    statusLive: 'Open Source',
+    heroKicker: '00 / MOBILE CLOUD BUILD SYSTEM',
+    heroTitle: 'Compile Android apps and ship sites from your phone.',
+    heroSub:
+      'An open-source mobile client that commits ZIP archives to GitHub, manages unified signing keys, runs GitHub Actions builds, and installs APKs or deploys GitHub Pages—without a PC.',
+    btnDownload: 'Download Latest APK',
+    btnSource: 'Source on GitHub',
+    releaseText: 'Latest Release',
+    simRun: 'Simulate Run',
+    simReset: 'Reset',
+    pipeKicker: '01 / PIPELINE SCHEMATIC',
+    pipeTitle: 'How every build executes',
+    pipeSteps: [
+      { n: '01', t: 'Local Ingestion', d: 'Reads ZIP or single HTML files on-device and strips redundant wrapper folders.' },
+      { n: '02', t: 'Atomic Git Push', d: 'Creates blobs, tree, and commit directly through the GitHub Git Data API.' },
+      { n: '03', t: 'Cloud Runner', d: 'Executes Gradle, Flutter, or Node 20 builds on GitHub Actions Ubuntu runners.' },
+      { n: '04', t: 'Direct Delivery', d: 'Installs signed APKs via FileProvider, publishes Releases, or deploys github.io.' },
+    ],
+    matrixKicker: '02 / TARGET MATRIX',
+    matrixTitle: 'Supported stacks & outputs',
+    matrixHeaders: ['Stack', 'Root Files', 'Build / Signing', 'Output'],
+    matrixRows: [
+      ['Android (Kotlin / Compose)', 'build.gradle.kts · build.yml', 'Unified keystore + version bump', 'Debug / Release APK'],
+      ['Flutter', 'pubspec.yaml · build.yml', 'pubspec bump + Gradle build', 'Android APK'],
+      ['React / Vite / Node', 'package.json · vite.config', 'Node 20 · npm run build', 'GitHub Pages (dist/)'],
+      ['Static HTML / CSS / JS', 'index.html (or single .html)', 'Zero-config static deploy', 'GitHub Pages (/)'],
+    ],
+    signKicker: '03 / UNIFIED KEYSTORE ARCHITECTURE',
+    signTitle: 'One signing key, isolated per GitHub account.',
+    signBody:
+      'Instead of ephemeral runner keys breaking app updates, BuildBox creates an RSA-2048 PKCS12 keystore inside a private repository (buildbox-signing-key) owned exclusively by you. It never injects keys into public repos, and includes 1-tap Base64 export for GitHub Secrets.',
+    signFacts: [
+      { k: 'Algorithm', v: 'RSA-2048 · PKCS12' },
+      { k: 'Storage Repo', v: 'buildbox-signing-key (Private)' },
+      { k: 'Token Vault', v: 'Android Keystore AES-GCM' },
+      { k: 'Public Repos', v: 'SIGNING_KEY_BASE64 Secret' },
+    ],
+    promptKicker: '04 / AI PROMPT',
+    promptTitle: 'Project generation prompt',
+    promptSub: 'Paste this into any AI model with your app idea to produce a build-ready ZIP archive.',
+    copy: 'Copy',
+    copied: 'Copied',
+    promptText:
+      'Create a complete Android (Kotlin + Jetpack Compose) project inside a ZIP archive ready for GitHub Actions, with build.gradle.kts, settings.gradle.kts, and .github/workflows/build.yml at the root running gradle :app:assembleDebug and uploading the APK with actions/upload-artifact@v4. App idea: [Write your idea here].',
+    footerLeft: 'BuildBox · Open Source under MIT License',
+  },
+}
+
+function LogoMark() {
   return (
-    <div
-      style={{ width: size, height: size }}
-      className="rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0"
-    >
-      <svg viewBox="0 0 56 56" className="w-6 h-6">
-        <path
-          d="M28 6 L47 17 L47 39 L28 50 L9 39 L9 17 Z"
-          fill="none"
-          stroke="white"
-          strokeWidth="3.2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M9 17 L28 28 L47 17 M28 28 L28 50"
-          fill="none"
-          stroke="rgba(255,255,255,0.65)"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-        <path d="M24 21.5 L36 28 L24 34.5 Z" fill="#14B8A6" />
-      </svg>
-    </div>
+    <svg viewBox="0 0 32 32" className="w-6 h-6 shrink-0" aria-hidden="true">
+      <path
+        d="M16 3 L27 9.5 L27 22.5 L16 29 L5 22.5 L5 9.5 Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M5 9.5 L16 16 L27 9.5 M16 16 L16 29"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.45"
+        strokeWidth="1.5"
+      />
+      <path d="M13.5 12 L20.5 16 L13.5 20 Z" fill="#10B981" />
+    </svg>
   )
 }
 
 export default function App() {
   const [lang, setLang] = useState('ar')
   const [release, setRelease] = useState(null)
-  const [loadingRel, setLoadingRel] = useState(true)
-  const [copiedPrompt, setCopiedPrompt] = useState(false)
-  const [openFaq, setOpenFaq] = useState(0)
-  const [progress, setProgress] = useState(78)
+  const [stars, setStars] = useState(null)
+  const [simMode, setSimMode] = useState('debug')
+  const [visibleLines, setVisibleLines] = useState(8)
+  const [isSimRunning, setIsSimRunning] = useState(false)
+  const [copied, setCopied] = useState(false)
 
-  const t = COPY[lang]
+  const t = DATA[lang]
+  const currentSim = SIMULATIONS[simMode]
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -280,326 +207,341 @@ export default function App() {
   }, [lang, t.dir])
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setProgress((p) => (p >= 98 ? 42 : p + 4))
-    }, 900)
-    return () => clearInterval(id)
-  }, [])
-
-  useEffect(() => {
-    fetch(`https://api.github.com/repos/${REPO_FULL_NAME}/releases/latest`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data && data.tag_name) {
-          const apk = data.assets?.find((a) => a.name?.endsWith('.apk'))
+    Promise.all([
+      fetch(`https://api.github.com/repos/${REPO}/releases/latest`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`https://api.github.com/repos/${REPO}`).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([rel, repo]) => {
+        if (rel?.tag_name) {
+          const apk = rel.assets?.find((a) => a.name?.endsWith('.apk'))
           setRelease({
-            tag: data.tag_name,
-            url: apk?.browser_download_url || data.html_url,
-            apkName: apk?.name || null,
+            tag: rel.tag_name,
+            url: apk?.browser_download_url || rel.html_url,
             sizeMb: apk?.size ? (apk.size / (1024 * 1024)).toFixed(1) : null,
           })
         }
+        if (repo && typeof repo.stargazers_count === 'number') {
+          setStars(repo.stargazers_count)
+        }
       })
       .catch(() => {})
-      .finally(() => setLoadingRel(false))
   }, [])
 
-  const downloadHref = release?.url || `https://github.com/${REPO_FULL_NAME}/releases`
+  useEffect(() => {
+    if (!isSimRunning) return
+    if (visibleLines >= currentSim.logs.length) {
+      setIsSimRunning(false)
+      return
+    }
+    const timer = setTimeout(() => setVisibleLines((n) => n + 1), 320)
+    return () => clearTimeout(timer)
+  }, [isSimRunning, visibleLines, currentSim.logs.length])
 
-  const handleCopyPrompt = async () => {
+  const startSimulation = (mode = simMode) => {
+    setSimMode(mode)
+    setVisibleLines(1)
+    setIsSimRunning(true)
+  }
+
+  const downloadHref = release?.url || `https://github.com/${REPO}/releases`
+
+  const copyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(t.promptText)
-      setCopiedPrompt(true)
-      setTimeout(() => setCopiedPrompt(false), 2000)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
     } catch {
-      // ignore clipboard errors
+      // ignore
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 relative overflow-x-hidden">
-      {/* Ambient Background Glows */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 -right-32 w-[520px] h-[520px] rounded-full bg-indigo-600/20 blur-[120px] animate-pulse-slow" />
-        <div className="absolute top-1/3 -left-32 w-[420px] h-[420px] rounded-full bg-teal-500/15 blur-[120px] animate-pulse-slow" />
-      </div>
-
-      {/* Navbar */}
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#070B14]/80 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <a href="#" className="flex items-center gap-3">
-            <BuildBoxLogo size={38} />
-            <span className="font-extrabold text-xl tracking-tight text-white">BuildBox</span>
+    <div className="min-h-screen bg-[#050506] text-zinc-100 font-sans">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-40 bg-[#050506]/90 backdrop-blur-md border-b border-zinc-800/80">
+        <div className="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between gap-4">
+          <a href="#" className="flex items-center gap-2.5 text-white">
+            <LogoMark />
+            <span className="font-bold tracking-tight text-base">BuildBox</span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-mono text-zinc-400 border border-zinc-800 px-2 py-0.5 rounded">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              {release?.tag || 'v2.0'}
+            </span>
           </a>
 
-          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-300">
-            <a href="#features" className="hover:text-white transition">{t.navFeatures}</a>
-            <a href="#workflow" className="hover:text-white transition">{t.navWorkflow}</a>
-            <a href="#ai-prompt" className="hover:text-white transition">{t.navPrompt}</a>
-            <a href="#faq" className="hover:text-white transition">{t.navFaq}</a>
+          <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-zinc-400">
+            {t.nav.map((item) => (
+              <a key={item.href} href={item.href} className="hover:text-white transition">
+                {item.label}
+              </a>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
-              className="px-3 py-2 rounded-xl glass text-xs font-bold text-slate-200 hover:bg-white/10 transition flex items-center gap-1.5"
-              title="Switch Language"
+              className="px-2.5 py-1.5 text-[11px] font-mono text-zinc-300 border border-zinc-800 hover:border-zinc-600 rounded transition"
             >
-              <Languages className="w-4 h-4 text-teal-400" />
-              <span>{lang === 'ar' ? 'EN' : 'AR'}</span>
+              {lang === 'ar' ? 'EN' : 'AR'}
             </button>
             <a
               href={downloadHref}
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-indigo-600/25 transition flex items-center gap-1.5"
+              className="px-3.5 py-1.5 bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-bold rounded transition flex items-center gap-1.5"
             >
-              <Download className="w-4 h-4" />
-              <span>{t.downloadBtn}</span>
+              <Download className="w-3.5 h-3.5" />
+              <span>{t.btnDownload}</span>
             </a>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative pt-14 pb-20 sm:pt-20 sm:pb-28 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto grid lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-start">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass text-xs font-bold text-teal-300">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{t.badge}</span>
-            </div>
-
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-tight tracking-tight">
-              <span className="text-white block">{t.heroTitle1}</span>
-              <span className="text-gradient block mt-1">{t.heroTitle2}</span>
+      {/* Hero Split */}
+      <section className="border-b border-zinc-800/80">
+        <div className="max-w-6xl mx-auto px-5 py-16 lg:py-24 grid lg:grid-cols-12 gap-12 items-start">
+          <div className="lg:col-span-6 space-y-6">
+            <p className="text-[11px] font-mono tracking-widest text-zinc-500">{t.heroKicker}</p>
+            <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.08] text-white">
+              {t.heroTitle}
             </h1>
+            <p className="text-base text-zinc-400 leading-relaxed max-w-xl">{t.heroSub}</p>
 
-            <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-              {t.heroSub}
-            </p>
-
-            {/* Live Release Pill */}
-            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>
-                {loadingRel
-                  ? t.loadingRelease
-                  : release
-                    ? `${t.releasePrefix} ${release.tag}${release.sizeMb ? ` · ${release.sizeMb} MB` : ''}`
-                    : t.fallbackRelease}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <a
                 href={downloadHref}
                 target="_blank"
                 rel="noreferrer"
-                className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white font-bold shadow-xl shadow-indigo-600/30 transition flex items-center gap-2"
+                className="px-5 py-3 bg-white hover:bg-zinc-200 text-black text-sm font-bold rounded transition inline-flex items-center gap-2"
               >
-                <Download className="w-5 h-5" />
-                <span>{t.ctaDownload}</span>
+                <Download className="w-4 h-4" />
+                <span>{t.btnDownload}</span>
               </a>
               <a
-                href={`https://github.com/${REPO_FULL_NAME}`}
+                href={`https://github.com/${REPO}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-6 py-3.5 rounded-2xl glass hover:bg-white/10 text-white font-bold transition flex items-center gap-2"
+                className="px-5 py-3 border border-zinc-800 hover:border-zinc-600 text-zinc-200 text-sm font-medium rounded transition inline-flex items-center gap-2"
               >
-                <Github className="w-5 h-5" />
-                <span>{t.ctaGithub}</span>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
+                <Github className="w-4 h-4" />
+                <span>{t.btnSource}</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-zinc-500" />
               </a>
             </div>
+
+            <div className="pt-4 border-t border-zinc-900 flex flex-wrap items-center gap-6 text-xs font-mono text-zinc-500">
+              <span>
+                {t.releaseText}:{' '}
+                <strong className="text-zinc-200">
+                  {release ? `${release.tag}${release.sizeMb ? ` (${release.sizeMb} MB)` : ''}` : 'GitHub Releases'}
+                </strong>
+              </span>
+              {stars !== null && (
+                <span>
+                  GitHub Stars: <strong className="text-zinc-200">{stars}</strong>
+                </span>
+              )}
+              <span>License: <strong className="text-zinc-200">MIT</strong></span>
+            </div>
           </div>
 
-          {/* Interactive Phone Mockup */}
-          <div className="lg:col-span-5 flex justify-center">
-            <div className="w-full max-w-[330px] rounded-[36px] p-3 glass shadow-2xl shadow-indigo-950/60 animate-float border border-white/15">
-              <div className="rounded-[28px] bg-[#0B1120] p-5 space-y-5 border border-white/5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <BuildBoxLogo size={30} />
-                    <span className="font-bold text-sm text-white">BuildBox</span>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-teal-500/15 text-teal-300 text-[11px] font-bold">
-                    Release APK
-                  </span>
-                </div>
-
-                {/* Animated Progress Ring */}
-                <div className="flex flex-col items-center py-3">
-                  <div className="relative w-32 h-32 flex items-center justify-center">
-                    <svg className="w-32 h-32 -rotate-90" viewBox="0 0 120 120">
-                      <circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,0.08)" strokeWidth="10" fill="none" />
-                      <circle
-                        cx="60"
-                        cy="60"
-                        r="50"
-                        stroke="url(#grad)"
-                        strokeWidth="10"
-                        strokeLinecap="round"
-                        fill="none"
-                        strokeDasharray={314}
-                        strokeDashoffset={314 - (314 * progress) / 100}
-                        className="transition-all duration-700 ease-out"
-                      />
-                      <defs>
-                        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0%" stopColor="#6366F1" />
-                          <stop offset="100%" stopColor="#14B8A6" />
-                        </linearGradient>
-                      </defs>
-                    </svg>
-                    <span className="absolute text-2xl font-black text-white">{progress}%</span>
-                  </div>
-                  <p className="mt-3 font-bold text-sm text-white">{t.phoneTitle}</p>
-                  <p className="text-xs text-slate-400">{t.phoneSub}</p>
-                </div>
-
-                <div className="space-y-2.5">
-                  {[t.phoneStep1, t.phoneStep2, t.phoneStep3].map((step, i) => (
-                    <div
-                      key={step}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white/5 border border-white/5 text-xs"
-                    >
-                      <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                          i < 2 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-indigo-500/20 text-indigo-400 animate-pulse'
-                        }`}
-                      >
-                        <Check className="w-3 h-3" />
-                      </span>
-                      <span className="text-slate-200 truncate">{step}</span>
-                    </div>
-                  ))}
-                </div>
+          {/* Interactive Runner Console */}
+          <div className="lg:col-span-6 border border-zinc-800 bg-[#0A0A0C] rounded-lg overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-zinc-800 flex items-center justify-between gap-2 bg-[#0E0E11]">
+              <div className="flex items-center gap-1.5">
+                {Object.entries(SIMULATIONS).map(([key, val]) => (
+                  <button
+                    key={key}
+                    onClick={() => startSimulation(key)}
+                    className={`px-2.5 py-1 text-[11px] font-mono rounded transition ${
+                      simMode === key
+                        ? 'bg-zinc-100 text-black font-semibold'
+                        : 'text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {val.label}
+                  </button>
+                ))}
               </div>
+              <button
+                onClick={() => startSimulation(simMode)}
+                className="px-2.5 py-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 border border-zinc-800 rounded inline-flex items-center gap-1"
+              >
+                {isSimRunning ? <RotateCcw className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
+                <span>{isSimRunning ? '...' : t.simRun}</span>
+              </button>
+            </div>
+
+            <div dir="ltr" className="p-4 font-mono text-xs space-y-1.5 min-h-[260px] text-left">
+              <div className="text-zinc-500 pb-2 border-b border-zinc-900">
+                $ {currentSim.cmd}
+              </div>
+              {currentSim.logs.slice(0, visibleLines).map((line, idx) => {
+                const isLast = idx === currentSim.logs.length - 1
+                return (
+                  <div
+                    key={line}
+                    className={`leading-relaxed ${
+                      isLast ? 'text-emerald-400 font-medium' : 'text-zinc-300'
+                    }`}
+                  >
+                    {line}
+                  </div>
+                )
+              })}
+              {isSimRunning && (
+                <div className="inline-block w-2 h-4 bg-emerald-400 animate-pulse align-middle" />
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-20 px-4 sm:px-6 border-t border-white/5">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-            <h2 className="text-3xl sm:text-4xl font-black text-white">{t.featuresTitle}</h2>
-            <p className="text-slate-400">{t.featuresSub}</p>
+      {/* Pipeline Schematic */}
+      <section id="pipeline" className="border-b border-zinc-800/80">
+        <div className="max-w-6xl mx-auto px-5 py-16 lg:py-20 space-y-10">
+          <div className="space-y-2">
+            <p className="text-[11px] font-mono tracking-widest text-zinc-500">{t.pipeKicker}</p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">{t.pipeTitle}</h2>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {t.features.map((f) => {
-              const Icon = f.icon
-              return (
-                <div
-                  key={f.title}
-                  className="glass rounded-3xl p-6 hover:border-indigo-500/40 transition group"
-                >
-                  <div
-                    className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${f.color} flex items-center justify-center mb-5 group-hover:scale-110 transition`}
+          {/* Vector Schematic Bar */}
+          <div dir="ltr" className="hidden md:block border border-zinc-800/90 bg-[#08080A] rounded-lg p-5">
+            <svg viewBox="0 0 860 64" className="w-full h-14">
+              <line x1="110" y1="32" x2="290" y2="32" stroke="#27272A" strokeWidth="1.5" />
+              <line x1="110" y1="32" x2="290" y2="32" stroke="#10B981" strokeWidth="1.5" strokeDasharray="6 6" className="animate-dash" />
+              <line x1="350" y1="32" x2="530" y2="32" stroke="#27272A" strokeWidth="1.5" />
+              <line x1="350" y1="32" x2="530" y2="32" stroke="#10B981" strokeWidth="1.5" strokeDasharray="6 6" className="animate-dash" />
+              <line x1="590" y1="32" x2="750" y2="32" stroke="#27272A" strokeWidth="1.5" />
+              <line x1="590" y1="32" x2="750" y2="32" stroke="#10B981" strokeWidth="1.5" strokeDasharray="6 6" className="animate-dash" />
+
+              {[
+                { x: 10, w: 120, label: 'ZIP / HTML' },
+                { x: 250, w: 130, label: 'GIT DATA API' },
+                { x: 490, w: 130, label: 'ACTIONS RUNNER' },
+                { x: 720, w: 130, label: 'APK / PAGES' },
+              ].map((node) => (
+                <g key={node.label}>
+                  <rect x={node.x} y="14" width={node.w} height="36" rx="4" fill="#111114" stroke="#3F3F46" />
+                  <text
+                    x={node.x + node.w / 2}
+                    y="36"
+                    textAnchor="middle"
+                    fill="#E4E4E7"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
                   >
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-lg font-bold text-white mb-2">{f.title}</h3>
-                  <p className="text-sm text-slate-400 leading-relaxed">{f.desc}</p>
-                </div>
-              )
-            })}
+                    {node.label}
+                  </text>
+                </g>
+              ))}
+            </svg>
           </div>
-        </div>
-      </section>
 
-      {/* Workflow Section */}
-      <section id="workflow" className="py-20 px-4 sm:px-6 bg-white/[0.02] border-y border-white/5">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-3xl sm:text-4xl font-black text-white text-center mb-12">
-            {t.workflowTitle}
-          </h2>
-          <div className="grid md:grid-cols-3 gap-6">
-            {t.workflow.map((step) => (
-              <div key={step.num} className="glass rounded-3xl p-6 relative overflow-hidden">
-                <span className="text-5xl font-black text-indigo-500/20 block mb-3">{step.num}</span>
-                <h3 className="text-lg font-bold text-white mb-2">{step.title}</h3>
-                <p className="text-sm text-slate-400 leading-relaxed">{step.desc}</p>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 border-t border-s border-zinc-800">
+            {t.pipeSteps.map((s) => (
+              <div key={s.n} className="p-6 border-e border-b border-zinc-800 space-y-2.5">
+                <span className="text-xs font-mono text-emerald-400">{s.n}</span>
+                <h3 className="text-base font-bold text-white">{s.t}</h3>
+                <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">{s.d}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* AI Prompt Showcase */}
-      <section id="ai-prompt" className="py-20 px-4 sm:px-6">
-        <div className="max-w-4xl mx-auto glass rounded-3xl p-6 sm:p-10 border border-indigo-500/25">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-2.5">
-                <Terminal className="w-7 h-7 text-teal-400" />
-                <span>{t.promptTitle}</span>
-              </h2>
-              <p className="text-sm text-slate-400 mt-1">{t.promptSub}</p>
+      {/* Target Matrix */}
+      <section id="matrix" className="border-b border-zinc-800/80">
+        <div className="max-w-6xl mx-auto px-5 py-16 lg:py-20 space-y-8">
+          <div className="space-y-2">
+            <p className="text-[11px] font-mono tracking-widest text-zinc-500">{t.matrixKicker}</p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">{t.matrixTitle}</h2>
+          </div>
+
+          <div className="overflow-x-auto border border-zinc-800 rounded-lg">
+            <table className="w-full text-start border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-zinc-800 bg-[#0A0A0C] text-zinc-400 font-mono text-[11px]">
+                  {t.matrixHeaders.map((h) => (
+                    <th key={h} className="py-3.5 px-4 text-start font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/80">
+                {t.matrixRows.map((row) => (
+                  <tr key={row[0]} className="hover:bg-zinc-900/40 transition">
+                    <td className="py-4 px-4 font-semibold text-white whitespace-nowrap">{row[0]}</td>
+                    <td className="py-4 px-4 font-mono text-xs text-zinc-400">{row[1]}</td>
+                    <td className="py-4 px-4 text-zinc-300">{row[2]}</td>
+                    <td className="py-4 px-4 font-mono text-xs text-emerald-400 whitespace-nowrap">{row[3]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Signing Architecture */}
+      <section id="signing" className="border-b border-zinc-800/80">
+        <div className="max-w-6xl mx-auto px-5 py-16 lg:py-20 grid lg:grid-cols-12 gap-10 items-start">
+          <div className="lg:col-span-6 space-y-4">
+            <p className="text-[11px] font-mono tracking-widest text-zinc-500">{t.signKicker}</p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">{t.signTitle}</h2>
+            <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">{t.signBody}</p>
+          </div>
+          <div className="lg:col-span-6 grid sm:grid-cols-2 border-t border-s border-zinc-800">
+            {t.signFacts.map((item) => (
+              <div key={item.k} className="p-5 border-e border-b border-zinc-800 space-y-1">
+                <span className="text-[11px] font-mono text-zinc-500 block">{item.k}</span>
+                <span className="text-sm font-mono font-semibold text-zinc-100 block">{item.v}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Prompt Block */}
+      <section id="prompt" className="border-b border-zinc-800/80">
+        <div className="max-w-6xl mx-auto px-5 py-16 lg:py-20 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="space-y-2">
+              <p className="text-[11px] font-mono tracking-widest text-zinc-500">{t.promptKicker}</p>
+              <h2 className="text-2xl font-bold text-white">{t.promptTitle}</h2>
+              <p className="text-sm text-zinc-400">{t.promptSub}</p>
             </div>
             <button
-              onClick={handleCopyPrompt}
-              className="px-4 py-2.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 font-bold text-sm transition flex items-center gap-2 shrink-0"
+              onClick={copyPrompt}
+              className="px-4 py-2 border border-zinc-700 hover:border-zinc-500 rounded text-xs font-mono text-zinc-200 inline-flex items-center gap-2 self-start"
             >
-              {copiedPrompt ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedPrompt ? t.copiedPrompt : t.copyPrompt}</span>
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? t.copied : t.copy}</span>
             </button>
           </div>
-          <div className="rounded-2xl bg-[#070B14] border border-white/10 p-5 text-sm text-slate-300 leading-relaxed font-mono">
+
+          <div className="border border-zinc-800 bg-[#0A0A0C] rounded-lg p-5 font-mono text-xs sm:text-sm text-zinc-300 leading-relaxed">
+            <div className="flex items-center gap-2 text-zinc-500 pb-3 mb-3 border-b border-zinc-900">
+              <Terminal className="w-3.5 h-3.5" />
+              <span>prompt.txt</span>
+            </div>
             {t.promptText}
           </div>
         </div>
       </section>
 
-      {/* FAQ Section */}
-      <section id="faq" className="py-20 px-4 sm:px-6 border-t border-white/5">
-        <div className="max-w-3xl mx-auto">
-          <h2 className="text-3xl font-black text-white text-center mb-10">{t.faqTitle}</h2>
-          <div className="space-y-3">
-            {t.faqs.map((item, idx) => {
-              const isOpen = openFaq === idx
-              return (
-                <div key={item.q} className="glass rounded-2xl overflow-hidden">
-                  <button
-                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                    className="w-full px-5 py-4 flex items-center justify-between text-start font-bold text-white"
-                  >
-                    <span>{item.q}</span>
-                    <ChevronDown
-                      className={`w-5 h-5 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="px-5 pb-4 text-sm text-slate-400 leading-relaxed">{item.a}</div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
       {/* Footer */}
-      <footer className="py-10 px-4 sm:px-6 border-t border-white/10 text-center text-sm text-slate-400">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <BuildBoxLogo size={28} />
-            <span className="font-bold text-white">BuildBox</span>
-          </div>
-          <p>{t.footerRights}</p>
-          <a
-            href={`https://github.com/${REPO_FULL_NAME}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-indigo-400 hover:text-indigo-300 font-semibold flex items-center gap-1.5"
-          >
-            <FolderGit2 className="w-4 h-4" />
-            <span>{REPO_FULL_NAME}</span>
-          </a>
-        </div>
+      <footer className="max-w-6xl mx-auto px-5 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-zinc-500">
+        <span>{t.footerLeft}</span>
+        <a
+          href={`https://github.com/${REPO}`}
+          target="_blank"
+          rel="noreferrer"
+          className="text-zinc-300 hover:text-white transition"
+        >
+          github.com/{REPO}
+        </a>
       </footer>
     </div>
   )
