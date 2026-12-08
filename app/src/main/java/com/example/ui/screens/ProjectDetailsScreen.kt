@@ -157,6 +157,7 @@ fun ProjectDetailsScreen(
     onCloseFile: () -> Unit,
     onSaveFile: (ProjectEntity, String, String, String, String?) -> Unit,
     onDeleteFile: (ProjectEntity, String, String) -> Unit,
+
     onDeleteMultipleFiles: (ProjectEntity, Set<String>) -> Unit = { _, _ -> },
     onDeleteAllFiles: (ProjectEntity) -> Unit = {},
     onToggleRepoVisibility: (ProjectEntity, Boolean) -> Unit = { _, _ -> },
@@ -1443,97 +1444,6 @@ fun ProjectDetailsScreen(
             }
         )
     }
-}
-
-@Composable
-private fun FileRowCard(
-    name: String,
-    sizeBytes: Long?,
-    selectionMode: Boolean,
-    isSelected: Boolean,
-    onToggleSelect: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-    var showMenu by remember { mutableStateOf(false) }
-
-    BuildBoxCard(
-        selected = selectionMode && isSelected,
-        onClick = { if (selectionMode) onToggleSelect() else onEdit() }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (selectionMode) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onToggleSelect() }
-                )
-            } else {
-                val isCode = name.endsWith(".kt") || name.endsWith(".dart") || name.endsWith(".yml") ||
-                    name.endsWith(".yaml") || name.endsWith(".kts") || name.endsWith(".xml")
-                Icon(
-                    imageVector = if (isCode) Icons.Rounded.Code else Icons.Rounded.Description,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = name,
-                    style = CodeTypography.CodeSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (sizeBytes != null && sizeBytes > 0) {
-                    val sizeText = if (sizeBytes >= 1024) "${sizeBytes / 1024} كيلوبايت" else "$sizeBytes بايت"
-                    Text(
-                        text = sizeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (!selectionMode) {
-                Box {
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "خيارات الملف",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("تعديل الملف") },
-                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                            onClick = {
-                                showMenu = false
-                                onEdit()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("حذف الملف", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                            onClick = {
-                                showMenu = false
-                                onDelete()
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
 
     val activeZipUri = pendingZipUri
     if (activeZipUri != null && selectedProject != null) {
@@ -1678,4 +1588,96 @@ private fun FileRowCard(
             }
         }
     }
+}
+
+@Composable
+private fun FileRowCard(
+    name: String,
+    sizeBytes: Long?,
+    selectionMode: Boolean,
+    isSelected: Boolean,
+    onToggleSelect: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    BuildBoxCard(
+        selected = selectionMode && isSelected,
+        onClick = { if (selectionMode) onToggleSelect() else onEdit() }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onToggleSelect() }
+                )
+            } else {
+                val isCode = name.endsWith(".kt") || name.endsWith(".dart") || name.endsWith(".yml") ||
+                    name.endsWith(".yaml") || name.endsWith(".kts") || name.endsWith(".xml")
+                Icon(
+                    imageVector = if (isCode) Icons.Rounded.Code else Icons.Rounded.Description,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = name,
+                    style = CodeTypography.CodeSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (sizeBytes != null && sizeBytes > 0) {
+                    val sizeText = if (sizeBytes >= 1024) "${sizeBytes / 1024} كيلوبايت" else "$sizeBytes بايت"
+                    Text(
+                        text = sizeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (!selectionMode) {
+                Box {
+                    IconButton(onClick = { showMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "خيارات الملف",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("تعديل الملف") },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                            onClick = {
+                                showMenu = false
+                                onEdit()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("حذف الملف", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                showMenu = false
+                                onDelete()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
 }
