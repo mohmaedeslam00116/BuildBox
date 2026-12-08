@@ -2041,13 +2041,14 @@ class BuildBoxRepository(
                         it.name.contains("Pages", ignoreCase = true) ||
                         it.headBranch == "gh-pages"
                 }
-                ?: runs.firstOrNull()
 
             val computedStatus = when {
                 matchedRun != null && matchedRun.status == "completed" && matchedRun.conclusion == "success" -> "deployed"
                 matchedRun != null && matchedRun.status == "completed" -> "failed"
                 matchedRun != null -> matchedRun.status
                 pagesInfo?.status == "built" -> "deployed"
+                pagesInfo?.status == "errored" -> "failed"
+                pagesInfo?.status == "building" -> "in_progress"
                 pagesInfo?.status != null -> pagesInfo.status
                 else -> "queued"
             }
@@ -2090,7 +2091,18 @@ class BuildBoxRepository(
                 entries.toMutableMap()
             }
 
-            filesToUpload[".github/workflows/deploy-pages.yml"] = generatePagesWorkflowYaml(buildMode).toByteArray(Charsets.UTF_8)
+            val isStaticSite = buildMode == PagesBuildMode.STATIC_HTML ||
+                (buildMode == PagesBuildMode.AUTO && !filesToUpload.containsKey("package.json"))
+            val useLegacyBranchMode = !createNewRepo && isStaticSite
+            if (!filesToUpload.containsKey(".nojekyll")) {
+                filesToUpload[".nojekyll"] = ByteArray(0)
+            }
+            if (!useLegacyBranchMode) {
+                filesToUpload[".github/workflows/deploy-pages.yml"] = generatePagesWorkflowYaml(
+                    mode = buildMode,
+                    pushToBranchInsteadOfEnv = !createNewRepo
+                ).toByteArray(Charsets.UTF_8)
+            }
 
             val owner: String
             val repo: String
@@ -2213,54 +2225,62 @@ class BuildBoxRepository(
             }
 
             onStepProgress("جاري تفعيل GitHub Pages للمستودع...")
+            val pagesBuildType = if (useLegacyBranchMode || !createNewRepo) "legacy" else "workflow"
+            val pagesSourceBranch = if (!createNewRepo && !useLegacyBranchMode) "gh-pages-site" else targetBranch
+            val pagesReq = CreateGitHubPagesRequestDto(
+                buildType = pagesBuildType,
+                source = GitHubPagesSourceDto(branch = pagesSourceBranch, path = "/")
+            )
             val pagesCreate = gitHubApi.createGitHubPages(
                 authHeader = auth,
                 owner = owner,
                 repo = repo,
-                body = CreateGitHubPagesRequestDto(
-                    buildType = "workflow",
-                    source = GitHubPagesSourceDto(branch = targetBranch, path = "/")
-                )
+                body = pagesReq
             )
-            if (!pagesCreate.isSuccessful && pagesCreate.code() != 409) {
+            if (!pagesCreate.isSuccessful) {
                 gitHubApi.updateGitHubPages(
                     authHeader = auth,
                     owner = owner,
                     repo = repo,
-                    body = CreateGitHubPagesRequestDto(
-                        buildType = "workflow",
-                        source = GitHubPagesSourceDto(branch = targetBranch, path = "/")
-                    )
+                    body = pagesReq
                 )
             }
 
-            onStepProgress("جاري تشغيل بناء ونشر GitHub Pages...")
-            delay(2500L)
-            val pagesPushStarted = runCatching {
-                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 5)
-                    .body()?.workflowRuns.orEmpty()
-                    .any { it.headSha == newCommitSha }
-            }.getOrDefault(false)
-            if (!pagesPushStarted) {
-                gitHubApi.dispatchWorkflow(
-                    authHeader = auth,
-                    owner = owner,
-                    repo = repo,
-                    workflowId = "deploy-pages.yml",
-                    body = WorkflowDispatchRequestDto(ref = targetBranch)
-                )
+            var pagesRun: WorkflowRunDto? = null
+            if (!useLegacyBranchMode) {
+                onStepProgress("جاري تشغيل بناء ونشر GitHub Pages...")
+                delay(2500L)
+                val pagesPushStarted = runCatching {
+                    gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 5)
+                        .body()?.workflowRuns.orEmpty()
+                        .any { it.headSha == newCommitSha }
+                }.getOrDefault(false)
+                if (!pagesPushStarted) {
+                    runCatching {
+                        gitHubApi.dispatchWorkflow(
+                            authHeader = auth,
+                            owner = owner,
+                            repo = repo,
+                            workflowId = "deploy-pages.yml",
+                            body = WorkflowDispatchRequestDto(ref = targetBranch)
+                        )
+                    }
+                }
+
+                delay(2000L)
+                val runs = runCatching {
+                    gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 8).body()?.workflowRuns.orEmpty()
+                }.getOrDefault(emptyList())
+
+                pagesRun = runs.firstOrNull {
+                    it.path.endsWith("deploy-pages.yml") ||
+                        it.name.contains("Pages", ignoreCase = true) ||
+                        it.headBranch == "gh-pages"
+                }
+            } else {
+                onStepProgress("جاري نشر الملفات الثابتة على GitHub Pages...")
+                delay(2000L)
             }
-
-            delay(2000L)
-            val runs = runCatching {
-                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 8).body()?.workflowRuns.orEmpty()
-            }.getOrDefault(emptyList())
-
-            val pagesRun = runs.firstOrNull {
-                it.path.endsWith("deploy-pages.yml") ||
-                    it.name.contains("Pages", ignoreCase = true) ||
-                    it.headBranch == "gh-pages"
-            } ?: runs.firstOrNull()
 
             val pagesInfo = runCatching {
                 gitHubApi.getGitHubPagesInfo(auth, owner, repo).body()
@@ -2276,6 +2296,8 @@ class BuildBoxRepository(
                 pagesRun != null && pagesRun.status == "completed" && pagesRun.conclusion == "success" -> "deployed"
                 pagesRun != null && pagesRun.status == "completed" -> "failed"
                 pagesRun != null -> pagesRun.status
+                pagesInfo?.status == "built" -> "deployed"
+                pagesInfo?.status == "errored" -> "failed"
                 else -> "queued"
             }
 
@@ -2289,7 +2311,7 @@ class BuildBoxRepository(
         }
     }
 
-    private fun generatePagesWorkflowYaml(mode: PagesBuildMode): String {
+    private fun generatePagesWorkflowYaml(mode: PagesBuildMode, pushToBranchInsteadOfEnv: Boolean = false): String {
         val buildBlock = when (mode) {
             PagesBuildMode.STATIC_HTML -> """
       - name: Prepare static site
@@ -2337,6 +2359,41 @@ class BuildBoxRepository(
             cp -r . _pages_out/ 2>/dev/null || true
             rm -rf _pages_out/.git _pages_out/.github _pages_out/_pages_out
           fi
+"""
+        }
+
+        if (pushToBranchInsteadOfEnv) {
+            return """name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["gh-pages"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+$buildBlock
+      - name: Publish built site to gh-pages-site
+        run: |
+          cd _pages_out
+          touch .nojekyll
+          git init
+          git config user.name "BuildBox Bot"
+          git config user.email "bot@buildbox.app"
+          git add -A
+          git commit -m "deploy: built site"
+          git push --force "https://x-access-token:${'$'}{{ secrets.GITHUB_TOKEN }}@github.com/${'$'}{{ github.repository }}.git" HEAD:refs/heads/gh-pages-site
 """
         }
 
