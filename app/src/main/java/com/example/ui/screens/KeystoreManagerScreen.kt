@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -55,7 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -80,6 +84,8 @@ fun KeystoreManagerScreen(
     onBack: () -> Unit
 ) {
     val extended = BuildBoxTheme.extended
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var showCreateSheet by remember { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
 
@@ -243,6 +249,28 @@ fun KeystoreManagerScreen(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("تصدير")
                                     }
+                                }
+                            }
+                            if (unifiedKey != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val file = java.io.File(unifiedKey.filePath)
+                                        if (file.exists()) {
+                                            val b64 = android.util.Base64.encodeToString(file.readBytes(), android.util.Base64.NO_WRAP)
+                                            clipboard.setText(AnnotatedString(b64))
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                "تم نسخ Base64 — أضفه في GitHub Secrets باسم SIGNING_KEY_BASE64",
+                                                android.widget.Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("نسخ Base64 للمستودعات العامة (Secrets)")
                                 }
                             }
                         }

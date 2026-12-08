@@ -853,13 +853,20 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     fun uploadZipUpdateForProject(
         project: ProjectEntity,
         zipUri: Uri,
+        buildType: BuildOutputType = project.buildType,
         enableGitHubReleases: Boolean = false,
         autoBumpVersion: Boolean = false,
         onStarted: (BuildRunEntity) -> Unit
     ) {
         viewModelScope.launch {
             _repoFilesState.update { it.copy(isUpdatingZip = true, zipProgress = "جاري تحضير التحديث...", error = null) }
-            val res = repository.updateExistingRepoFromZip(project, zipUri, enableGitHubReleases = enableGitHubReleases) { msg ->
+            val res = repository.updateExistingRepoFromZip(
+                project = project,
+                zipUri = zipUri,
+                buildType = buildType,
+                enableGitHubReleases = enableGitHubReleases,
+                autoBumpVersion = autoBumpVersion
+            ) { msg ->
                 _repoFilesState.update { it.copy(zipProgress = msg) }
             }
             res.fold(

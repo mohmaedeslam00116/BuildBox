@@ -105,7 +105,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.BuildRunEntity
 import com.example.data.local.ProjectEntity
+import com.example.data.model.BuildOutputType
 import com.example.data.model.BuildStatus
+import androidx.compose.material3.Switch
 import com.example.data.remote.GitTreeItemDto
 import com.example.ui.RepoFilesUiState
 import com.example.ui.components.BuildBoxCard
@@ -158,7 +160,7 @@ fun ProjectDetailsScreen(
     onDeleteMultipleFiles: (ProjectEntity, Set<String>) -> Unit = { _, _ -> },
     onDeleteAllFiles: (ProjectEntity) -> Unit = {},
     onToggleRepoVisibility: (ProjectEntity, Boolean) -> Unit = { _, _ -> },
-    onUploadZipUpdate: (ProjectEntity, Uri) -> Unit
+    onUploadZipUpdate: (ProjectEntity, Uri, BuildOutputType, Boolean, Boolean) -> Unit
 ) {
     val extended = BuildBoxTheme.extended
     val context = LocalContext.current
@@ -195,11 +197,18 @@ fun ProjectDetailsScreen(
         }
     }
 
+    var pendingZipUri by remember { mutableStateOf<Uri?>(null) }
+    var zipBuildType by remember(selectedProject?.id) {
+        mutableStateOf(selectedProject?.buildType ?: BuildOutputType.DEBUG_APK)
+    }
+    var zipAutoBumpVersion by remember { mutableStateOf(false) }
+    var zipEnableReleases by remember { mutableStateOf(false) }
+
     val zipUpdateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null && selectedProject != null) {
-            onUploadZipUpdate(selectedProject, uri)
+            pendingZipUri = uri
         }
     }
 
@@ -1521,6 +1530,150 @@ private fun FileRowCard(
                             }
                         )
                     }
+                }
+            }
+        }
+    }
+
+    val activeZipUri = pendingZipUri
+    if (activeZipUri != null && selectedProject != null) {
+        ModalBottomSheet(
+            onDismissRequest = { pendingZipUri = null },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "خيارات رفع التحديث والبناء",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "اختر إعدادات البناء لهذا التحديث قبل رفعه إلى ${selectedProject.repoFullName}:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val isDebug = zipBuildType == BuildOutputType.DEBUG_APK
+                    Surface(
+                        onClick = { zipBuildType = BuildOutputType.DEBUG_APK },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isDebug) MaterialTheme.colorScheme.primaryContainer else BuildBoxTheme.extended.surfaceLow
+                    ) {
+                        Text(
+                            text = "Debug APK",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDebug) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = { zipBuildType = BuildOutputType.RELEASE_APK },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (!isDebug) MaterialTheme.colorScheme.primaryContainer else BuildBoxTheme.extended.surfaceLow
+                    ) {
+                        Text(
+                            text = "Release APK",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (!isDebug) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = BuildBoxTheme.extended.surfaceLow
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "رفع الإصدار تلقائياً (+0.0.1)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "يزيد versionCode وversionName قبل البناء",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = zipAutoBumpVersion,
+                            onCheckedChange = { zipAutoBumpVersion = it }
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = BuildBoxTheme.extended.surfaceLow
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "نشر على GitHub Releases",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "ينشر الـ APK في Releases لدعم التحديث المباشر",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = zipEnableReleases,
+                            onCheckedChange = { zipEnableReleases = it }
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val uriToUpload = activeZipUri
+                        pendingZipUri = null
+                        onUploadZipUpdate(
+                            selectedProject,
+                            uriToUpload,
+                            zipBuildType,
+                            zipEnableReleases,
+                            zipAutoBumpVersion
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(Icons.Rounded.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("رفع التحديث وتشغيل البناء", fontWeight = FontWeight.Bold)
                 }
             }
         }
