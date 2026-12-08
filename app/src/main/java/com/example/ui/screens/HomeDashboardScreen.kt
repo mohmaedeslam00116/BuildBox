@@ -161,6 +161,8 @@ fun HomeDashboardScreen(
     userProfile: GitHubUserProfile?,
     uploadState: NewProjectUploadUiState,
     strings: BuildBoxStrings,
+    selfUpdateInfo: com.example.data.repository.BuildBoxRepository.AppUpdateInfo? = null,
+    onInstallSelfUpdate: () -> Unit = {},
     onNavigateTab: (BottomTab) -> Unit,
     onOpenSettings: () -> Unit,
     onDisconnect: () -> Unit,
