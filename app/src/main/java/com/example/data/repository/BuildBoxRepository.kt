@@ -27,6 +27,7 @@ import com.example.data.remote.GitHubOAuthService
 import com.example.data.remote.GitTreeEntryDto
 import com.example.data.remote.PutFileRequestDto
 import com.example.data.remote.UpdateRefRequestDto
+import com.example.data.remote.UpdateRepoVisibilityRequestDto
 import com.example.data.remote.WorkflowDispatchRequestDto
 import com.example.data.workflow.WorkflowYamlGenerator
 import kotlinx.coroutines.CoroutineScope
@@ -346,6 +347,8 @@ class BuildBoxRepository(
         framework: ProjectFramework,
         buildType: BuildOutputType,
         useExistingWorkflowIfPresent: Boolean,
+        enableGitHubReleases: Boolean = false,
+        autoBumpVersion: Boolean = false,
         onStepProgress: (String) -> Unit
     ): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
@@ -1711,6 +1714,7 @@ class BuildBoxRepository(
             }
         }
 
+        val q = "\""
         val bumpStep = listOf(
             "${stepIndent}- name: Auto Bump Version (+0.0.1)",
             "${stepIndent}  run: |",
@@ -1724,16 +1728,16 @@ class BuildBoxRepository(
             "${stepIndent}    for p in ['app/build.gradle.kts', 'app/build.gradle']:",
             "${stepIndent}        if os.path.exists(p):",
             "${stepIndent}            t = open(p).read()",
-            "${stepIndent}            t = re.sub(r'(versionCode\s*=?\s*)(\d+)', lambda m: m.group(1) + str(int(m.group(2)) + 1), t, count=1)",
-            "${stepIndent}            t = re.sub(r'(versionName\\s*=?\\s*[\x22\x27])([0-9]+(?:\\.[0-9]+)*)([\x22\x27])', lambda m: m.group(1) + bump_ver(m.group(2)) + m.group(3), t, count=1)",
+            "${stepIndent}            t = re.sub(r'(versionCode\\s*=?\\s*)(\\d+)', lambda m: m.group(1) + str(int(m.group(2)) + 1), t, count=1)",
+            "${stepIndent}            t = re.sub(r'(versionName\\s*=?\\s*[\\x22\\x27])([0-9]+(?:\\.[0-9]+)*)([\\x22\\x27])', lambda m: m.group(1) + bump_ver(m.group(2)) + m.group(3), t, count=1)",
             "${stepIndent}            open(p, 'w').write(t)",
             "${stepIndent}    if os.path.exists('pubspec.yaml'):",
             "${stepIndent}        t = open('pubspec.yaml').read()",
-            "${stepIndent}        t = re.sub(r'^(version:\s*)([0-9]+(?:\.[0-9]+)*)\+(\d+)', lambda m: m.group(1) + bump_ver(m.group(2)) + '+' + str(int(m.group(3)) + 1), t, count=1, flags=re.M)",
+            "${stepIndent}        t = re.sub(r'^(version:\\s*)([0-9]+(?:\\.[0-9]+)*)\\+(\\d+)', lambda m: m.group(1) + bump_ver(m.group(2)) + '+' + str(int(m.group(3)) + 1), t, count=1, flags=re.M)",
             "${stepIndent}        open('pubspec.yaml', 'w').write(t)",
             "${stepIndent}    PY",
-            "${stepIndent}    git config user.name "BuildBox" && git config user.email "buildbox@users.noreply.github.com"",
-            "${stepIndent}    git add -A && (git commit -m "chore: bump version (+0.0.1) [skip ci]" && git push || true)"
+            "${stepIndent}    git config user.name ${q}BuildBox${q} && git config user.email ${q}buildbox@users.noreply.github.com${q}",
+            "${stepIndent}    git add -A && (git commit -m ${q}chore: bump version (+0.0.1) [skip ci]${q} && git push || true)"
         )
         lines.addAll(insertIdx, bumpStep)
         return lines.joinToString("\n")
@@ -1766,16 +1770,17 @@ class BuildBoxRepository(
             }
         }
 
+        val q = "\""
         val releaseStep = listOf(
             "${stepIndent}- name: Publish APK to GitHub Releases",
             "${stepIndent}  if: success()",
             "${stepIndent}  env:",
             "${stepIndent}    GH_TOKEN: \${{ github.token }}",
             "${stepIndent}  run: |",
-            "${stepIndent}    APK_FILE=\$(find . -type f -name '*.apk' \( -path '*/outputs/apk/*' -o -path '*/outputs/flutter-apk/*' \) | head -n 1)",
-            "${stepIndent}    if [ -n "\$APK_FILE" ]; then",
-            "${stepIndent}      TAG="v1.0.\${{ github.run_number }}"",
-            "${stepIndent}      gh release create "\$TAG" "\$APK_FILE" --title "BuildBox \$TAG" --notes "تم النشر تلقائياً عبر BuildBox" || true",
+            "${stepIndent}    APK_FILE=\$(find . -type f -name '*.apk' \\( -path '*/outputs/apk/*' -o -path '*/outputs/flutter-apk/*' \\) | head -n 1)",
+            "${stepIndent}    if [ -n ${q}\$APK_FILE${q} ]; then",
+            "${stepIndent}      TAG=${q}v1.0.\${{ github.run_number }}${q}",
+            "${stepIndent}      gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --notes ${q}تم النشر تلقائياً عبر BuildBox${q} || true",
             "${stepIndent}    fi"
         )
         lines.addAll(releaseStep)

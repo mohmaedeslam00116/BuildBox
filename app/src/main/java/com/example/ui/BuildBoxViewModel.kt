@@ -390,6 +390,8 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         framework: ProjectFramework,
         buildType: BuildOutputType,
         useExistingWorkflowIfPresent: Boolean,
+        enableGitHubReleases: Boolean = false,
+        autoBumpVersion: Boolean = false,
         onStarted: (BuildRunEntity) -> Unit
     ) {
         val zipInfo = _newProjectUploadState.value.zipInfo
@@ -409,6 +411,8 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 framework = framework,
                 buildType = buildType,
                 useExistingWorkflowIfPresent = useExistingWorkflowIfPresent,
+                enableGitHubReleases = enableGitHubReleases,
+                autoBumpVersion = autoBumpVersion,
                 onStepProgress = { msg ->
                     _newProjectUploadState.update { it.copy(progressMessage = msg) }
                 }
@@ -967,18 +971,26 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             projectName = "BuildBox",
             repoFullName = _selfUpdateState.value.repoFullName,
             branch = "main",
-            commitSha = info.latestTag,
-            runNumber = 0,
-            status = BuildStatus.SUCCESS,
-            buildType = BuildOutputType.DEBUG_APK,
             versionName = info.latestTag,
             versionCode = 0,
-            durationSeconds = 0,
+            buildType = BuildOutputType.DEBUG_APK,
+            status = BuildStatus.SUCCESS,
+            runNumber = 0,
+            githubRunId = null,
+            commitSha = info.latestTag,
+            elapsedSeconds = 0,
+            progressPercent = 100,
+            currentStepIndex = 0,
             artifactName = info.assetName,
             artifactSizeMb = String.format(java.util.Locale.US, "%.1f MB", (info.assetSizeBytes / (1024.0 * 1024.0)).coerceAtLeast(0.1)),
             artifactDownloadUrl = info.assetApiUrl,
+            errorHeadline = null,
+            errorDetail = null,
+            errorSuggestion = null,
             logsText = "",
-            startedAtMillis = System.currentTimeMillis()
+            startedAtMillis = System.currentTimeMillis(),
+            finishedAtMillis = System.currentTimeMillis(),
+            iconKey = "android"
         )
         _apkInstallState.value = ApkInstallUiState(
             isOpen = true,

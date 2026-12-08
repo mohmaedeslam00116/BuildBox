@@ -610,7 +610,7 @@ fun HomeDashboardScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (isPrivate) {
                                         Text(
-                                            text = "تنبيه: إذا أردت أن يفحص التطبيق التحديثات بدون تسجيل دخول، اجعل المستودع "عام".",
+                                            text = "تنبيه: إذا أردت أن يفحص التطبيق التحديثات بدون تسجيل دخول، اجعل المستودع عاماً.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = extended.semanticWarning
                                         )

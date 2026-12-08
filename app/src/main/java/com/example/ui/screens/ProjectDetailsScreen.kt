@@ -922,7 +922,7 @@ fun ProjectDetailsScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "اضغط على "إضافة" لإنشاء ملف أو "رفع ZIP" لرفع مشروع كامل.",
+                                            text = "اضغط على «إضافة» لإنشاء ملف أو «رفع ZIP» لرفع مشروع كامل.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
