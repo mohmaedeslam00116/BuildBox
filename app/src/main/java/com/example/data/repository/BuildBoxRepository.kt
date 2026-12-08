@@ -33,6 +33,7 @@ import com.example.data.remote.PutFileRequestDto
 import com.example.data.remote.UpdateRefRequestDto
 import com.example.data.remote.UpdateRepoVisibilityRequestDto
 import com.example.data.remote.WorkflowDispatchRequestDto
+import com.example.data.remote.WorkflowRunDto
 import com.example.data.workflow.WorkflowYamlGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
