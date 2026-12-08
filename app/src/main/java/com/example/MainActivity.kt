@@ -32,6 +32,7 @@ import com.example.ui.screens.BuildSuccessScreen
 import com.example.ui.screens.ConnectGitHubScreen
 import com.example.ui.screens.CreateNewProjectScreen
 import com.example.ui.screens.EmptyErrorStatesScreen
+import com.example.ui.screens.GitHubPagesScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.KeystoreManagerScreen
 import com.example.ui.screens.OnboardingScreen
@@ -50,6 +51,7 @@ object BuildBoxRoutes {
     const val CONNECT_GITHUB = "connect_github"
     const val HOME = "home"
     const val PROJECTS = "projects"
+    const val PAGES = "pages"
     const val PROJECT_DETAILS = "project_details"
     const val BUILDS = "builds"
     const val SETTINGS = "settings"
@@ -121,6 +123,7 @@ fun BuildBoxApp(
     val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
     val activeBuildRun by viewModel.activeBuildRun.collectAsStateWithLifecycle()
     val apkInstallState by viewModel.apkInstallState.collectAsStateWithLifecycle()
+    val pagesState by viewModel.pagesState.collectAsStateWithLifecycle()
     val selfUpdateState by viewModel.selfUpdateState.collectAsStateWithLifecycle()
     val isSyncingUnifiedKey by viewModel.isSyncingUnifiedKey.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
@@ -157,6 +160,7 @@ fun BuildBoxApp(
             val dest = when (tab) {
                 BottomTab.HOME -> BuildBoxRoutes.HOME
                 BottomTab.PROJECTS -> BuildBoxRoutes.PROJECTS
+                BottomTab.PAGES -> BuildBoxRoutes.PAGES
                 BottomTab.BUILDS -> BuildBoxRoutes.BUILDS
                 BottomTab.SETTINGS -> BuildBoxRoutes.SETTINGS
             }
@@ -458,6 +462,19 @@ fun BuildBoxApp(
                         }
                     },
                     onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(BuildBoxRoutes.PAGES) {
+                GitHubPagesScreen(
+                    pagesState = pagesState,
+                    repoState = repoPickerState,
+                    strings = strings,
+                    onNavigateTab = ::navigateBottomTab,
+                    onLoadRepositories = { viewModel.loadGitHubRepositories() },
+                    onDeploySite = viewModel::deployToGitHubPages,
+                    onRefreshStatus = viewModel::refreshGitHubPagesStatus,
+                    onClearError = viewModel::clearPagesError
                 )
             }
 

@@ -116,6 +116,16 @@ data class RepoFilesUiState(
     val error: String? = null
 )
 
+data class GitHubPagesUiState(
+    val isDeploying: Boolean = false,
+    val progressMessage: String? = null,
+    val lastRepoFullName: String? = null,
+    val lastPagesUrl: String? = null,
+    val lastStatus: String? = null,
+    val lastWorkflowUrl: String? = null,
+    val error: String? = null
+)
+
 data class SelfUpdateUiState(
     val repoFullName: String = "mohmaedeslam00116/Buildbox",
     val isChecking: Boolean = false,
@@ -205,6 +215,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
 
     private val _activeBuildRunId = MutableStateFlow<String?>(null)
     val activeBuildRunId: StateFlow<String?> = _activeBuildRunId.asStateFlow()
+
+    private val _pagesState = MutableStateFlow(GitHubPagesUiState())
+    val pagesState: StateFlow<GitHubPagesUiState> = _pagesState.asStateFlow()
 
     private val _selfUpdateState = MutableStateFlow(SelfUpdateUiState())
     val selfUpdateState: StateFlow<SelfUpdateUiState> = _selfUpdateState.asStateFlow()
@@ -1313,4 +1326,80 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
         return Triple(total, rate, lastLabel)
     }
+
+    fun deployToGitHubPages(
+        fileUri: Uri,
+        fileName: String,
+        createNewRepo: Boolean,
+        newRepoName: String,
+        existingRepoFullName: String,
+        isPrivate: Boolean,
+        buildMode: BuildBoxRepository.PagesBuildMode
+    ) {
+        viewModelScope.launch {
+            _pagesState.update {
+                it.copy(isDeploying = true, progressMessage = "جاري تجهيز ملفات الموقع...", error = null)
+            }
+            val res = repository.deployGitHubPagesSite(
+                fileUri = fileUri,
+                fileName = fileName,
+                createNewRepo = createNewRepo,
+                newRepoName = newRepoName,
+                existingRepoFullName = existingRepoFullName,
+                isPrivate = isPrivate,
+                buildMode = buildMode
+            ) { msg ->
+                _pagesState.update { it.copy(progressMessage = msg) }
+            }
+            res.fold(
+                onSuccess = { result ->
+                    _pagesState.update {
+                        it.copy(
+                            isDeploying = false,
+                            progressMessage = null,
+                            lastRepoFullName = result.repoFullName,
+                            lastPagesUrl = result.pagesUrl,
+                            lastStatus = result.status,
+                            lastWorkflowUrl = result.workflowHtmlUrl,
+                            error = null
+                        )
+                    }
+                    loadGitHubRepositories()
+                },
+                onFailure = { err ->
+                    _pagesState.update {
+                        it.copy(
+                            isDeploying = false,
+                            progressMessage = null,
+                            error = err.message ?: "فشل نشر الموقع على GitHub Pages"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun refreshGitHubPagesStatus(repoFullName: String) {
+        viewModelScope.launch {
+            repository.getGitHubPagesStatus(repoFullName).fold(
+                onSuccess = { info ->
+                    _pagesState.update {
+                        it.copy(
+                            lastPagesUrl = info.htmlUrl ?: it.lastPagesUrl,
+                            lastStatus = info.status ?: it.lastStatus,
+                            error = null
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _pagesState.update { it.copy(error = err.message ?: "تعذّر تحديث حالة GitHub Pages") }
+                }
+            )
+        }
+    }
+
+    fun clearPagesError() {
+        _pagesState.update { it.copy(error = null) }
+    }
+
 }

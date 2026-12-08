@@ -252,6 +252,27 @@ data class GitHubReleaseDto(
 )
 
 @JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = true)
+data class GitHubPagesSourceDto(
+    val branch: String = "main",
+    val path: String = "/"
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateGitHubPagesRequestDto(
+    @Json(name = "build_type") val buildType: String = "workflow",
+    val source: GitHubPagesSourceDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GitHubPagesInfoDto(
+    val url: String? = null,
+    val status: String? = null,
+    @Json(name = "html_url") val htmlUrl: String? = null,
+    @Json(name = "build_type") val buildType: String? = null,
+    val source: GitHubPagesSourceDto? = null
+)
+
 data class ArtifactDto(
     val id: Long,
     val name: String,
@@ -472,6 +493,29 @@ interface GitHubApiService {
         @Path("owner") owner: String,
         @Path("repo") repo: String
     ): Response<GitHubReleaseDto>
+
+    @GET("repos/{owner}/{repo}/pages")
+    suspend fun getGitHubPagesInfo(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubPagesInfoDto>
+
+    @POST("repos/{owner}/{repo}/pages")
+    suspend fun createGitHubPages(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateGitHubPagesRequestDto
+    ): Response<GitHubPagesInfoDto>
+
+    @PUT("repos/{owner}/{repo}/pages")
+    suspend fun updateGitHubPages(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateGitHubPagesRequestDto
+    ): Response<Unit>
 
     @POST("repos/{owner}/{repo}/actions/runs/{run_id}/cancel")
     suspend fun cancelWorkflowRun(

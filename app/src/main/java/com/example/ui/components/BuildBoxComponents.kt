@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.BuildCircle
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.BuildCircle
@@ -92,6 +93,7 @@ import com.example.ui.theme.BuildBoxTheme
 enum class BottomTab {
     HOME,
     PROJECTS,
+    PAGES,
     BUILDS,
     SETTINGS
 }
@@ -336,6 +338,15 @@ fun BuildBoxBottomBar(
                     modifier = Modifier.weight(1f)
                 )
                 BottomNavItem(
+                    label = strings.pages,
+                    selected = selectedTab == BottomTab.PAGES,
+                    selectedIcon = Icons.Rounded.Language,
+                    unselectedIcon = Icons.Outlined.Language,
+                    testTag = "nav_pages",
+                    onClick = { onSelectTab(BottomTab.PAGES) },
+                    modifier = Modifier.weight(1f)
+                )
+                BottomNavItem(
                     label = strings.builds,
                     selected = selectedTab == BottomTab.BUILDS,
                     selectedIcon = Icons.Rounded.BuildCircle,
@@ -394,7 +405,7 @@ private fun BottomNavItem(
             modifier = Modifier
                 .clip(CircleShape)
                 .background(pillColor)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             Icon(

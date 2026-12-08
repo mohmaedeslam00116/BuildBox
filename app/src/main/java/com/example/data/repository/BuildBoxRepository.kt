@@ -18,6 +18,9 @@ import com.example.data.model.OAuthDeviceFlowPrompt
 import com.example.data.model.ProjectFramework
 import com.example.data.remote.CreateBlobRequestDto
 import com.example.data.remote.CreateCommitRequestDto
+import com.example.data.remote.CreateGitHubPagesRequestDto
+import com.example.data.remote.GitHubPagesInfoDto
+import com.example.data.remote.GitHubPagesSourceDto
 import com.example.data.remote.CreateRepoRequestDto
 import com.example.data.remote.CreateTreeRequestDto
 import com.example.data.remote.DeleteFileRequestDto
@@ -1944,4 +1947,308 @@ class BuildBoxRepository(
         val s = seconds % 60
         return String.format(java.util.Locale.US, "%02d:%02d", m, s)
     }
+
+    enum class PagesBuildMode { AUTO, STATIC_HTML, NODE_BUILD }
+
+    data class GitHubPagesDeployResult(
+        val repoFullName: String,
+        val pagesUrl: String,
+        val status: String,
+        val runId: Long?,
+        val workflowHtmlUrl: String?
+    )
+
+    suspend fun getGitHubPagesStatus(repoFullName: String): Result<GitHubPagesInfoDto> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val parts = repoFullName.split("/")
+        if (parts.size != 2) return@withContext Result.failure(IllegalArgumentException("اسم المستودع غير صالح."))
+        val auth = "Bearer $token"
+        runCatching {
+            val resp = gitHubApi.getGitHubPagesInfo(auth, parts[0], parts[1])
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("تعذّر جلب حالة GitHub Pages (${resp.code()}): تأكد من تفعيل Pages على المستودع.")
+            }
+            resp.body() ?: throw IllegalStateException("لم يرجع GitHub بيانات Pages.")
+        }
+    }
+
+    suspend fun deployGitHubPagesSite(
+        fileUri: Uri,
+        fileName: String,
+        createNewRepo: Boolean,
+        newRepoName: String,
+        existingRepoFullName: String,
+        isPrivate: Boolean,
+        buildMode: PagesBuildMode,
+        onStepProgress: (String) -> Unit
+    ): Result<GitHubPagesDeployResult> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+        val auth = "Bearer $token"
+
+        runCatching {
+            onStepProgress("جاري قراءة ملفات الموقع من الهاتف...")
+            val lowerName = fileName.lowercase()
+            val filesToUpload: MutableMap<String, ByteArray> = if (lowerName.endsWith(".html") || lowerName.endsWith(".htm")) {
+                val bytes = context.contentResolver.openInputStream(fileUri)?.use { it.readBytes() }
+                    ?: throw IllegalStateException("تعذّر قراءة ملف HTML المختار.")
+                mutableMapOf("index.html" to bytes)
+            } else {
+                val entries = readZipEntries(fileUri)
+                if (entries.isEmpty()) {
+                    throw IllegalStateException("ملف الـ ZIP فارغ أو لا يحتوي على ملفات موقع صالحة.")
+                }
+                entries.toMutableMap()
+            }
+
+            filesToUpload[".github/workflows/deploy-pages.yml"] = generatePagesWorkflowYaml(buildMode).toByteArray(Charsets.UTF_8)
+
+            val owner: String
+            val repo: String
+            var branch = "main"
+
+            if (createNewRepo) {
+                val cleanName = newRepoName.trim()
+                    .replace(Regex("[^a-zA-Z0-9._-]"), "-")
+                    .trim('-')
+                    .ifBlank { "buildbox-site-${System.currentTimeMillis() % 10000}" }
+                onStepProgress("جاري إنشاء المستودع $cleanName على GitHub...")
+                val createResp = gitHubApi.createRepository(
+                    authHeader = auth,
+                    body = CreateRepoRequestDto(
+                        name = cleanName,
+                        description = "Static/Web site built & deployed with BuildBox Pages",
+                        private = isPrivate,
+                        autoInit = true
+                    )
+                )
+                if (!createResp.isSuccessful) {
+                    val err = createResp.errorBody()?.string().orEmpty()
+                    throw IllegalStateException("فشل إنشاء المستودع (${createResp.code()}): $err")
+                }
+                val created = createResp.body() ?: throw IllegalStateException("لم يرجع GitHub بيانات المستودع الجديد.")
+                val fullParts = created.fullName.split("/")
+                owner = fullParts[0]
+                repo = fullParts[1]
+                branch = created.defaultBranch.ifBlank { "main" }
+                delay(1500L)
+            } else {
+                val parts = existingRepoFullName.split("/")
+                if (parts.size != 2) throw IllegalArgumentException("يرجى اختيار مستودع صالح.")
+                owner = parts[0]
+                repo = parts[1]
+                val repoInfo = gitHubApi.getRepository(auth, owner, repo).body()
+                branch = repoInfo?.defaultBranch?.ifBlank { "main" } ?: "main"
+            }
+
+            onStepProgress("جاري تجهيز الفرع $branch...")
+            val refResp = gitHubApi.getBranchRef(auth, owner, repo, branch)
+            val headCommitSha = refResp.body()?.obj?.sha
+                ?: throw IllegalStateException("تعذّر الوصول إلى الفرع $branch")
+            val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
+
+            val entries = mutableListOf<GitTreeEntryDto>()
+            val totalFiles = filesToUpload.size
+            var uploadedCount = 0
+            for ((path, bytes) in filesToUpload) {
+                uploadedCount++
+                if (uploadedCount == 1 || uploadedCount % 5 == 0 || uploadedCount == totalFiles) {
+                    onStepProgress("جاري رفع ملفات الموقع ($uploadedCount / $totalFiles)...")
+                }
+                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                val blobResp = gitHubApi.createBlob(
+                    authHeader = auth,
+                    owner = owner,
+                    repo = repo,
+                    body = CreateBlobRequestDto(content = b64, encoding = "base64")
+                )
+                if (!blobResp.isSuccessful) {
+                    throw IllegalStateException("فشل رفع الملف $path (${blobResp.code()})")
+                }
+                val blobSha = blobResp.body()?.sha ?: throw IllegalStateException("لم يرجع GitHub معرف الملف $path")
+                entries.add(GitTreeEntryDto(path = path, sha = blobSha))
+            }
+
+            onStepProgress("جاري حفظ ملفات الموقع في المستودع...")
+            val treeResp = gitHubApi.createTree(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                body = CreateTreeRequestDto(baseTree = baseTreeSha, tree = entries)
+            )
+            val newTreeSha = treeResp.body()?.sha ?: throw IllegalStateException("فشل إنشاء شجرة الملفات")
+
+            val commitResp = gitHubApi.createCommit(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                body = CreateCommitRequestDto(
+                    message = "deploy: publish website to GitHub Pages via BuildBox",
+                    tree = newTreeSha,
+                    parents = listOf(headCommitSha)
+                )
+            )
+            val newCommitSha = commitResp.body()?.sha ?: throw IllegalStateException("فشل إنشاء الـ Commit")
+
+            val updateRef = gitHubApi.updateBranchRef(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                branch = branch,
+                body = UpdateRefRequestDto(sha = newCommitSha, force = true)
+            )
+            if (!updateRef.isSuccessful) {
+                throw IllegalStateException("فشل تحديث الفرع (${updateRef.code()})")
+            }
+
+            onStepProgress("جاري تفعيل GitHub Pages للمستودع...")
+            val pagesCreate = gitHubApi.createGitHubPages(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                body = CreateGitHubPagesRequestDto(
+                    buildType = "workflow",
+                    source = GitHubPagesSourceDto(branch = branch, path = "/")
+                )
+            )
+            if (!pagesCreate.isSuccessful && pagesCreate.code() != 409) {
+                gitHubApi.updateGitHubPages(
+                    authHeader = auth,
+                    owner = owner,
+                    repo = repo,
+                    body = CreateGitHubPagesRequestDto(
+                        buildType = "workflow",
+                        source = GitHubPagesSourceDto(branch = branch, path = "/")
+                    )
+                )
+            }
+
+            onStepProgress("جاري تشغيل بناء ونشر GitHub Pages...")
+            delay(1500L)
+            gitHubApi.dispatchWorkflow(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                workflowId = "deploy-pages.yml",
+                body = WorkflowDispatchRequestDto(ref = branch)
+            )
+
+            delay(2000L)
+            val latestRun = runCatching {
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 3).body()?.workflowRuns?.firstOrNull()
+            }.getOrNull()
+
+            val pagesInfo = runCatching {
+                gitHubApi.getGitHubPagesInfo(auth, owner, repo).body()
+            }.getOrNull()
+
+            val defaultPagesUrl = if (repo.equals("$owner.github.io", ignoreCase = true)) {
+                "https://$owner.github.io/"
+            } else {
+                "https://$owner.github.io/$repo/"
+            }
+            val finalUrl = pagesInfo?.htmlUrl?.takeIf { it.isNotBlank() } ?: defaultPagesUrl
+
+            GitHubPagesDeployResult(
+                repoFullName = "$owner/$repo",
+                pagesUrl = finalUrl,
+                status = latestRun?.status ?: pagesInfo?.status ?: "queued",
+                runId = latestRun?.id,
+                workflowHtmlUrl = latestRun?.htmlUrl
+            )
+        }
+    }
+
+    private fun generatePagesWorkflowYaml(mode: PagesBuildMode): String {
+        val buildBlock = when (mode) {
+            PagesBuildMode.STATIC_HTML -> """
+      - name: Prepare static site
+        run: |
+          mkdir -p _pages_out
+          cp -r . _pages_out/ 2>/dev/null || true
+          rm -rf _pages_out/.git _pages_out/.github _pages_out/_pages_out
+"""
+            PagesBuildMode.NODE_BUILD -> """
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install and build web app
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build
+          mkdir -p _pages_out
+          if [ -d dist ]; then cp -r dist/* _pages_out/;
+          elif [ -d build ]; then cp -r build/* _pages_out/;
+          elif [ -d out ]; then cp -r out/* _pages_out/;
+          elif [ -d _site ]; then cp -r _site/* _pages_out/;
+          else cp -r . _pages_out/ && rm -rf _pages_out/node_modules _pages_out/.git _pages_out/.github; fi
+"""
+            PagesBuildMode.AUTO -> """
+      - name: Setup Node.js (if package.json exists)
+        if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build website automatically
+        run: |
+          mkdir -p _pages_out
+          if [ -f package.json ]; then
+            if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+            npm run build || true
+            if [ -d dist ]; then cp -r dist/* _pages_out/;
+            elif [ -d build ]; then cp -r build/* _pages_out/;
+            elif [ -d out ]; then cp -r out/* _pages_out/;
+            elif [ -d _site ]; then cp -r _site/* _pages_out/;
+            else cp -r . _pages_out/ && rm -rf _pages_out/node_modules _pages_out/.git _pages_out/.github; fi
+          else
+            cp -r . _pages_out/ 2>/dev/null || true
+            rm -rf _pages_out/.git _pages_out/.github _pages_out/_pages_out
+          fi
+"""
+        }
+
+        return """name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${'$'}{{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+$buildBlock
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './_pages_out'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+"""
+    }
+
 }

@@ -3,6 +3,7 @@ package com.example.ui
 data class BuildBoxStrings(
     val home: String,
     val projects: String,
+    val pages: String,
     val builds: String,
     val settings: String,
     val welcomeBack: String,
@@ -34,6 +35,7 @@ fun stringsFor(isArabic: Boolean): BuildBoxStrings {
         BuildBoxStrings(
             home = "Home",
             projects = "Projects",
+            pages = "Pages",
             builds = "Builds",
             settings = "Settings",
             welcomeBack = "Welcome back,",
@@ -63,6 +65,7 @@ fun stringsFor(isArabic: Boolean): BuildBoxStrings {
         BuildBoxStrings(
             home = "الرئيسية",
             projects = "المشاريع",
+            pages = "المواقع",
             builds = "البناء",
             settings = "الإعدادات",
             welcomeBack = "أهلاً بعودتك،",
