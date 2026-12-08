@@ -277,6 +277,8 @@ fun BuildBoxApp(
                     userProfile = userProfile,
                     uploadState = newProjectUploadState,
                     strings = strings,
+                    selfUpdateInfo = selfUpdateState.updateInfo,
+                    onInstallSelfUpdate = { viewModel.installSelfUpdateFromRelease() },
                     onNavigateTab = ::navigateBottomTab,
                     onOpenSettings = { navigateBottomTab(BottomTab.SETTINGS) },
                     onDisconnect = {
@@ -572,8 +574,6 @@ fun BuildBoxApp(
                     userProfile = userProfile,
                     themeMode = themeMode,
                     isArabicRtl = isArabicRtl,
-                    selfUpdateInfo = selfUpdateState.updateInfo,
-                    onInstallSelfUpdate = { viewModel.installSelfUpdateFromRelease() },
                     notifyFinished = notifyFinished,
                     notifyFailed = notifyFailed,
                     storageUsedLabel = storageLabel,

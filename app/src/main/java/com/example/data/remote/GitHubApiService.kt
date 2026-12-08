@@ -180,12 +180,12 @@ data class CreateCommitRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
-@JsonClass(generateAdapter = true)
 data class CreateRefRequestDto(
     val ref: String,
     val sha: String
 )
 
+@JsonClass(generateAdapter = true)
 data class UpdateRefRequestDto(
     val sha: String,
     val force: Boolean = true

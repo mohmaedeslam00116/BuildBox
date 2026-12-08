@@ -973,9 +973,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.checkBuildBoxSelfUpdate(repoName).onSuccess { info ->
                 _selfUpdateState.update { it.copy(updateInfo = info, error = null) }
-                if (info.isUpdateAvailable && lastNotifiedUpdateTag != info.latestTag) {
+                if (info.isNewerAvailable && lastNotifiedUpdateTag != info.latestTag) {
                     lastNotifiedUpdateTag = info.latestTag
-                    repository.showAppUpdateNotification(info.latestTag, info.releaseTitle)
+                    repository.showAppUpdateNotification(info.latestTag, info.releaseNotes)
                 }
             }
         }
@@ -988,9 +988,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             res.fold(
                 onSuccess = { info ->
                     _selfUpdateState.update { it.copy(isChecking = false, updateInfo = info, error = null) }
-                    if (info.isUpdateAvailable && lastNotifiedUpdateTag != info.latestTag) {
+                    if (info.isNewerAvailable && lastNotifiedUpdateTag != info.latestTag) {
                         lastNotifiedUpdateTag = info.latestTag
-                        repository.showAppUpdateNotification(info.latestTag, info.releaseTitle)
+                        repository.showAppUpdateNotification(info.latestTag, info.releaseNotes)
                     }
                 },
                 onFailure = { err ->
