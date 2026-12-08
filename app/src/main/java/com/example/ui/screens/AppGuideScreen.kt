@@ -449,7 +449,7 @@ private fun GuidePagePrepare() {
                 ) {
                     Text(
                         text = "✓ project.zip/\n  ├─ app/\n  ├─ build.gradle.kts\n  └─ .github/workflows/build.yml",
-                        style = CodeTypography,
+                        style = CodeTypography.CodeMedium,
                         color = SemanticSuccess,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -461,7 +461,7 @@ private fun GuidePagePrepare() {
                 ) {
                     Text(
                         text = "✕ project.zip/\n  └─ folder1/folder2/   (تداخل متعدد قد يعطل المسارات)",
-                        style = CodeTypography,
+                        style = CodeTypography.CodeMedium,
                         color = SemanticDanger,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -524,7 +524,7 @@ private fun GuidePagePrepare() {
             ) {
                 Text(
                     text = aiPrompt,
-                    style = CodeTypography,
+                    style = CodeTypography.CodeMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(12.dp)
                 )
@@ -620,7 +620,7 @@ private fun GuidePageBuild() {
             ) {
                 Text(
                     text = "[00:04] Pushing atomic Git tree to main\n[00:38] > Task :app:compileReleaseKotlin\n[00:44] > Task :app:validateSigningRelease\n✓ app-release.apk ready · Install or Share",
-                    style = CodeTypography,
+                    style = CodeTypography.CodeMedium,
                     color = SemanticSuccess,
                     modifier = Modifier.padding(12.dp)
                 )
@@ -739,7 +739,7 @@ private fun GuideGlossaryLine(term: String, desc: String) {
         ) {
             Text(
                 text = term,
-                style = CodeTypography,
+                style = CodeTypography.CodeMedium,
                 fontWeight = FontWeight.Bold,
                 color = BrandIndigo,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)

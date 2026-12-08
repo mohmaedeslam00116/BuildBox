@@ -452,7 +452,6 @@ fun GitHubPagesScreen(
                         PrimaryPillButton(
                             text = "بناء ونشر على GitHub Pages",
                             leadingIcon = Icons.Rounded.RocketLaunch,
-                            modifier = Modifier.tourTarget("pages_deploy_btn"),
                             enabled = selectedUri != null && (createNewRepo || selectedExistingRepo.isNotBlank()),
                             onClick = {
                                 val uri = selectedUri ?: return@PrimaryPillButton
@@ -466,7 +465,7 @@ fun GitHubPagesScreen(
                                     buildMode
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().tourTarget("pages_deploy_btn")
                         )
                     }
                 }

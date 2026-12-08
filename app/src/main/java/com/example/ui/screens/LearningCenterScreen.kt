@@ -591,7 +591,7 @@ fun LearningCenterScreen(
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(
                                     text = activeTopic.copyableSnippet,
-                                    style = CodeTypography,
+                                    style = CodeTypography.CodeMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }

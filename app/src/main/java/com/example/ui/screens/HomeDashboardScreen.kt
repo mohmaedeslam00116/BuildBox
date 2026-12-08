@@ -461,10 +461,10 @@ fun HomeDashboardScreen(
                                     zipPickerLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
                                 },
                                 enabled = !uploadState.isUploading && !uploadState.isInspecting,
-                                modifier = Modifier.tourTarget("home_zip_btn"),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp),
+                                    .height(50.dp)
+                                    .tourTarget("home_zip_btn"),
                                 shape = RoundedCornerShape(16.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
                             ) {
@@ -723,9 +723,8 @@ fun HomeDashboardScreen(
                         text = if (uploadState.isUploading) "جاري الرفع..." else "رفع",
                         leadingIcon = Icons.Rounded.CloudUpload,
                         enabled = uploadState.zipInfo != null && repoName.isNotBlank() && !uploadState.isUploading && !uploadState.isInspecting,
-                        modifier = Modifier.tourTarget("home_build_btn"),
                         onClick = { onCreateRepoAndBuild(repoName, isPrivate, selectedBuildType, enableGitHubReleases, autoBumpVersion) },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().tourTarget("home_build_btn")
                     )
                 }
             }
