@@ -434,12 +434,35 @@ class BuildBoxRepository(
             projectDao.upsert(project)
 
             val filesToUpload = rawFiles.toMutableMap()
-            val existingWorkflowKey = filesToUpload.keys.firstOrNull {
+            var existingWorkflowKey = filesToUpload.keys.firstOrNull {
                 it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
-            } ?: throw IllegalStateException("لم يتم العثور على ملف Workflow داخل الـ ZIP (.github/workflows/build.yml).")
+            }
+            if (existingWorkflowKey == null && buildType == BuildOutputType.WINDOWS_APP) {
+                val winProject = ProjectEntity(
+                    id = "win-temp",
+                    name = cleanRepoName,
+                    repoFullName = "$owner/$cleanRepoName",
+                    branch = "main",
+                    framework = zipInfo.detectedFramework,
+                    sdkVersion = zipInfo.detectedFramework.defaultSdk,
+                    buildType = BuildOutputType.WINDOWS_APP,
+                    autoBuildOnPush = true,
+                    envVars = "",
+                    isPrivate = isPrivate,
+                    lastBuildStatus = BuildStatus.RUNNING,
+                    lastBuildLabel = "جاري البدء",
+                    iconKey = "laptop_windows",
+                    updatedAtMillis = System.currentTimeMillis()
+                )
+                existingWorkflowKey = ".github/workflows/build-windows.yml"
+                filesToUpload[existingWorkflowKey] = com.example.data.workflow.WorkflowYamlGenerator.generate(winProject).toByteArray(Charsets.UTF_8)
+            }
+            if (existingWorkflowKey == null) {
+                throw IllegalStateException("لم يتم العثور على ملف Workflow داخل الـ ZIP (.github/workflows/build.yml).")
+            }
             val activeWorkflowFileName = existingWorkflowKey.substringAfterLast("/")
 
-            if (isPrivate) {
+            if (isPrivate && buildType != BuildOutputType.WINDOWS_APP) {
                 onStepProgress("جاري مزامنة مفتاح التوقيع الموحّد للحساب...")
                 val unifiedKs = runCatching { ensureAccountUnifiedKeystore().getOrNull() }.getOrNull()
                 val ksFile = unifiedKs?.filePath?.let { File(it) }?.takeIf { it.exists() }
@@ -627,14 +650,15 @@ class BuildBoxRepository(
                 val pct = if (ghRun.status == "completed") 100 else ((completedSteps.toFloat() / totalSteps) * 95f).toInt().coerceIn(5, 95)
 
                 var downloadUrl: String? = null
-                var artifactName = "${project.name}-#${ghRun.runNumber}.apk"
+                val defaultExt = if (project.buildType == BuildOutputType.WINDOWS_APP) "zip" else "apk"
+                var artifactName = "${project.name}-#${ghRun.runNumber}.$defaultExt"
                 var artifactSize = if (status == BuildStatus.SUCCESS) "جاهز" else "-"
                 if (status == BuildStatus.SUCCESS) {
                     val artResp = runCatching { gitHubApi.listRunArtifacts(auth, owner, repo, ghRun.id) }.getOrNull()
                     val firstArt = artResp?.body()?.artifacts?.firstOrNull { !it.name.equals("github-pages", ignoreCase = true) }
                     if (firstArt != null) {
                         downloadUrl = firstArt.archiveDownloadUrl
-                        artifactName = "${firstArt.name}.apk"
+                        artifactName = "${firstArt.name}.$defaultExt"
                         val mb = firstArt.sizeInBytes / (1024.0 * 1024.0)
                         artifactSize = String.format(java.util.Locale.US, "%.1f MB", mb.coerceAtLeast(0.1))
                     }
@@ -966,7 +990,7 @@ class BuildBoxRepository(
             val isRepoPrivate = if (pushCodeOnly) false else runCatching {
                 gitHubApi.getRepository(auth, owner, repo).body()?.private == true
             }.getOrDefault(false)
-            if (!pushCodeOnly && isRepoPrivate) {
+            if (!pushCodeOnly && isRepoPrivate && buildType != BuildOutputType.WINDOWS_APP) {
                 onStepProgress("جاري تطبيق مفتاح التوقيع الموحّد للحساب...")
                 val unifiedKs = runCatching { ensureAccountUnifiedKeystore().getOrNull() }.getOrNull()
                 val ksFile = unifiedKs?.filePath?.let { File(it) }?.takeIf { it.exists() }
@@ -1356,7 +1380,7 @@ class BuildBoxRepository(
             ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
-                    if (!entry.isDirectory && (entry.name.endsWith(".apk") || entry.name.endsWith(".aab"))) {
+                    if (!entry.isDirectory && (entry.name.endsWith(".apk") || entry.name.endsWith(".aab") || entry.name.endsWith(".exe") || entry.name.endsWith(".msix"))) {
                         val targetName = File(entry.name).name.ifBlank { buildRun.artifactName }
                         val outFile = File(outDir, targetName)
                         outFile.outputStream().use { fos -> zis.copyTo(fos) }

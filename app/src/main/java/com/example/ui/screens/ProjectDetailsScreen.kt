@@ -1541,18 +1541,34 @@ fun ProjectDetailsScreen(
                             modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp)
                         )
                     }
+                    val isRelease = zipBuildType == BuildOutputType.RELEASE_APK
+                    val isWindows = zipBuildType == BuildOutputType.WINDOWS_APP
                     Surface(
                         onClick = { zipBuildType = BuildOutputType.RELEASE_APK },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
-                        color = if (!isDebug) MaterialTheme.colorScheme.primaryContainer else BuildBoxTheme.extended.surfaceLow
+                        color = if (isRelease) MaterialTheme.colorScheme.primaryContainer else BuildBoxTheme.extended.surfaceLow
                     ) {
                         Text(
                             text = "Release APK",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = if (!isDebug) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp)
+                            color = if (isRelease) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp)
+                        )
+                    }
+                    Surface(
+                        onClick = { zipBuildType = BuildOutputType.WINDOWS_APP },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isWindows) MaterialTheme.colorScheme.primaryContainer else BuildBoxTheme.extended.surfaceLow
+                    ) {
+                        Text(
+                            text = "Windows",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isWindows) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp)
                         )
                     }
                 }

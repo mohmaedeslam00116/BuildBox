@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.BuildRunEntity
+import com.example.data.model.BuildOutputType
 import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.AnimatedSuccessBurst
 import com.example.ui.components.BuildBoxCard
@@ -221,25 +222,28 @@ fun BuildSuccessScreen(
 
                 // Primary Actions
                 item {
+                    val isWindowsBuild = buildRun?.buildType == BuildOutputType.WINDOWS_APP
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         PrimaryPillButton(
-                            text = "تنزيل APK",
+                            text = if (isWindowsBuild) "تنزيل حزمة ويندوز" else "تنزيل APK",
                             leadingIcon = Icons.Rounded.Download,
                             onClick = { buildRun?.let(onDownloadArtifact) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("download_apk_button")
                         )
-                        PrimaryPillButton(
-                            text = "Install on This Phone",
-                            leadingIcon = Icons.Rounded.InstallMobile,
-                            onClick = { buildRun?.let(onInstallArtifact) },
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("install_apk_button")
-                        )
+                        if (!isWindowsBuild) {
+                            PrimaryPillButton(
+                                text = "Install on This Phone",
+                                leadingIcon = Icons.Rounded.InstallMobile,
+                                onClick = { buildRun?.let(onInstallArtifact) },
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("install_apk_button")
+                            )
+                        }
                     }
                 }
 

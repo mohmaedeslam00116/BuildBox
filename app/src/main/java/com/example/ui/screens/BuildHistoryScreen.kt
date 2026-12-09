@@ -63,6 +63,7 @@ import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.PrimaryPillButton
+import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 
@@ -195,7 +196,8 @@ fun BuildHistoryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .horizontalScroll(rememberScrollState())
+                            .tourTarget("builds_filter_row"),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         HistoryFilter.entries.forEach { filter ->

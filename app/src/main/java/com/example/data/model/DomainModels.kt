@@ -47,7 +47,8 @@ enum class ProjectFramework(
 enum class BuildOutputType(val label: String, val extension: String) {
     DEBUG_APK("APK تجريبي (Debug)", "apk"),
     RELEASE_APK("APK نهائي (Release)", "apk"),
-    RELEASE_AAB("حزمة متجر Play (AAB)", "aab")
+    RELEASE_AAB("حزمة متجر Play (AAB)", "aab"),
+    WINDOWS_APP("تطبيق ويندوز (Windows)", "zip")
 }
 
 enum class BuildStatus {

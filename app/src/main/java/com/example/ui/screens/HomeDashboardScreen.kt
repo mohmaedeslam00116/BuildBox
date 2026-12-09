@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.LaptopWindows
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
@@ -86,6 +88,7 @@ import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.PrimaryPillButton
+import com.example.ui.components.LocalTourRegistry
 import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
@@ -175,6 +178,20 @@ fun HomeDashboardScreen(
     val extended = BuildBoxTheme.extended
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val listState = rememberLazyListState()
+    val tourRegistry = LocalTourRegistry.current
+
+    LaunchedEffect(tourRegistry?.activeTargetKey) {
+        when (tourRegistry?.activeTargetKey) {
+            "home_learn_btn", "home_ai_prompt" -> listState.animateScrollToItem(0)
+            "home_zip_btn" -> listState.animateScrollToItem(3)
+            "home_build_options" -> listState.animateScrollToItem(4)
+            "home_build_btn" -> {
+                val lastIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                listState.animateScrollToItem(lastIdx)
+            }
+        }
+    }
 
     var promptExpanded by remember { mutableStateOf(false) }
     var promptLangTab by remember { mutableIntStateOf(0) }
@@ -219,6 +236,7 @@ fun HomeDashboardScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 560.dp),
@@ -352,7 +370,7 @@ fun HomeDashboardScreen(
 
                 // Compact Collapsible AI Prompt Card
                 item {
-                    BuildBoxCard(selected = promptExpanded) {
+                    BuildBoxCard(modifier = Modifier.tourTarget("home_ai_prompt"), selected = promptExpanded) {
                         Column(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -515,7 +533,7 @@ fun HomeDashboardScreen(
 
                 // Repository Name & Visibility Card (like reference 1508.jpg)
                 item {
-                    BuildBoxCard {
+                    BuildBoxCard(modifier = Modifier.tourTarget("home_build_options")) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -574,6 +592,13 @@ fun HomeDashboardScreen(
                                     label = { Text("Release (نهائي)") },
                                     modifier = Modifier.weight(1f)
                                 )
+                                FilterChip(
+                                    selected = selectedBuildType == BuildOutputType.WINDOWS_APP,
+                                    onClick = { selectedBuildType = BuildOutputType.WINDOWS_APP },
+                                    leadingIcon = { Icon(Icons.Rounded.LaptopWindows, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                    label = { Text("Windows") },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                             if (selectedBuildType == BuildOutputType.RELEASE_APK && !isPrivate) {
                                 Text(
@@ -583,10 +608,13 @@ fun HomeDashboardScreen(
                                 )
                             }
                             Text(
-                                text = if (isPrivate) {
-                                    "✓ سيُوقّع تلقائياً بمفتاح حسابك الموحّد لتثبيت التحديثات بسلاسة."
-                                } else {
-                                    "ملاحظة: المستودع العام لا يرفع مفتاح التوقيع الموحّد حفاظاً على أمانه."
+                                text = when {
+                                    selectedBuildType == BuildOutputType.WINDOWS_APP ->
+                                        "سيُبنى التطبيق على خادم windows-latest السحابي ويُخرج حزمة ويندوز (.zip / .exe) بدون توقيع أندرويد."
+                                    isPrivate ->
+                                        "✓ سيُوقّع تلقائياً بمفتاح حسابك الموحّد لتثبيت التحديثات بسلاسة."
+                                    else ->
+                                        "ملاحظة: المستودع العام لا يرفع مفتاح التوقيع الموحّد حفاظاً على أمانه."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isPrivate) extended.semanticSuccess else MaterialTheme.colorScheme.onSurfaceVariant

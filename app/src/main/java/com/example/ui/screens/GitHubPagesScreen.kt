@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,6 +78,7 @@ import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxOrbitalLoader
 import com.example.ui.components.PrimaryPillButton
+import com.example.ui.components.LocalTourRegistry
 import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
@@ -104,6 +106,15 @@ fun GitHubPagesScreen(
     val extended = BuildBoxTheme.extended
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val listState = rememberLazyListState()
+    val tourRegistry = LocalTourRegistry.current
+
+    LaunchedEffect(tourRegistry?.activeTargetKey) {
+        when (tourRegistry?.activeTargetKey) {
+            "pages_file_picker" -> listState.animateScrollToItem(2)
+            "pages_deploy_btn" -> listState.animateScrollToItem(4)
+        }
+    }
 
     var createNewRepo by remember { mutableStateOf(true) }
     var newRepoName by remember { mutableStateOf("") }
@@ -180,6 +191,7 @@ fun GitHubPagesScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 560.dp),

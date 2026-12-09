@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -67,6 +68,7 @@ import com.example.ui.SelfUpdateUiState
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.LocalTourRegistry
 import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
@@ -97,6 +99,14 @@ fun SettingsScreen(
     val extended = BuildBoxTheme.extended
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val listState = rememberLazyListState()
+    val tourRegistry = LocalTourRegistry.current
+
+    androidx.compose.runtime.LaunchedEffect(tourRegistry?.activeTargetKey) {
+        when (tourRegistry?.activeTargetKey) {
+            "settings_keystore_row", "settings_guide_row" -> listState.animateScrollToItem(6)
+        }
+    }
 
     fun checkInstallPerm(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.packageManager.canRequestPackageInstalls() else true
@@ -147,6 +157,7 @@ fun SettingsScreen(
             contentAlignment = Alignment.TopCenter
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 560.dp),

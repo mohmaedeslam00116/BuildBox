@@ -164,6 +164,11 @@ fun BuildBoxApp(
         val navController = rememberNavController()
 
         LaunchedEffect(isTourActive, tourStepIndex) {
+            tourRegistry.activeTargetKey = if (isTourActive) {
+                buildBoxTourSteps.getOrNull(tourStepIndex)?.targetKey
+            } else {
+                null
+            }
         if (isTourActive) {
             val step = buildBoxTourSteps.getOrNull(tourStepIndex)
             if (step != null) {

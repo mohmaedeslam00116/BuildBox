@@ -63,6 +63,7 @@ import com.example.ui.RepoPickerUiState
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 
 @Composable
@@ -146,7 +147,8 @@ fun ProjectsListScreen(
                     onValueChange = onSearchChange,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp)
+                        .tourTarget("projects_search_bar"),
                     placeholder = { Text("ابحث باسم المشروع...") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
@@ -160,7 +162,7 @@ fun ProjectsListScreen(
                     repoState.error != null -> 1
                     else -> 2
                 }
-                Crossfade(targetState = listUiState, label = "projects_state") { state ->
+                Crossfade(targetState = listUiState, modifier = Modifier.tourTarget("projects_list_area"), label = "projects_state") { state ->
                 when (state) {
                     0 -> {
                         RepoListSkeletonLoader(count = 5)
