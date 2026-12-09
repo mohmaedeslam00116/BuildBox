@@ -434,9 +434,7 @@ class BuildBoxRepository(
             projectDao.upsert(project)
 
             val filesToUpload = rawFiles.toMutableMap()
-            var existingWorkflowKey = filesToUpload.keys.firstOrNull {
-                it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
-            }
+            var existingWorkflowKey = selectWorkflowKey(filesToUpload.keys, buildType)
             if (existingWorkflowKey == null && buildType == BuildOutputType.WINDOWS_APP) {
                 existingWorkflowKey = ".github/workflows/build-windows.yml"
                 filesToUpload[existingWorkflowKey] = com.example.data.workflow.WorkflowYamlGenerator.generate(project).toByteArray(Charsets.UTF_8)
@@ -538,9 +536,12 @@ class BuildBoxRepository(
             // Only dispatch manually if the push trigger did not already start a run for this commit
             delay(2500L)
             val pushStartedRun = runCatching {
-                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 5)
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 8)
                     .body()?.workflowRuns.orEmpty()
-                    .any { it.headSha == newCommitSha }
+                    .any { run ->
+                        run.headSha == newCommitSha && !isPagesWorkflowRun(run) &&
+                            (buildType != BuildOutputType.WINDOWS_APP || isWindowsWorkflowRun(run))
+                    }
             }.getOrDefault(false)
             if (!pushStartedRun) {
                 runCatching {
@@ -599,6 +600,31 @@ class BuildBoxRepository(
             run.headBranch == "gh-pages-site"
     }
 
+    private fun isWindowsWorkflowRun(run: WorkflowRunDto): Boolean {
+        return run.path.endsWith("build-windows.yml", ignoreCase = true) ||
+            run.path.endsWith("build-windows.yaml", ignoreCase = true) ||
+            run.name.contains("Windows", ignoreCase = true)
+    }
+
+    private fun selectWorkflowKey(keys: Set<String>, buildType: BuildOutputType): String? {
+        val workflows = keys.filter {
+            it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+        }
+        if (workflows.isEmpty()) return null
+        return if (buildType == BuildOutputType.WINDOWS_APP) {
+            workflows.firstOrNull { it.endsWith("build-windows.yml", ignoreCase = true) }
+                ?: workflows.firstOrNull { it.contains("windows", ignoreCase = true) }
+                ?: workflows.firstOrNull()
+        } else {
+            workflows.firstOrNull { it.endsWith("build.yml", ignoreCase = true) }
+                ?: workflows.firstOrNull { it.endsWith("buildbox.yml", ignoreCase = true) }
+                ?: workflows.firstOrNull {
+                    !it.contains("windows", ignoreCase = true) && !it.contains("pages", ignoreCase = true)
+                }
+                ?: workflows.firstOrNull()
+        }
+    }
+
     suspend fun syncRepoRunsFromGitHub(project: ProjectEntity): Result<List<BuildRunEntity>> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
             ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
@@ -627,6 +653,11 @@ class BuildBoxRepository(
                     ghRun.conclusion == "cancelled" -> BuildStatus.CANCELLED
                     else -> BuildStatus.FAILED
                 }
+                val runBuildType = if (isWindowsWorkflowRun(ghRun)) {
+                    BuildOutputType.WINDOWS_APP
+                } else {
+                    project.buildType.takeIf { it != BuildOutputType.WINDOWS_APP } ?: BuildOutputType.DEBUG_APK
+                }
                 val jobsResp = runCatching { gitHubApi.listWorkflowRunJobs(auth, owner, repo, ghRun.id) }.getOrNull()
                 val steps = jobsResp?.body()?.jobs?.firstOrNull()?.steps.orEmpty()
                 val completedSteps = steps.count { it.status == "completed" }
@@ -634,7 +665,7 @@ class BuildBoxRepository(
                 val pct = if (ghRun.status == "completed") 100 else ((completedSteps.toFloat() / totalSteps) * 95f).toInt().coerceIn(5, 95)
 
                 var downloadUrl: String? = null
-                val defaultExt = if (project.buildType == BuildOutputType.WINDOWS_APP) "zip" else "apk"
+                val defaultExt = if (runBuildType == BuildOutputType.WINDOWS_APP) "zip" else "apk"
                 var artifactName = "${project.name}-#${ghRun.runNumber}.$defaultExt"
                 var artifactSize = if (status == BuildStatus.SUCCESS) "جاهز" else "-"
                 if (status == BuildStatus.SUCCESS) {
@@ -673,7 +704,7 @@ class BuildBoxRepository(
                     branch = ghRun.headBranch.ifBlank { project.branch },
                     versionName = project.versionName,
                     versionCode = project.versionCode,
-                    buildType = project.buildType,
+                    buildType = runBuildType,
                     status = status,
                     runNumber = ghRun.runNumber,
                     githubRunId = ghRun.id,
@@ -981,10 +1012,11 @@ class BuildBoxRepository(
                 if (ksFile != null) {
                     filesToUpload[".buildbox/debug.keystore"] = ksFile.readBytes()
                     filesToUpload.keys.filter {
-                        it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+                        it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml")) &&
+                            !it.contains("windows", ignoreCase = true) && !it.contains("pages", ignoreCase = true)
                     }.forEach { wfKey ->
                         val origYaml = filesToUpload[wfKey]?.toString(Charsets.UTF_8)
-                        if (origYaml != null) {
+                        if (origYaml != null && !origYaml.contains("windows-latest", ignoreCase = true)) {
                             var patched = injectUnifiedSigningStep(origYaml)
                             if (buildType == BuildOutputType.RELEASE_APK) patched = injectReleaseBuildMode(patched)
                             if (autoBumpVersion) patched = injectAutoVersionBumpStep(patched)
@@ -993,12 +1025,13 @@ class BuildBoxRepository(
                         }
                     }
                 }
-            } else if (!pushCodeOnly && (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK)) {
+            } else if (!pushCodeOnly && buildType != BuildOutputType.WINDOWS_APP && (enableGitHubReleases || autoBumpVersion || buildType == BuildOutputType.RELEASE_APK)) {
                 filesToUpload.keys.filter {
-                    it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
+                    it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml")) &&
+                        !it.contains("windows", ignoreCase = true) && !it.contains("pages", ignoreCase = true)
                 }.forEach { wfKey ->
                     val origYaml = filesToUpload[wfKey]?.toString(Charsets.UTF_8)
-                    if (origYaml != null) {
+                    if (origYaml != null && !origYaml.contains("windows-latest", ignoreCase = true)) {
                         var patched = origYaml
                         if (buildType == BuildOutputType.RELEASE_APK) patched = injectReleaseBuildMode(patched)
                         if (autoBumpVersion) patched = injectAutoVersionBumpStep(patched)
@@ -1029,7 +1062,11 @@ class BuildBoxRepository(
             val newCommitSha = gitHubApi.createCommit(
                 auth, owner, repo,
                 CreateCommitRequestDto(
-                    message = if (pushCodeOnly) "chore: sync project code via BuildBox [skip ci]" else "update: project files uploaded via BuildBox",
+                    message = when {
+                        pushCodeOnly -> "chore: sync project code via BuildBox [skip ci]"
+                        buildType == BuildOutputType.WINDOWS_APP -> "update: project files uploaded via BuildBox [build-windows]"
+                        else -> "update: project files uploaded via BuildBox [build-android]"
+                    },
                     tree = newTreeSha,
                     parents = listOf(headCommitSha)
                 )
@@ -1045,15 +1082,17 @@ class BuildBoxRepository(
                 return@runCatching null
             }
 
-            val workflowKey = rawFiles.keys.firstOrNull {
-                it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
-            }?.substringAfterLast("/") ?: "build.yml"
+            val workflowKey = selectWorkflowKey(rawFiles.keys, buildType)?.substringAfterLast("/")
+                ?: if (buildType == BuildOutputType.WINDOWS_APP) "build-windows.yml" else "build.yml"
 
             delay(2500L)
             val pushStartedRun = runCatching {
-                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 5)
+                gitHubApi.listWorkflowRuns(auth, owner, repo, perPage = 8)
                     .body()?.workflowRuns.orEmpty()
-                    .any { it.headSha == newCommitSha }
+                    .any { run ->
+                        run.headSha == newCommitSha && !isPagesWorkflowRun(run) &&
+                            (buildType != BuildOutputType.WINDOWS_APP || isWindowsWorkflowRun(run))
+                    }
             }.getOrDefault(false)
             if (!pushStartedRun) {
                 runCatching {
@@ -1130,7 +1169,11 @@ class BuildBoxRepository(
         val auth = "Bearer $token"
 
         if (commitWorkflowFirst) {
-            val path = ".github/workflows/build.yml"
+            val path = if (project.buildType == BuildOutputType.WINDOWS_APP) {
+                ".github/workflows/build-windows.yml"
+            } else {
+                ".github/workflows/build.yml"
+            }
             val existingSha = runCatching {
                 val getResp = gitHubApi.getFileContent(auth, owner, repo, path, project.branch)
                 if (getResp.isSuccessful) getResp.body()?.sha else null
@@ -1156,11 +1199,13 @@ class BuildBoxRepository(
             }
         }
 
+        val primaryWf = if (project.buildType == BuildOutputType.WINDOWS_APP) "build-windows.yml" else "build.yml"
+        val fallbackWf = if (project.buildType == BuildOutputType.WINDOWS_APP) "build.yml" else "buildbox.yml"
         var dispatchResp = gitHubApi.dispatchWorkflow(
             authHeader = auth,
             owner = owner,
             repo = repo,
-            workflowId = "build.yml",
+            workflowId = primaryWf,
             body = WorkflowDispatchRequestDto(ref = project.branch)
         )
         if (!dispatchResp.isSuccessful) {
@@ -1168,7 +1213,7 @@ class BuildBoxRepository(
                 authHeader = auth,
                 owner = owner,
                 repo = repo,
-                workflowId = "buildbox.yml",
+                workflowId = fallbackWf,
                 body = WorkflowDispatchRequestDto(ref = project.branch)
             )
         }
@@ -1226,9 +1271,14 @@ class BuildBoxRepository(
                 val latestInDb = buildRunDao.getById(current.id)
                 if (latestInDb == null || latestInDb.status == BuildStatus.CANCELLED) return@launch
 
-                val runsResp = runCatching { gitHubApi.listWorkflowRuns(auth, owner, repo, 5) }.getOrNull()
+                val runsResp = runCatching { gitHubApi.listWorkflowRuns(auth, owner, repo, 10) }.getOrNull()
                 val nonPagesRuns = runsResp?.body()?.workflowRuns.orEmpty().filterNot { isPagesWorkflowRun(it) }
-                val ghRun = nonPagesRuns.firstOrNull { it.headBranch == current.branch } ?: nonPagesRuns.firstOrNull()
+                val targetRuns = if (current.buildType == BuildOutputType.WINDOWS_APP) {
+                    nonPagesRuns.filter { isWindowsWorkflowRun(it) }
+                } else {
+                    nonPagesRuns.filterNot { isWindowsWorkflowRun(it) }
+                }.ifEmpty { nonPagesRuns }
+                val ghRun = targetRuns.firstOrNull { it.headBranch == current.branch } ?: targetRuns.firstOrNull()
                 if (ghRun != null) {
                     val jobsResp = runCatching {
                         gitHubApi.listWorkflowRunJobs(auth, owner, repo, ghRun.id)
