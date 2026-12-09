@@ -22,4 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "BuildBox"
 
-include(":app")
+include(":app", ":desktop")
