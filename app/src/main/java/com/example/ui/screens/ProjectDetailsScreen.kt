@@ -1534,11 +1534,13 @@ fun ProjectDetailsScreen(
                         color = if (isDebug) MaterialTheme.colorScheme.primaryContainer else BuildBoxTheme.extended.surfaceLow
                     ) {
                         Text(
-                            text = "Debug APK",
+                            text = "Debug",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = if (isDebug) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp)
                         )
                     }
                     val isRelease = zipBuildType == BuildOutputType.RELEASE_APK
@@ -1550,7 +1552,7 @@ fun ProjectDetailsScreen(
                         color = if (isRelease) MaterialTheme.colorScheme.primaryContainer else BuildBoxTheme.extended.surfaceLow
                     ) {
                         Text(
-                            text = "Release APK",
+                            text = "Release",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = if (isRelease) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,

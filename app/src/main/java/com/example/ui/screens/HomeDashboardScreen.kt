@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -580,25 +582,55 @@ fun HomeDashboardScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                FilterChip(
-                                    selected = selectedBuildType == BuildOutputType.DEBUG_APK,
-                                    onClick = { selectedBuildType = BuildOutputType.DEBUG_APK },
-                                    label = { Text("Debug (تجريبي)") },
-                                    modifier = Modifier.weight(1f)
+                                val buildOptions = listOf(
+                                    Triple(BuildOutputType.DEBUG_APK, "Debug", "تجريبي APK" to Icons.Rounded.BugReport),
+                                    Triple(BuildOutputType.RELEASE_APK, "Release", "نهائي APK" to Icons.Rounded.Verified),
+                                    Triple(BuildOutputType.WINDOWS_APP, "Windows", "EXE / ZIP" to Icons.Rounded.LaptopWindows)
                                 )
-                                FilterChip(
-                                    selected = selectedBuildType == BuildOutputType.RELEASE_APK,
-                                    onClick = { selectedBuildType = BuildOutputType.RELEASE_APK },
-                                    label = { Text("Release (نهائي)") },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                FilterChip(
-                                    selected = selectedBuildType == BuildOutputType.WINDOWS_APP,
-                                    onClick = { selectedBuildType = BuildOutputType.WINDOWS_APP },
-                                    leadingIcon = { Icon(Icons.Rounded.LaptopWindows, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    label = { Text("Windows") },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                buildOptions.forEach { (type, title, meta) ->
+                                    val (sub, icon) = meta
+                                    val selected = selectedBuildType == type
+                                    Surface(
+                                        onClick = { selectedBuildType = type },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else extended.surfaceLow,
+                                        border = BorderStroke(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else extended.outlineVariant
+                                        )
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 10.dp, horizontal = 6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = icon,
+                                                contentDescription = null,
+                                                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                            Text(
+                                                text = sub,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             if (selectedBuildType == BuildOutputType.RELEASE_APK && !isPrivate) {
                                 Text(
@@ -617,7 +649,11 @@ fun HomeDashboardScreen(
                                         "ملاحظة: المستودع العام لا يرفع مفتاح التوقيع الموحّد حفاظاً على أمانه."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isPrivate) extended.semanticSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = when {
+                                    selectedBuildType == BuildOutputType.WINDOWS_APP -> MaterialTheme.colorScheme.primary
+                                    isPrivate -> extended.semanticSuccess
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                             HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.5f))
                             Row(
