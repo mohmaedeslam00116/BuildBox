@@ -438,24 +438,8 @@ class BuildBoxRepository(
                 it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
             }
             if (existingWorkflowKey == null && buildType == BuildOutputType.WINDOWS_APP) {
-                val winProject = ProjectEntity(
-                    id = "win-temp",
-                    name = cleanRepoName,
-                    repoFullName = "$owner/$cleanRepoName",
-                    branch = "main",
-                    framework = zipInfo.detectedFramework,
-                    sdkVersion = zipInfo.detectedFramework.defaultSdk,
-                    buildType = BuildOutputType.WINDOWS_APP,
-                    autoBuildOnPush = true,
-                    envVars = "",
-                    isPrivate = isPrivate,
-                    lastBuildStatus = BuildStatus.RUNNING,
-                    lastBuildLabel = "جاري البدء",
-                    iconKey = "laptop_windows",
-                    updatedAtMillis = System.currentTimeMillis()
-                )
                 existingWorkflowKey = ".github/workflows/build-windows.yml"
-                filesToUpload[existingWorkflowKey] = com.example.data.workflow.WorkflowYamlGenerator.generate(winProject).toByteArray(Charsets.UTF_8)
+                filesToUpload[existingWorkflowKey] = com.example.data.workflow.WorkflowYamlGenerator.generate(project).toByteArray(Charsets.UTF_8)
             }
             if (existingWorkflowKey == null) {
                 throw IllegalStateException("لم يتم العثور على ملف Workflow داخل الـ ZIP (.github/workflows/build.yml).")
