@@ -144,6 +144,7 @@ fun BuildBoxApp(
     val apkInstallState by viewModel.apkInstallState.collectAsStateWithLifecycle()
     val pagesState by viewModel.pagesState.collectAsStateWithLifecycle()
     val selfUpdateState by viewModel.selfUpdateState.collectAsStateWithLifecycle()
+    val whatsNewState by viewModel.whatsNewState.collectAsStateWithLifecycle()
     val isSyncingUnifiedKey by viewModel.isSyncingUnifiedKey.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
@@ -363,7 +364,7 @@ fun BuildBoxApp(
                         }
                     },
                     onPickZipUri = viewModel::inspectSelectedZip,
-                    onCreateRepoAndBuild = { repoName, isPrivate, buildType, enableGitHubReleases, autoBumpVersion ->
+                    onCreateRepoAndBuild = { repoName, isPrivate, buildType, enableGitHubReleases, autoBumpVersion, releaseNotes ->
                         viewModel.createNewRepoAndBuild(
                             repoName = repoName,
                             description = "",
@@ -372,7 +373,8 @@ fun BuildBoxApp(
                             buildType = buildType,
                             useExistingWorkflowIfPresent = true,
                             enableGitHubReleases = enableGitHubReleases,
-                            autoBumpVersion = autoBumpVersion
+                            autoBumpVersion = autoBumpVersion,
+                            releaseNotes = releaseNotes
                         ) {
                             navController.navigate(BuildBoxRoutes.PROJECT_DETAILS)
                         }
@@ -631,14 +633,15 @@ fun BuildBoxApp(
                         viewModel.toggleRepoVisibility(proj.repoFullName, makePrivate)
                     },
                     onClearInfoMessage = viewModel::clearRepoInfoMessage,
-                    onUploadZipUpdate = { proj, uri, buildType, enableReleases, autoBump, pushCodeOnly ->
+                    onUploadZipUpdate = { proj, uri, buildType, enableReleases, autoBump, pushCodeOnly, releaseNotes ->
                         viewModel.uploadZipUpdateForProject(
                             project = proj,
                             zipUri = uri,
                             buildType = buildType,
                             enableGitHubReleases = enableReleases,
                             autoBumpVersion = autoBump,
-                            pushCodeOnly = pushCodeOnly
+                            pushCodeOnly = pushCodeOnly,
+                            releaseNotes = releaseNotes
                         ) {}
                     }
                 )
@@ -656,6 +659,7 @@ fun BuildBoxApp(
                     selfUpdateState = selfUpdateState,
                     onCheckSelfUpdate = viewModel::checkForSelfUpdate,
                     onInstallSelfUpdate = viewModel::installSelfUpdateFromRelease,
+                    onOpenWhatsNew = { viewModel.openWhatsNew("") },
                     strings = strings,
                     onNavigateTab = ::navigateBottomTab,
                     onSetThemeMode = viewModel::setThemeMode,
@@ -724,6 +728,13 @@ fun BuildBoxApp(
             }
         }
 
+        if (whatsNewState.showModal) {
+            WhatsNewAndroidDialog(
+                state = whatsNewState,
+                onDismiss = viewModel::dismissWhatsNew
+            )
+        }
+
         ApkInstallAndPermissionsSheet(
             state = apkInstallState,
             onDismiss = viewModel::closeApkInstallSheet,
@@ -735,4 +746,105 @@ fun BuildBoxApp(
             onRetryDownload = viewModel::retryApkDownload
         )
     }
+}
+
+@Composable
+private fun WhatsNewAndroidDialog(
+    state: com.example.ui.WhatsNewUiState,
+    onDismiss: () -> Unit
+) {
+    val currentVer = com.example.BuildConfig.VERSION_NAME
+    val remoteLines = remember(state.releaseNotes) {
+        state.releaseNotes
+            .lineSequence()
+            .map { it.trim().trimStart('-', '*', '•', '#').trim() }
+            .filter { it.isNotBlank() }
+            .take(8)
+            .toList()
+    }
+    val highlights = remember {
+        listOf(
+            "ما الجديد بعد التحديث" to "تظهر هذه النافذة تلقائياً بعد كل تحديث لعرض أهم التحسينات وملاحظات الإصدار.",
+            "ملاحظات الإصدار مع رفع ZIP" to "يمكنك الآن كتابة ملاحظات الإصدار عند رفع ملف ZIP ونشرها مباشرة على GitHub Releases.",
+            "تحسينات الرفع والبناء السحابي" to "تجربة أكثر استقراراً لرفع المشاريع الجديدة وتحديث المستودعات الحالية من الهاتف."
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (state.previousVersion.isNotBlank()) "تم التحديث إلى v$currentVer" else "ما الجديد في v$currentVer",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                if (state.previousVersion.isNotBlank()) {
+                    Text(
+                        text = "تمت الترقية من v${state.previousVersion}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (state.isLoading) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("جاري جلب ملاحظات الإصدار...", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (remoteLines.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "ملاحظات الإصدار (${state.releaseTag.ifBlank { "v$currentVer" }})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            remoteLines.forEach { line ->
+                                Text("• $line", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                highlights.forEach { (title, desc) ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("ابدأ الاستخدام")
+            }
+        }
+    )
 }

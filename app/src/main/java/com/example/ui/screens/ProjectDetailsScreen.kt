@@ -162,7 +162,7 @@ fun ProjectDetailsScreen(
     onDeleteAllFiles: (ProjectEntity) -> Unit = {},
     onToggleRepoVisibility: (ProjectEntity, Boolean) -> Unit = { _, _ -> },
     onClearInfoMessage: () -> Unit = {},
-    onUploadZipUpdate: (ProjectEntity, Uri, BuildOutputType, Boolean, Boolean, Boolean) -> Unit
+    onUploadZipUpdate: (ProjectEntity, Uri, BuildOutputType, Boolean, Boolean, Boolean, String) -> Unit
 ) {
     val extended = BuildBoxTheme.extended
     val context = LocalContext.current
@@ -214,6 +214,7 @@ fun ProjectDetailsScreen(
     }
     var zipAutoBumpVersion by remember { mutableStateOf(false) }
     var zipEnableReleases by remember { mutableStateOf(false) }
+            var zipReleaseNotes by remember { mutableStateOf("") }
 
     val zipUpdateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -1635,6 +1636,19 @@ fun ProjectDetailsScreen(
                     }
                 }
 
+                androidx.compose.animation.AnimatedVisibility(visible = zipEnableReleases) {
+                    OutlinedTextField(
+                        value = zipReleaseNotes,
+                        onValueChange = { zipReleaseNotes = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("ملاحظات الإصدار (تُنشر على GitHub Releases)") },
+                        placeholder = { Text("اكتب ما الجديد في هذا التحديث...") },
+                        minLines = 2,
+                        maxLines = 5,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                }
+
                 Button(
                     onClick = {
                         val uriToUpload = activeZipUri
@@ -1645,7 +1659,8 @@ fun ProjectDetailsScreen(
                             zipBuildType,
                             zipEnableReleases,
                             zipAutoBumpVersion,
-                            false
+                            false,
+                            zipReleaseNotes
                         )
                     },
                     modifier = Modifier
@@ -1668,7 +1683,8 @@ fun ProjectDetailsScreen(
                             zipBuildType,
                             false,
                             false,
-                            true
+                            true,
+                            ""
                         )
                     },
                     modifier = Modifier

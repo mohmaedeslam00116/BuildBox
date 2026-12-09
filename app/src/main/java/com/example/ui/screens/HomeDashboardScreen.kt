@@ -175,7 +175,7 @@ fun HomeDashboardScreen(
     onOpenLearningCenter: () -> Unit = {},
     onDisconnect: () -> Unit,
     onPickZipUri: (Uri) -> Unit,
-    onCreateRepoAndBuild: (repoName: String, isPrivate: Boolean, buildType: BuildOutputType, enableGitHubReleases: Boolean, autoBumpVersion: Boolean) -> Unit
+    onCreateRepoAndBuild: (repoName: String, isPrivate: Boolean, buildType: BuildOutputType, enableGitHubReleases: Boolean, autoBumpVersion: Boolean, releaseNotes: String) -> Unit
 ) {
     val extended = BuildBoxTheme.extended
     val clipboard = LocalClipboardManager.current
@@ -202,6 +202,7 @@ fun HomeDashboardScreen(
     var selectedBuildType by remember { mutableStateOf(BuildOutputType.DEBUG_APK) }
     var enableGitHubReleases by remember { mutableStateOf(false) }
     var autoBumpVersion by remember { mutableStateOf(false) }
+    var releaseNotes by remember { mutableStateOf("") }
 
     LaunchedEffect(uploadState.zipInfo) {
         uploadState.zipInfo?.let { info ->
@@ -704,6 +705,16 @@ fun HomeDashboardScreen(
                                 )
                             }
                             if (enableGitHubReleases) {
+                                OutlinedTextField(
+                                    value = releaseNotes,
+                                    onValueChange = { releaseNotes = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("ملاحظات الإصدار (تُنشر على GitHub Releases)") },
+                                    placeholder = { Text("اكتب ما الجديد في هذا الإصدار ليظهر في Releases...") },
+                                    minLines = 3,
+                                    maxLines = 6,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
                                 val ownerName = userProfile?.login?.ifBlank { "username" } ?: "username"
                                 val cleanName = repoName.trim().ifBlank { "my-app" }
                                 val apiUrl = "https://api.github.com/repos/$ownerName/$cleanName/releases/latest"
@@ -787,7 +798,7 @@ fun HomeDashboardScreen(
                         text = if (uploadState.isUploading) "جاري الرفع..." else "رفع",
                         leadingIcon = Icons.Rounded.CloudUpload,
                         enabled = uploadState.zipInfo != null && repoName.isNotBlank() && !uploadState.isUploading && !uploadState.isInspecting,
-                        onClick = { onCreateRepoAndBuild(repoName, isPrivate, selectedBuildType, enableGitHubReleases, autoBumpVersion) },
+                        onClick = { onCreateRepoAndBuild(repoName, isPrivate, selectedBuildType, enableGitHubReleases, autoBumpVersion, releaseNotes) },
                         modifier = Modifier.fillMaxWidth().tourTarget("home_build_btn")
                     )
                 }

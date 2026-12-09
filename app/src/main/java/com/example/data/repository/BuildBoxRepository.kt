@@ -354,6 +354,7 @@ class BuildBoxRepository(
         useExistingWorkflowIfPresent: Boolean,
         enableGitHubReleases: Boolean = false,
         autoBumpVersion: Boolean = false,
+        releaseNotes: String = "",
         onStepProgress: (String) -> Unit
     ): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
@@ -434,6 +435,9 @@ class BuildBoxRepository(
             projectDao.upsert(project)
 
             val filesToUpload = rawFiles.toMutableMap()
+            if (enableGitHubReleases && releaseNotes.isNotBlank()) {
+                filesToUpload[".github/RELEASE_NOTES.md"] = releaseNotes.trim().toByteArray(Charsets.UTF_8)
+            }
             var existingWorkflowKey = selectWorkflowKey(filesToUpload.keys, buildType)
             if (existingWorkflowKey == null && buildType == BuildOutputType.WINDOWS_APP) {
                 existingWorkflowKey = ".github/workflows/build-windows.yml"
@@ -976,6 +980,7 @@ class BuildBoxRepository(
         enableGitHubReleases: Boolean = false,
         autoBumpVersion: Boolean = false,
         pushCodeOnly: Boolean = false,
+        releaseNotes: String = "",
         onStepProgress: (String) -> Unit
     ): Result<BuildRunEntity?> = withContext(Dispatchers.IO) {
         val token = preferences.tokenFlow.first()
@@ -1002,6 +1007,9 @@ class BuildBoxRepository(
             val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
 
             val filesToUpload = rawFiles.toMutableMap()
+            if (!pushCodeOnly && enableGitHubReleases && releaseNotes.isNotBlank()) {
+                filesToUpload[".github/RELEASE_NOTES.md"] = releaseNotes.trim().toByteArray(Charsets.UTF_8)
+            }
             val isRepoPrivate = if (pushCodeOnly) false else runCatching {
                 gitHubApi.getRepository(auth, owner, repo).body()?.private == true
             }.getOrDefault(false)
@@ -1463,6 +1471,51 @@ class BuildBoxRepository(
         }
     }
 
+    fun isNewerAppVersion(remoteVersion: String, currentVersion: String = com.example.BuildConfig.VERSION_NAME): Boolean {
+        val rParts = remoteVersion.trim().removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
+        val cParts = currentVersion.trim().removePrefix("v").removePrefix("V").split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(rParts.size, cParts.size)
+        for (i in 0 until maxLen) {
+            val r = rParts.getOrElse(i) { 0 }
+            val c = cParts.getOrElse(i) { 0 }
+            if (r > c) return true
+            if (r < c) return false
+        }
+        return false
+    }
+
+    suspend fun fetchReleaseByVersion(
+        repoFullName: String,
+        versionName: String = com.example.BuildConfig.VERSION_NAME
+    ): Result<AppUpdateInfo?> = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+        val authHeader = token?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
+        val parts = repoFullName.trim().split("/")
+        if (parts.size != 2) return@withContext Result.success(null)
+        runCatching {
+            val clean = versionName.trim().removePrefix("v").removePrefix("V")
+            val candidates = listOf("v$clean", clean).distinct()
+            for (tag in candidates) {
+                val resp = gitHubApi.getReleaseByTag(authHeader, parts[0], parts[1], tag)
+                if (resp.isSuccessful) {
+                    val rel = resp.body()
+                    if (rel != null) {
+                        val apkAsset = rel.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                        return@runCatching AppUpdateInfo(
+                            latestTag = rel.tagName,
+                            releaseNotes = rel.body?.takeIf { it.isNotBlank() } ?: (rel.name ?: ""),
+                            assetName = apkAsset?.name.orEmpty(),
+                            assetSizeBytes = apkAsset?.size ?: 0L,
+                            assetApiUrl = apkAsset?.url?.ifBlank { apkAsset.browserDownloadUrl }.orEmpty(),
+                            isNewerAvailable = false
+                        )
+                    }
+                }
+            }
+            null
+        }
+    }
+
     suspend fun downloadReleaseApkAsset(
         assetApiUrl: String,
         fileName: String,
@@ -1847,7 +1900,12 @@ class BuildBoxRepository(
     }
 
     private fun injectGitHubReleaseStep(yamlText: String): String {
-        if (yamlText.contains("Publish APK to GitHub Releases")) return yamlText
+        if (yamlText.contains("Publish APK to GitHub Releases")) {
+            return yamlText.replace(
+                "gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes \"تم النشر تلقائياً عبر BuildBox\" || true",
+                "if [ -f .github/RELEASE_NOTES.md ]; then gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes-file .github/RELEASE_NOTES.md || true; else gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes \"تم النشر تلقائياً عبر BuildBox\" || true; fi"
+            )
+        }
         val lines = yamlText.lines().toMutableList()
 
         // Ensure contents: write permission if no permissions block exists
@@ -1883,7 +1941,11 @@ class BuildBoxRepository(
             "${stepIndent}    APK_FILE=\$(find . -type f -name '*.apk' \\( -path '*/outputs/apk/*' -o -path '*/outputs/flutter-apk/*' \\) | head -n 1)",
             "${stepIndent}    if [ -n ${q}\$APK_FILE${q} ]; then",
             "${stepIndent}      TAG=${q}v1.0.\${{ github.run_number }}${q}",
-            "${stepIndent}      gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --notes ${q}تم النشر تلقائياً عبر BuildBox${q} || true",
+            "${stepIndent}      if [ -f .github/RELEASE_NOTES.md ]; then",
+            "${stepIndent}        gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --notes-file .github/RELEASE_NOTES.md || true",
+            "${stepIndent}      else",
+            "${stepIndent}        gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --notes ${q}تم النشر تلقائياً عبر BuildBox${q} || true",
+            "${stepIndent}      fi",
             "${stepIndent}    fi"
         )
         lines.addAll(releaseStep)

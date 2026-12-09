@@ -29,6 +29,7 @@ class PreferencesManager(private val context: Context) {
         val USER_AVATAR = stringPreferencesKey("user_avatar")
         val OAUTH_CLIENT_ID = stringPreferencesKey("oauth_client_id")
         val OAUTH_SCOPES = stringPreferencesKey("oauth_scopes")
+        val LAST_SEEN_VERSION = stringPreferencesKey("last_seen_version")
     }
 
     val hasCompletedOnboarding: Flow<Boolean> = context.dataStore.data.map {
@@ -72,6 +73,10 @@ class PreferencesManager(private val context: Context) {
         prefs[Keys.OAUTH_SCOPES] ?: ""
     }
 
+    val lastSeenVersion: Flow<String> = context.dataStore.data.map {
+        it[Keys.LAST_SEEN_VERSION] ?: ""
+    }
+
     val userProfile: Flow<GitHubUserProfile?> = context.dataStore.data.map { prefs ->
         val login = prefs[Keys.USER_LOGIN]
         if (login.isNullOrBlank()) {
@@ -88,6 +93,10 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setOnboardingDone(done: Boolean) {
         context.dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
+    }
+
+    suspend fun setLastSeenVersion(version: String) {
+        context.dataStore.edit { it[Keys.LAST_SEEN_VERSION] = version.trim() }
     }
 
     suspend fun saveOAuthClientId(clientId: String) {

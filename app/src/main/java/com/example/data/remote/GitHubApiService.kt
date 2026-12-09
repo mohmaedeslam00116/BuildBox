@@ -511,6 +511,14 @@ interface GitHubApiService {
         @Path("repo") repo: String
     ): Response<GitHubReleaseDto>
 
+    @GET("repos/{owner}/{repo}/releases/tags/{tag}")
+    suspend fun getReleaseByTag(
+        @Header("Authorization") authHeader: String?,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("tag") tag: String
+    ): Response<GitHubReleaseDto>
+
     @GET("repos/{owner}/{repo}/pages")
     suspend fun getGitHubPagesInfo(
         @Header("Authorization") authHeader: String,

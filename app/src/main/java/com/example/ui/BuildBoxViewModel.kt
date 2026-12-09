@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -126,6 +127,14 @@ data class GitHubPagesUiState(
     val lastRunId: Long? = null,
     val lastWorkflowUrl: String? = null,
     val error: String? = null
+)
+
+data class WhatsNewUiState(
+    val showModal: Boolean = false,
+    val previousVersion: String = "",
+    val releaseTag: String = "",
+    val releaseNotes: String = "",
+    val isLoading: Boolean = false
 )
 
 data class SelfUpdateUiState(
@@ -227,6 +236,27 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     private var lastNotifiedUpdateTag: String? = null
     private val _selfUpdateState = MutableStateFlow(SelfUpdateUiState())
     val selfUpdateState: StateFlow<SelfUpdateUiState> = _selfUpdateState.asStateFlow()
+
+    private val _whatsNewState = MutableStateFlow(WhatsNewUiState())
+    val whatsNewState: StateFlow<WhatsNewUiState> = _whatsNewState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val currentVersion = com.example.BuildConfig.VERSION_NAME
+            val seen = preferences.lastSeenVersion.first().trim()
+            val onboardingDone = preferences.hasCompletedOnboarding.first()
+            val isUpdated = if (seen.isBlank()) {
+                onboardingDone
+            } else {
+                repository.isNewerAppVersion(currentVersion, seen)
+            }
+            if (isUpdated) {
+                openWhatsNew(previousVersion = seen)
+            } else if (seen.isBlank()) {
+                preferences.setLastSeenVersion(currentVersion)
+            }
+        }
+    }
 
     private val _apkInstallState = MutableStateFlow(ApkInstallUiState())
     val apkInstallState: StateFlow<ApkInstallUiState> = _apkInstallState.asStateFlow()
@@ -415,6 +445,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         useExistingWorkflowIfPresent: Boolean,
         enableGitHubReleases: Boolean = false,
         autoBumpVersion: Boolean = false,
+        releaseNotes: String = "",
         onStarted: (BuildRunEntity) -> Unit
     ) {
         val zipInfo = _newProjectUploadState.value.zipInfo
@@ -436,6 +467,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 useExistingWorkflowIfPresent = useExistingWorkflowIfPresent,
                 enableGitHubReleases = enableGitHubReleases,
                 autoBumpVersion = autoBumpVersion,
+                releaseNotes = releaseNotes,
                 onStepProgress = { msg ->
                     _newProjectUploadState.update { it.copy(progressMessage = msg) }
                 }
@@ -884,6 +916,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         enableGitHubReleases: Boolean = false,
         autoBumpVersion: Boolean = false,
         pushCodeOnly: Boolean = false,
+        releaseNotes: String = "",
         onStarted: (BuildRunEntity?) -> Unit
     ) {
         viewModelScope.launch {
@@ -901,7 +934,8 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 buildType = buildType,
                 enableGitHubReleases = enableGitHubReleases,
                 autoBumpVersion = autoBumpVersion,
-                pushCodeOnly = pushCodeOnly
+                pushCodeOnly = pushCodeOnly,
+                releaseNotes = releaseNotes
             ) { msg ->
                 _repoFilesState.update { it.copy(zipProgress = msg) }
             }
@@ -994,6 +1028,36 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             ctx.startActivity(Intent.createChooser(intent, "تصدير ${keystore.fileName}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
             Toast.makeText(ctx, "تعذّر تصدير ${keystore.fileName}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openWhatsNew(previousVersion: String = "") {
+        _whatsNewState.update {
+            it.copy(
+                showModal = true,
+                previousVersion = previousVersion,
+                isLoading = it.releaseNotes.isBlank()
+            )
+        }
+        if (_whatsNewState.value.releaseNotes.isBlank()) {
+            val repoName = _selfUpdateState.value.repoFullName
+            viewModelScope.launch {
+                val info = repository.fetchReleaseByVersion(repoName, com.example.BuildConfig.VERSION_NAME).getOrNull()
+                _whatsNewState.update {
+                    it.copy(
+                        isLoading = false,
+                        releaseTag = info?.latestTag.orEmpty(),
+                        releaseNotes = info?.releaseNotes.orEmpty()
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissWhatsNew() {
+        _whatsNewState.update { it.copy(showModal = false) }
+        viewModelScope.launch {
+            preferences.setLastSeenVersion(com.example.BuildConfig.VERSION_NAME)
         }
     }
 

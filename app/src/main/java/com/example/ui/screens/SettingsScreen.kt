@@ -85,6 +85,7 @@ fun SettingsScreen(
     selfUpdateState: SelfUpdateUiState = SelfUpdateUiState(),
     onCheckSelfUpdate: (String) -> Unit = {},
     onInstallSelfUpdate: () -> Unit = {},
+    onOpenWhatsNew: () -> Unit = {},
     strings: BuildBoxStrings,
     onNavigateTab: (BottomTab) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -495,6 +496,13 @@ fun SettingsScreen(
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            OutlinedButton(
+                                onClick = onOpenWhatsNew,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("ما الجديد في هذا الإصدار؟")
+                            }
                             FilledTonalButton(
                                 onClick = { onCheckSelfUpdate(updateRepo) },
                                 enabled = !selfUpdateState.isChecking && updateRepo.isNotBlank(),
