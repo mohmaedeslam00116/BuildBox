@@ -1,6 +1,7 @@
 package com.example.ui
 
 data class BuildBoxStrings(
+    val isArabic: Boolean,
     val home: String,
     val projects: String,
     val pages: String,
@@ -40,6 +41,7 @@ data class BuildBoxStrings(
 fun stringsFor(isArabic: Boolean): BuildBoxStrings {
     return if (!isArabic) {
         BuildBoxStrings(
+            isArabic = false,
             home = "Home",
             projects = "Projects",
             pages = "Pages",
@@ -77,6 +79,7 @@ fun stringsFor(isArabic: Boolean): BuildBoxStrings {
         )
     } else {
         BuildBoxStrings(
+            isArabic = true,
             home = "الرئيسية",
             projects = "المشاريع",
             pages = "المواقع",
