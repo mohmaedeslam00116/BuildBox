@@ -30,6 +30,7 @@ class PreferencesManager(private val context: Context) {
         val OAUTH_CLIENT_ID = stringPreferencesKey("oauth_client_id")
         val OAUTH_SCOPES = stringPreferencesKey("oauth_scopes")
         val LAST_SEEN_VERSION = stringPreferencesKey("last_seen_version")
+        val ENCRYPTED_DEFAULT_KS_PASS = stringPreferencesKey("encrypted_default_ks_pass")
     }
 
     val hasCompletedOnboarding: Flow<Boolean> = context.dataStore.data.map {
@@ -44,8 +45,21 @@ class PreferencesManager(private val context: Context) {
         prefs[Keys.ENCRYPTED_PAT]?.let { TokenCryptoManager.decrypt(it) }
     }
 
-    val isAuthenticated: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        !prefs[Keys.ENCRYPTED_PAT].isNullOrBlank()
+    /**
+     * Reflects whether a valid, successfully decrypted token is present.
+     * Prevents false authenticated state if Android Keystore key is lost after restore.
+     */
+    val isAuthenticated: Flow<Boolean> = tokenFlow.map { token ->
+        !token.isNullOrBlank()
+    }
+
+    /**
+     * Emits true when an encrypted token blob exists in DataStore but cannot be decrypted
+     * (e.g., after device restore when Android Keystore key is unavailable).
+     */
+    val hasCorruptedOrUnreadableSession: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        val raw = prefs[Keys.ENCRYPTED_PAT]
+        !raw.isNullOrBlank() && TokenCryptoManager.decrypt(raw).isNullOrBlank()
     }
 
     val themeMode: Flow<ThemeMode> = context.dataStore.data.map { prefs ->
@@ -103,10 +117,25 @@ class PreferencesManager(private val context: Context) {
         context.dataStore.edit { it[Keys.OAUTH_CLIENT_ID] = clientId.trim() }
     }
 
+    suspend fun getOrCreateDefaultKeystorePassword(generator: () -> String): String {
+        var resolved: String? = null
+        context.dataStore.edit { prefs ->
+            val existing = prefs[Keys.ENCRYPTED_DEFAULT_KS_PASS]?.let { TokenCryptoManager.decrypt(it) }
+            if (!existing.isNullOrBlank()) {
+                resolved = existing
+            } else {
+                val created = generator()
+                prefs[Keys.ENCRYPTED_DEFAULT_KS_PASS] = TokenCryptoManager.encrypt(created)
+                resolved = created
+            }
+        }
+        return resolved ?: generator()
+    }
+
     suspend fun saveGitHubSession(
         token: String,
         profile: GitHubUserProfile,
-        scopes: String = "repo, workflow, user, delete_repo"
+        scopes: String = "repo, workflow, user"
     ) {
         val encrypted = TokenCryptoManager.encrypt(token)
         context.dataStore.edit { prefs ->

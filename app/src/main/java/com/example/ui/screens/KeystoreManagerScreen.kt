@@ -407,6 +407,8 @@ fun KeystoreManagerScreen(
         var alias by remember { mutableStateOf("upload") }
         var password by remember { mutableStateOf("") }
         var validity by remember { mutableStateOf("25") }
+        var aliasError by remember { mutableStateOf<String?>(null) }
+        var passwordError by remember { mutableStateOf<String?>(null) }
 
         ModalBottomSheet(
             onDismissRequest = { showCreateSheet = false },
@@ -439,7 +441,12 @@ fun KeystoreManagerScreen(
                     Text("الاسم المستعار (Alias)", style = MaterialTheme.typography.labelMedium)
                     OutlinedTextField(
                         value = alias,
-                        onValueChange = { alias = it },
+                        onValueChange = {
+                            alias = it
+                            aliasError = null
+                        },
+                        isError = aliasError != null,
+                        supportingText = aliasError?.let { err -> { Text(err) } },
                         textStyle = CodeTypography.CodeMedium,
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -453,10 +460,15 @@ fun KeystoreManagerScreen(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("كلمة المرور", style = MaterialTheme.typography.labelMedium)
+                    Text("كلمة المرور (6 أحرف على الأقل)", style = MaterialTheme.typography.labelMedium)
                     OutlinedTextField(
                         value = password,
-                        onValueChange = { password = it },
+                        onValueChange = {
+                            password = it
+                            passwordError = null
+                        },
+                        isError = passwordError != null,
+                        supportingText = passwordError?.let { err -> { Text(err) } },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         textStyle = CodeTypography.CodeMedium,
@@ -492,7 +504,16 @@ fun KeystoreManagerScreen(
                 PrimaryPillButton(
                     text = "إنشاء وحفظ المفتاح",
                     onClick = {
-                        onCreateKeystore(alias, password, validity.toIntOrNull() ?: 25) {
+                        val trimmedAlias = alias.trim()
+                        if (trimmedAlias.isEmpty()) {
+                            aliasError = "الاسم المستعار مطلوب"
+                            return@PrimaryPillButton
+                        }
+                        if (password.length < 6) {
+                            passwordError = "كلمة المرور يجب أن تكون 6 أحرف على الأقل"
+                            return@PrimaryPillButton
+                        }
+                        onCreateKeystore(trimmedAlias, password, (validity.toIntOrNull() ?: 25).coerceIn(1, 50)) {
                             showCreateSheet = false
                         }
                     },

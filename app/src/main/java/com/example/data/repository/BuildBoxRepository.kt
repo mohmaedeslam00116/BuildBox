@@ -34,7 +34,9 @@ import com.example.data.remote.UpdateRefRequestDto
 import com.example.data.remote.UpdateRepoVisibilityRequestDto
 import com.example.data.remote.WorkflowDispatchRequestDto
 import com.example.data.remote.WorkflowRunDto
+import com.example.data.remote.GitHubErrorMapper
 import com.example.data.workflow.WorkflowYamlGenerator
+import com.example.data.zip.ZipSafetyValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,6 +84,13 @@ class BuildBoxRepository(
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
 
+    private val noRedirectClient = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+
     val projectsFlow: Flow<List<ProjectEntity>> = projectDao.observeAll()
     val buildRunsFlow: Flow<List<BuildRunEntity>> = buildRunDao.observeAll()
     val keystoresFlow: Flow<List<KeystoreEntity>> = keystoreDao.observeAll()
@@ -100,7 +109,7 @@ class BuildBoxRepository(
         runCatching {
             val response = gitHubOAuth.requestDeviceCode(
                 clientId = cleanId,
-                scope = "repo workflow user read:org delete_repo"
+                scope = "repo workflow user"
             )
             if (!response.isSuccessful) {
                 throw IllegalStateException("فشل بدء مصادقة GitHub OAuth (${response.code()}): تأكد من تفعيل Device Flow في إعدادات تطبيق OAuth.")
@@ -137,7 +146,7 @@ class BuildBoxRepository(
                 val userDto = userResp.body() ?: throw IllegalStateException("بيانات الحساب غير متوفرة")
                 val scopesHeader = userResp.headers()["X-OAuth-Scopes"]
                     ?: body.scope
-                    ?: "repo, workflow, user, delete_repo"
+                    ?: "repo, workflow, user"
                 val profile = GitHubUserProfile(
                     login = userDto.login,
                     name = userDto.name?.takeIf { it.isNotBlank() } ?: userDto.login,
@@ -158,12 +167,12 @@ class BuildBoxRepository(
         }
     }
 
-    suspend fun exchangeWebOAuthCode(clientId: String, clientSecret: String, code: String): Result<GitHubUserProfile> = withContext(Dispatchers.IO) {
+    suspend fun exchangeWebOAuthCode(clientId: String, code: String, codeVerifier: String? = null): Result<GitHubUserProfile> = withContext(Dispatchers.IO) {
         runCatching {
             val tokenResp = gitHubOAuth.exchangeCodeForToken(
                 clientId = clientId,
-                clientSecret = clientSecret,
-                code = code
+                code = code,
+                codeVerifier = codeVerifier
             )
             val body = tokenResp.body()
             val accessToken = body?.accessToken
@@ -173,7 +182,7 @@ class BuildBoxRepository(
                 throw IllegalStateException("تعذّر جلب بيانات حساب GitHub (${userResp.code()})")
             }
             val userDto = userResp.body() ?: throw IllegalStateException("بيانات الحساب غير متوفرة")
-            val scopesHeader = userResp.headers()["X-OAuth-Scopes"] ?: body.scope ?: "repo, workflow, user, delete_repo"
+            val scopesHeader = userResp.headers()["X-OAuth-Scopes"] ?: body.scope ?: "repo, workflow, user"
             val profile = GitHubUserProfile(
                 login = userDto.login,
                 name = userDto.name?.takeIf { it.isNotBlank() } ?: userDto.login,
@@ -290,31 +299,15 @@ class BuildBoxRepository(
     suspend fun inspectProjectZip(uri: Uri): Result<LocalProjectZipInfo> = withContext(Dispatchers.IO) {
         runCatching {
             val rawName = queryDisplayName(uri) ?: "project.zip"
-            val paths = mutableListOf<String>()
-            var totalSize = 0L
-
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                ZipInputStream(input).use { zis ->
-                    var entry = zis.nextEntry
-                    while (entry != null) {
-                        if (!entry.isDirectory) {
-                            val normalized = entry.name.replace("\\", "/").trimStart('/')
-                            if (!shouldIgnoreZipEntry(normalized)) {
-                                paths.add(normalized)
-                                if (entry.size > 0) totalSize += entry.size
-                            }
-                        }
-                        zis.closeEntry()
-                        entry = zis.nextEntry
-                    }
+            val summary = context.contentResolver.openInputStream(uri)?.use { input ->
+                when (val res = ZipSafetyValidator.inspectZipStream(input)) {
+                    is ZipSafetyValidator.ValidationResult.Success -> res.value
+                    is ZipSafetyValidator.ValidationResult.Failure -> throw IllegalStateException(res.message)
                 }
             } ?: throw IllegalStateException("تعذّر فتح الملف المحدد من الهاتف.")
 
-            if (paths.isEmpty()) {
-                throw IllegalStateException("ملف الـ ZIP فارغ أو لا يحتوي على ملفات مشروع صالحة.")
-            }
-
-            val strippedPaths = stripCommonRootPrefix(paths)
+            val strippedPaths = summary.paths
+            val totalSize = summary.totalUncompressedBytes
             val workflowPath = strippedPaths.firstOrNull {
                 it.startsWith(".github/workflows/") && (it.endsWith(".yml") || it.endsWith(".yaml"))
             }
@@ -531,10 +524,11 @@ class BuildBoxRepository(
                 owner = owner,
                 repo = repo,
                 branch = branch,
-                body = UpdateRefRequestDto(sha = newCommitSha, force = true)
+                body = UpdateRefRequestDto(sha = newCommitSha, force = false)
             )
             if (!updateRefResp.isSuccessful) {
-                throw IllegalStateException("فشل تحديث الفرع $branch (${updateRefResp.code()})")
+                val mapped = GitHubErrorMapper.mapResponse(updateRefResp, "تحديث الفرع $branch")
+                throw IllegalStateException(mapped.userMessage)
             }
 
             // Only dispatch manually if the push trigger did not already start a run for this commit
@@ -910,10 +904,11 @@ class BuildBoxRepository(
 
             val updateResp = gitHubApi.updateBranchRef(
                 auth, owner, repo, branch,
-                UpdateRefRequestDto(sha = newCommitSha, force = true)
+                UpdateRefRequestDto(sha = newCommitSha, force = false)
             )
             if (!updateResp.isSuccessful) {
-                throw IllegalStateException("فشل تحديث الفرع (${updateResp.code()})")
+                val mapped = GitHubErrorMapper.mapResponse(updateResp, "تحديث الفرع $branch")
+                throw IllegalStateException(mapped.userMessage)
             }
             deletedCount
         }
@@ -964,10 +959,11 @@ class BuildBoxRepository(
 
             val updateResp = gitHubApi.updateBranchRef(
                 auth, owner, repo, branch,
-                UpdateRefRequestDto(sha = newCommitSha, force = true)
+                UpdateRefRequestDto(sha = newCommitSha, force = false)
             )
             if (!updateResp.isSuccessful) {
-                throw IllegalStateException("فشل تحديث الفرع (${updateResp.code()})")
+                val mapped = GitHubErrorMapper.mapResponse(updateResp, "تحديث الفرع $branch")
+                throw IllegalStateException(mapped.userMessage)
             }
             allBlobs.size
         }
@@ -1263,6 +1259,49 @@ class BuildBoxRepository(
         Result.success(newRun)
     }
 
+    suspend fun reconcileActiveBuilds() = withContext(Dispatchers.IO) {
+        val token = preferences.tokenFlow.first()
+        if (token.isNullOrBlank()) return@withContext
+        val auth = "Bearer $token"
+        val running = buildRunDao.observeAll().first().filter { it.status == BuildStatus.RUNNING }
+        for (run in running) {
+            if (activeMonitorJobs[run.id]?.isActive == true) continue
+            val parts = run.repoFullName.split("/")
+            if (parts.size == 2) {
+                startRealGitHubPolling(run, auth, parts[0], parts[1])
+            }
+        }
+    }
+
+    private fun selectCorrelatedRun(
+        current: BuildRunEntity,
+        runs: List<WorkflowRunDto>
+    ): WorkflowRunDto? {
+        val nonPages = runs.filterNot { isPagesWorkflowRun(it) }
+        if (current.githubRunId != null) {
+            nonPages.firstOrNull { it.id == current.githubRunId }?.let { return it }
+        }
+        val typeFiltered = if (current.buildType == BuildOutputType.WINDOWS_APP) {
+            nonPages.filter { isWindowsWorkflowRun(it) }
+        } else {
+            nonPages.filterNot { isWindowsWorkflowRun(it) }
+        }.ifEmpty { nonPages }
+
+        if (current.commitSha.isNotBlank() && current.commitSha != "HEAD") {
+            typeFiltered.firstOrNull {
+                it.headSha.startsWith(current.commitSha, ignoreCase = true)
+            }?.let { return it }
+        }
+
+        val minCreatedMillis = current.startedAtMillis - 60_000L
+        return typeFiltered.firstOrNull { run ->
+            val createdMs = runCatching {
+                if (run.createdAt.isNotBlank()) java.time.Instant.parse(run.createdAt).toEpochMilli() else 0L
+            }.getOrDefault(0L)
+            run.headBranch == current.branch && (createdMs == 0L || createdMs >= minCreatedMillis)
+        }
+    }
+
     private fun startRealGitHubPolling(
         initialRun: BuildRunEntity,
         auth: String,
@@ -1273,20 +1312,27 @@ class BuildBoxRepository(
         activeMonitorJobs[initialRun.id] = repoScope.launch {
             var current = initialRun
             var elapsed = current.elapsedSeconds
-            repeat(300) {
-                delay(4000L)
-                elapsed += 4
+            for (cycle in 0 until 120) {
+                val intervalMs = when {
+                    cycle < 10 -> 6_000L
+                    cycle < 30 -> 10_000L
+                    else -> 15_000L
+                }
+                delay(intervalMs)
+                elapsed += (intervalMs / 1000L).toInt()
                 val latestInDb = buildRunDao.getById(current.id)
                 if (latestInDb == null || latestInDb.status == BuildStatus.CANCELLED) return@launch
 
                 val runsResp = runCatching { gitHubApi.listWorkflowRuns(auth, owner, repo, 10) }.getOrNull()
-                val nonPagesRuns = runsResp?.body()?.workflowRuns.orEmpty().filterNot { isPagesWorkflowRun(it) }
-                val targetRuns = if (current.buildType == BuildOutputType.WINDOWS_APP) {
-                    nonPagesRuns.filter { isWindowsWorkflowRun(it) }
-                } else {
-                    nonPagesRuns.filterNot { isWindowsWorkflowRun(it) }
-                }.ifEmpty { nonPagesRuns }
-                val ghRun = targetRuns.firstOrNull { it.headBranch == current.branch } ?: targetRuns.firstOrNull()
+                if (runsResp != null && (runsResp.code() == 403 || runsResp.code() == 429)) {
+                    val retryAfter = runsResp.headers()["Retry-After"]?.toLongOrNull() ?: 30L
+                    delay((retryAfter * 1000L).coerceIn(10_000L, 120_000L))
+                    continue
+                }
+                if (runsResp != null && runsResp.code() == 401) {
+                    return@launch
+                }
+                val ghRun = selectCorrelatedRun(current, runsResp?.body()?.workflowRuns.orEmpty())
                 if (ghRun != null) {
                     val jobsResp = runCatching {
                         gitHubApi.listWorkflowRunJobs(auth, owner, repo, ghRun.id)
@@ -1381,10 +1427,13 @@ class BuildBoxRepository(
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val outDir = File(context.filesDir, "artifacts").apply { mkdirs() }
-            val existingApk = File(outDir, buildRun.artifactName)
-            if (existingApk.exists() && existingApk.length() > 1024L) {
-                onProgress(existingApk.length(), existingApk.length())
-                return@runCatching existingApk
+            val runPrefix = "run-${buildRun.githubRunId ?: buildRun.id.take(8)}-"
+            val cachedMatch = outDir.listFiles()?.firstOrNull {
+                it.isFile && it.name.startsWith(runPrefix) && it.length() > 1024L
+            }
+            if (cachedMatch != null) {
+                onProgress(cachedMatch.length(), cachedMatch.length())
+                return@runCatching cachedMatch
             }
 
             val url = buildRun.artifactDownloadUrl
@@ -1392,52 +1441,110 @@ class BuildBoxRepository(
             val token = preferences.tokenFlow.first()
                 ?: throw IllegalStateException("يرجى تسجيل الدخول إلى GitHub لتحميل الملف.")
 
-            val request = Request.Builder()
+            // Step 1: Request GitHub artifact download endpoint without auto-redirect so bearer token is never leaked to CDN
+            val apiRequest = Request.Builder()
                 .url(url)
                 .header("Authorization", "Bearer $token")
                 .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
                 .build()
 
-            val response = downloadClient.newCall(request).execute()
-            if (!response.isSuccessful) {
-                throw IllegalStateException("فشل تنزيل الحزمة من GitHub (${response.code})")
-            }
-            val body = response.body ?: throw IllegalStateException("ملف الحزمة المستلم فارغ.")
-            val totalLen = body.contentLength()
-            val baos = java.io.ByteArrayOutputStream()
-            body.byteStream().use { input ->
-                val buffer = ByteArray(16 * 1024)
-                var totalRead = 0L
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read == -1) break
-                    baos.write(buffer, 0, read)
-                    totalRead += read
-                    onProgress(totalRead, totalLen)
-                }
-            }
-            val zipBytes = baos.toByteArray()
-
-            var extractedFile: File? = null
-            ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
-                var entry = zis.nextEntry
-                while (entry != null) {
-                    if (!entry.isDirectory && (entry.name.endsWith(".apk") || entry.name.endsWith(".aab") || entry.name.endsWith(".exe") || entry.name.endsWith(".msix"))) {
-                        val targetName = File(entry.name).name.ifBlank { buildRun.artifactName }
-                        val outFile = File(outDir, targetName)
-                        outFile.outputStream().use { fos -> zis.copyTo(fos) }
-                        extractedFile = outFile
-                        break
+            val tempZip = File.createTempFile("artifact_", ".zip", context.cacheDir)
+            try {
+                val streamResponse = noRedirectClient.newCall(apiRequest).execute().use { initialResp ->
+                    if (initialResp.code in 300..399) {
+                        val location = initialResp.header("Location")
+                            ?: throw IllegalStateException("لم يرجع GitHub رابط تنزيل صالح.")
+                        val signedReq = Request.Builder().url(location).build()
+                        downloadClient.newCall(signedReq).execute()
+                    } else if (initialResp.isSuccessful) {
+                        // Direct body without redirect
+                        val body = initialResp.body ?: throw IllegalStateException("ملف الحزمة المستلم فارغ.")
+                        val totalLen = body.contentLength()
+                        tempZip.outputStream().use { fos ->
+                            body.byteStream().use { input ->
+                                val buffer = ByteArray(16 * 1024)
+                                var totalRead = 0L
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    fos.write(buffer, 0, read)
+                                    totalRead += read
+                                    onProgress(totalRead, totalLen)
+                                }
+                            }
+                        }
+                        null
+                    } else {
+                        val mapped = GitHubErrorMapper.mapHttpFailure(initialResp.code, "تنزيل الحزمة", initialResp.headers())
+                        throw IllegalStateException(mapped.userMessage)
                     }
-                    zis.closeEntry()
-                    entry = zis.nextEntry
                 }
-            }
 
-            extractedFile ?: run {
-                val rawZip = File(outDir, "${buildRun.artifactName}.zip")
-                rawZip.writeBytes(zipBytes)
-                rawZip
+                if (streamResponse != null) {
+                    streamResponse.use { resp ->
+                        if (!resp.isSuccessful) {
+                            val mapped = GitHubErrorMapper.mapHttpFailure(resp.code, "تنزيل الحزمة", resp.headers())
+                            throw IllegalStateException(mapped.userMessage)
+                        }
+                        val body = resp.body ?: throw IllegalStateException("ملف الحزمة المستلم فارغ.")
+                        val totalLen = body.contentLength()
+                        tempZip.outputStream().use { fos ->
+                            body.byteStream().use { input ->
+                                val buffer = ByteArray(16 * 1024)
+                                var totalRead = 0L
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    fos.write(buffer, 0, read)
+                                    totalRead += read
+                                    onProgress(totalRead, totalLen)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                var extractedFile: File? = null
+                tempZip.inputStream().use { fis ->
+                    ZipInputStream(fis).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val safeEntryPath = ZipSafetyValidator.validateAndNormalizePath(entry.name)
+                                if (safeEntryPath != null && (
+                                        safeEntryPath.endsWith(".apk", ignoreCase = true) ||
+                                        safeEntryPath.endsWith(".aab", ignoreCase = true) ||
+                                        safeEntryPath.endsWith(".exe", ignoreCase = true) ||
+                                        safeEntryPath.endsWith(".msix", ignoreCase = true)
+                                    )
+                                ) {
+                                    val baseName = File(safeEntryPath).name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                                    val outFile = File(outDir, "$runPrefix$baseName")
+                                    val tmpOut = File(outDir, "$runPrefix$baseName.part")
+                                    tmpOut.outputStream().use { fos -> zis.copyTo(fos) }
+                                    if (!tmpOut.renameTo(outFile)) {
+                                        tmpOut.copyTo(outFile, overwrite = true)
+                                        tmpOut.delete()
+                                    }
+                                    extractedFile = outFile
+                                    break
+                                }
+                            }
+                            zis.closeEntry()
+                            entry = zis.nextEntry
+                        }
+                    }
+                }
+
+                extractedFile ?: run {
+                    val safeRaw = buildRun.artifactName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                    val rawZip = File(outDir, "$runPrefix$safeRaw.zip")
+                    tempZip.copyTo(rawZip, overwrite = true)
+                    rawZip
+                }
+            } finally {
+                tempZip.delete()
             }
         }
     }
@@ -1955,11 +2062,14 @@ class BuildBoxRepository(
     private suspend fun ensureDefaultKeystoresExist() {
         val existing = keystoreDao.observeAll().first()
         if (existing.isEmpty()) {
+            val generatedPass = preferences.getOrCreateDefaultKeystorePassword {
+                KeystoreGenerator.generateStrongPassword()
+            }
             val generated = KeystoreGenerator.generatePkcs12Keystore(
                 context = context,
                 fileName = "buildbox-upload.jks",
                 alias = "upload",
-                password = "buildbox-keystore-pass",
+                password = generatedPass,
                 validityYears = 25
             )
             keystoreDao.upsert(
@@ -1978,34 +2088,12 @@ class BuildBoxRepository(
     }
 
     private fun readZipEntries(uri: Uri): Map<String, ByteArray> {
-        val rawMap = linkedMapOf<String, ByteArray>()
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            ZipInputStream(input).use { zis ->
-                var entry = zis.nextEntry
-                while (entry != null) {
-                    if (!entry.isDirectory) {
-                        val normalized = entry.name.replace("\\", "/").trimStart('/')
-                        if (!shouldIgnoreZipEntry(normalized)) {
-                            val baos = ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var read = zis.read(buffer)
-                            while (read != -1) {
-                                baos.write(buffer, 0, read)
-                                read = zis.read(buffer)
-                            }
-                            rawMap[normalized] = baos.toByteArray()
-                        }
-                    }
-                    zis.closeEntry()
-                    entry = zis.nextEntry
-                }
+        return context.contentResolver.openInputStream(uri)?.use { input ->
+            when (val res = ZipSafetyValidator.readValidatedEntries(input)) {
+                is ZipSafetyValidator.ValidationResult.Success -> res.value
+                is ZipSafetyValidator.ValidationResult.Failure -> throw IllegalStateException(res.message)
             }
         } ?: throw IllegalStateException("تعذّر قراءة ملف الـ ZIP المحدد.")
-
-        val strippedKeys = stripCommonRootPrefix(rawMap.keys.toList())
-        return rawMap.keys.zip(strippedKeys).associate { (oldKey, newKey) ->
-            newKey to rawMap.getValue(oldKey)
-        }
     }
 
     private fun stripCommonRootPrefix(paths: List<String>): List<String> {

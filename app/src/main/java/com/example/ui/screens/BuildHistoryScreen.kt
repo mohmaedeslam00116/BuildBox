@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -27,14 +28,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButtonButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -62,6 +70,7 @@ import com.example.ui.BuildBoxStrings
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildStatusBadge
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
@@ -87,7 +96,7 @@ fun BuildHistoryScreen(
     val extended = BuildBoxTheme.extended
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
-    var previewEmpty by remember { mutableStateOf(false) }
+    var pendingDeleteRun by remember { mutableStateOf<BuildRunEntity?>(null) }
 
     val filteredRuns = remember(buildRuns, searchQuery, selectedFilter) {
         buildRuns.filter { run ->
@@ -105,11 +114,16 @@ fun BuildHistoryScreen(
     }
 
     val now = System.currentTimeMillis()
+    val oneDayMs = 24 * 60 * 60_000L
+    val twoDaysMs = 48 * 60 * 60_000L
     val todayRuns = remember(filteredRuns) {
-        filteredRuns.filter { now - it.startedAtMillis < 12 * 60 * 60_000L }
+        filteredRuns.filter { now - it.startedAtMillis < oneDayMs }
+    }
+    val yesterdayRuns = remember(filteredRuns) {
+        filteredRuns.filter { (now - it.startedAtMillis) in oneDayMs until twoDaysMs }
     }
     val earlierRuns = remember(filteredRuns) {
-        filteredRuns.filter { now - it.startedAtMillis >= 12 * 60 * 60_000L }
+        filteredRuns.filter { now - it.startedAtMillis >= twoDaysMs }
     }
 
     Scaffold(
@@ -126,7 +140,8 @@ fun BuildHistoryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .imePadding(),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
@@ -147,19 +162,18 @@ fun BuildHistoryScreen(
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Surface(
-                        shape = CircleShape,
-                        color = extended.surfaceLow,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { previewEmpty = !previewEmpty }
-                    ) {
-                        Text(
-                            text = if (previewEmpty) "عرض القائمة" else "معاينة فارغة",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                    if (buildRuns.isNotEmpty()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "${buildRuns.size}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
 
@@ -183,6 +197,13 @@ fun BuildHistoryScreen(
                                 contentDescription = "بحث في السجل",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotBlank()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "مسح البحث")
+                                }
+                            }
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(28.dp),
@@ -224,7 +245,8 @@ fun BuildHistoryScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (previewEmpty || filteredRuns.isEmpty()) {
+                if (filteredRuns.isEmpty()) {
+                    val hasAnyBuilds = buildRuns.isNotEmpty()
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -258,24 +280,39 @@ fun BuildHistoryScreen(
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "لا توجد عمليات بناء بعد",
+                            text = if (hasAnyBuilds) "لا توجد نتائج مطابقة" else "لا توجد عمليات بناء بعد",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "ابدأ أول بناء لتطبيقك لمشاهدة السجلات وملفات الـ APK هنا.",
+                            text = if (hasAnyBuilds) {
+                                "جرّب تغيير الفلتر أو مسح كلمة البحث لعرض السجل."
+                            } else {
+                                "ابدأ أول بناء لتطبيقك لمشاهدة السجلات وملفات الـ APK هنا."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.widthIn(max = 260.dp)
                         )
                         Spacer(modifier = Modifier.height(20.dp))
-                        PrimaryPillButton(
-                            text = strings.startNewBuild,
-                            leadingIcon = Icons.Rounded.Add,
-                            onClick = onStartNewBuild
-                        )
+                        if (hasAnyBuilds) {
+                            PrimaryPillButton(
+                                text = strings.clearFilter,
+                                onClick = {
+                                    searchQuery = ""
+                                    selectedFilter = HistoryFilter.ALL
+                                }
+                            )
+                        } else {
+                            PrimaryPillButton(
+                                text = strings.startNewBuild,
+                                leadingIcon = Icons.Rounded.Add,
+                                onClick = onStartNewBuild
+                            )
+                        }
                     }
                 } else {
                     LazyColumn(
@@ -297,7 +334,26 @@ fun BuildHistoryScreen(
                                     run = run,
                                     onOpen = { onOpenBuildRun(run) },
                                     onRerun = { onRerunBuild(run) },
-                                    onDelete = { onDeleteBuild(run.id) }
+                                    onDelete = { pendingDeleteRun = run }
+                                )
+                            }
+                        }
+
+                        if (yesterdayRuns.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = "أمس",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(yesterdayRuns, key = { it.id }) { run ->
+                                HistoryRunCard(
+                                    run = run,
+                                    onOpen = { onOpenBuildRun(run) },
+                                    onRerun = { onRerunBuild(run) },
+                                    onDelete = { pendingDeleteRun = run }
                                 )
                             }
                         }
@@ -305,7 +361,7 @@ fun BuildHistoryScreen(
                         if (earlierRuns.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = "أمس",
+                                    text = "سابقاً",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
@@ -316,7 +372,7 @@ fun BuildHistoryScreen(
                                     run = run,
                                     onOpen = { onOpenBuildRun(run) },
                                     onRerun = { onRerunBuild(run) },
-                                    onDelete = { onDeleteBuild(run.id) }
+                                    onDelete = { pendingDeleteRun = run }
                                 )
                             }
                         }
@@ -324,6 +380,30 @@ fun BuildHistoryScreen(
                 }
             }
         }
+    }
+
+    val deleteTarget = pendingDeleteRun
+    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteRun = null },
+            title = { Text("حذف سجل البناء؟") },
+            text = { Text("سيتم حذف سجل "${deleteTarget.projectName}" من السجل المحلي على الهاتف فقط.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDeleteRun = null
+                        onDeleteBuild(deleteTarget.id)
+                    }
+                ) {
+                    Text(strings.delete)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteRun = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }
 
@@ -378,18 +458,25 @@ private fun HistoryRunCard(
                     val durationStr = if (run.status == BuildStatus.RUNNING) {
                         val m = run.elapsedSeconds / 60
                         val s = run.elapsedSeconds % 60
-                        String.format(java.util.Locale.US, "%02d:%02d elapsed", m, s)
+                        String.format(java.util.Locale.US, "%02d:%02d", m, s)
                     } else {
                         val m = run.elapsedSeconds / 60
                         val s = run.elapsedSeconds % 60
                         if (m > 0) "${m}m ${s}s" else "${s}s"
                     }
-                    Text(
-                        text = "v${run.versionName} · $durationStr",
-                        style = CodeTypography.CodeSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BuildStatusBadge(status = run.status)
+                        Text(
+                            text = "v${run.versionName} · $durationStr",
+                            style = CodeTypography.CodeSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
@@ -410,18 +497,18 @@ private fun HistoryRunCard(
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onRerun, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = onRerun, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
-                            contentDescription = "Re-run build",
+                            contentDescription = "إعادة البناء",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(44.dp)) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = Icons.Rounded.Delete,
-                            contentDescription = "Delete build",
+                            contentDescription = "حذف السجل",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )

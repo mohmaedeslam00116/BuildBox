@@ -18,8 +18,7 @@ android {
 
     val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID")?.trim()?.takeIf { it.isNotBlank() } ?: ""
     buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
-    val oauthClientSecret = System.getenv("GITHUB_OAUTH_CLIENT_SECRET")?.trim()?.takeIf { it.isNotBlank() } ?: ""
-    buildConfigField("String", "GITHUB_OAUTH_CLIENT_SECRET", "\"$oauthClientSecret\"")
+    // Public native Android client uses OAuth PKCE S256 / Device Flow; no client secret in APK.
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -101,4 +100,8 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }

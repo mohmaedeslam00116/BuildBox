@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.data.model.BuildOutputType
 import com.example.ui.ApkInstallUiState
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
@@ -92,8 +93,22 @@ fun ApkInstallAndPermissionsSheet(
         onRefreshPermissions()
     }
 
+    val artifactName = state.downloadedFile?.name ?: state.buildRun?.artifactName ?: "app-release.apk"
+    val isInstallableApk = when {
+        state.downloadedFile != null -> state.downloadedFile.name.endsWith(".apk", ignoreCase = true)
+        state.buildRun?.buildType == BuildOutputType.RELEASE_AAB -> false
+        state.buildRun?.buildType == BuildOutputType.WINDOWS_APP -> false
+        artifactName.endsWith(".aab", ignoreCase = true) ||
+            artifactName.endsWith(".zip", ignoreCase = true) ||
+            artifactName.endsWith(".exe", ignoreCase = true) ||
+            artifactName.endsWith(".msix", ignoreCase = true) -> false
+        else -> true
+    }
+
     val saveDocumentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+        contract = ActivityResultContracts.CreateDocument(
+            if (isInstallableApk) "application/vnd.android.package-archive" else "application/octet-stream"
+        )
     ) { uri ->
         if (uri != null) {
             onSaveToUri(uri)
@@ -190,7 +205,8 @@ fun ApkInstallAndPermissionsSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
-                    // Unknown Sources Permission Row
+                    // Unknown Sources Permission Row (only relevant for installable APKs)
+                    if (isInstallableApk) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -228,6 +244,7 @@ fun ApkInstallAndPermissionsSheet(
                                 Text("تفعيل")
                             }
                         }
+                    }
                     }
 
                     // Notifications Permission Row (Android 13+)
@@ -354,25 +371,52 @@ fun ApkInstallAndPermissionsSheet(
                 }
             } else if (state.downloadedFile != null) {
                 val file = state.downloadedFile
-                Button(
-                    onClick = onInstallClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (state.hasInstallPermission) MaterialTheme.colorScheme.primary else extended.semanticWarning
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (state.hasInstallPermission) Icons.Rounded.InstallMobile else Icons.Rounded.Security,
-                        contentDescription = null
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (state.hasInstallPermission) "تثبيت التطبيق الآن" else "تفعيل إذن التثبيت ثم التثبيت",
-                        style = MaterialTheme.typography.titleSmall
-                    )
+                if (isInstallableApk) {
+                    Button(
+                        onClick = onInstallClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (state.hasInstallPermission) MaterialTheme.colorScheme.primary else extended.semanticWarning
+                        )
+                    ) {
+                        Icon(
+                            imageVector = if (state.hasInstallPermission) Icons.Rounded.InstallMobile else Icons.Rounded.Security,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (state.hasInstallPermission) "تثبيت التطبيق الآن" else "تفعيل إذن التثبيت ثم التثبيت",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = extended.surfaceLowest
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = extended.semanticWarning,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "هذا الملف (${file.name}) ليس حزمة APK قابلة للتثبيت المباشر على أندرويد. يمكنك حفظه أو مشاركته.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 Row(
@@ -386,7 +430,7 @@ fun ApkInstallAndPermissionsSheet(
                     ) {
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("مشاركة APK")
+                        Text(if (isInstallableApk) "مشاركة APK" else "مشاركة الملف")
                     }
                     OutlinedButton(
                         onClick = { saveDocumentLauncher.launch(file.name) },

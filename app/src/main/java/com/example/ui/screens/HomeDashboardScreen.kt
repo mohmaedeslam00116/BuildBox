@@ -51,7 +51,9 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -76,7 +78,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,6 +201,7 @@ fun HomeDashboardScreen(
     }
 
     var promptExpanded by remember { mutableStateOf(false) }
+    var confirmDisconnect by remember { mutableStateOf(false) }
     var promptLangTab by remember { mutableIntStateOf(0) }
     var repoName by remember { mutableStateOf("") }
     var isPrivate by remember { mutableStateOf(true) }
@@ -355,7 +361,7 @@ fun HomeDashboardScreen(
                                 }
                             }
                             OutlinedButton(
-                                onClick = onDisconnect,
+                                onClick = { confirmDisconnect = true },
                                 shape = RoundedCornerShape(14.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
@@ -366,6 +372,43 @@ fun HomeDashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("تسجيل خروج", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+
+                if (selfUpdateInfo?.isNewerAvailable == true) {
+                    item {
+                        BuildBoxCard(selected = true) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "يتوفر تحديث جديد (${selfUpdateInfo.latestTag})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = selfUpdateInfo.assetName,
+                                        style = CodeTypography.CodeSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Button(
+                                    onClick = onInstallSelfUpdate,
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text("تثبيت التحديث")
+                                }
                             }
                         }
                     }
@@ -792,10 +835,10 @@ fun HomeDashboardScreen(
                     }
                 }
 
-                // Upload Button (like reference 1508.jpg)
+                // Upload Button
                 item {
                     PrimaryPillButton(
-                        text = if (uploadState.isUploading) "جاري الرفع..." else "رفع",
+                        text = if (uploadState.isUploading) "جاري الرفع والبناء..." else "رفع وبناء المشروع",
                         leadingIcon = Icons.Rounded.CloudUpload,
                         enabled = uploadState.zipInfo != null && repoName.isNotBlank() && !uploadState.isUploading && !uploadState.isInspecting,
                         onClick = { onCreateRepoAndBuild(repoName, isPrivate, selectedBuildType, enableGitHubReleases, autoBumpVersion, releaseNotes) },
@@ -804,5 +847,28 @@ fun HomeDashboardScreen(
                 }
             }
         }
+    }
+
+    if (confirmDisconnect) {
+        AlertDialog(
+            onDismissRequest = { confirmDisconnect = false },
+            title = { Text(strings.disconnectConfirmTitle) },
+            text = { Text(strings.disconnectConfirmMessage) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDisconnect = false
+                        onDisconnect()
+                    }
+                ) {
+                    Text(strings.disconnect)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }

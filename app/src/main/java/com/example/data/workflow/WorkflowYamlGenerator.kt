@@ -5,6 +5,54 @@ import com.example.data.model.BuildOutputType
 import com.example.data.model.ProjectFramework
 
 object WorkflowYamlGenerator {
+    private val VALID_ENV_KEY = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
+    private val VALID_SECRET_EXPR = Regex("^\\$\\{\\{\\s*secrets\\.[A-Za-z_][A-Za-z0-9_]*\\s*\\}\\}$")
+
+    fun sanitizeBranchName(raw: String): String {
+        val cleaned = raw.replace(Regex("[\\r\\n\\u0000]"), "").trim()
+        return if (cleaned.isBlank() || cleaned.contains("..") || cleaned.startsWith("/")) {
+            "main"
+        } else {
+            cleaned
+        }
+    }
+
+    fun escapeYamlDoubleQuoted(raw: String): String {
+        val noCtrl = raw.replace(Regex("[\\r\\n\\u0000]"), " ")
+        return buildString(noCtrl.length + 4) {
+            for (ch in noCtrl) {
+                when (ch) {
+                    '\\' -> append("\\\\")
+                    '"' -> append("\\\"")
+                    '\t' -> append("\\t")
+                    else -> append(ch)
+                }
+            }
+        }
+    }
+
+    fun parseSafeEnvEntries(rawEnvVars: String): List<Pair<String, String>> {
+        if (rawEnvVars.isBlank()) return emptyList()
+        val seen = linkedMapOf<String, String>()
+        for (entry in rawEnvVars.split(",", "\n")) {
+            val trimmed = entry.trim()
+            if (trimmed.isEmpty()) continue
+            val parts = trimmed.split("=", limit = 2)
+            if (parts.size != 2) continue
+            val key = parts[0].trim()
+            if (!VALID_ENV_KEY.matches(key)) continue
+            val rawVal = parts[1].trim().replace(Regex("[\\r\\n\\u0000]"), " ")
+            // Allow explicit ${{ secrets.NAME }} references, otherwise neutralize ${{ ... }} injection
+            val safeVal = if (VALID_SECRET_EXPR.matches(rawVal)) {
+                rawVal
+            } else {
+                rawVal.replace("\${{", "\\\${{")
+            }
+            seen[key] = escapeYamlDoubleQuoted(safeVal)
+        }
+        return seen.entries.map { it.key to it.value }
+    }
+
     fun generate(project: ProjectEntity): String {
         val slug = project.name.lowercase()
             .replace(Regex("[^a-z0-9]+"), "-")
@@ -16,13 +64,10 @@ object WorkflowYamlGenerator {
             BuildOutputType.RELEASE_AAB -> "release-aab"
             BuildOutputType.WINDOWS_APP -> "windows-x64"
         }
-        val cleanSdk = project.sdkVersion.substringBefore(" ").trim().ifEmpty { "3.24.3" }
-        val envBlock = if (project.envVars.isNotBlank()) {
-            val pairs = project.envVars.split(",").mapNotNull { entry ->
-                val parts = entry.split("=", limit = 2)
-                if (parts.size == 2) "          ${parts[0].trim()}: \"${parts[1].trim()}\"" else null
-            }
-            if (pairs.isNotEmpty()) "\n        env:\n" + pairs.joinToString("\n") else ""
+        val safeBranch = escapeYamlDoubleQuoted(sanitizeBranchName(project.branch))
+        val envEntries = parseSafeEnvEntries(project.envVars)
+        val envBlock = if (envEntries.isNotEmpty()) {
+            "\n        env:\n" + envEntries.joinToString("\n") { (k, v) -> "          $k: \"$v\"" }
         } else {
             ""
         }
@@ -31,7 +76,7 @@ object WorkflowYamlGenerator {
             """
             |on:
             |  push:
-            |    branches: [ "${project.branch}" ]
+            |    branches: [ "$safeBranch" ]
             |  workflow_dispatch:
             """.trimMargin()
         } else {
@@ -41,6 +86,11 @@ object WorkflowYamlGenerator {
             """.trimMargin()
         }
 
+        val permissionsBlock = """
+            |permissions:
+            |  contents: read
+        """.trimMargin()
+
         return when (project.framework) {
             ProjectFramework.FLUTTER -> {
                 if (project.buildType == BuildOutputType.WINDOWS_APP) {
@@ -48,6 +98,8 @@ object WorkflowYamlGenerator {
                     |name: Build Windows App
                     |
                     |$triggerBlock
+                    |
+                    |$permissionsBlock
                     |
                     |jobs:
                     |  build-windows:
@@ -88,6 +140,8 @@ object WorkflowYamlGenerator {
                 |name: Build APK
                 |
                 |$triggerBlock
+                |
+                |$permissionsBlock
                 |
                 |jobs:
                 |  build-apk:
@@ -133,6 +187,8 @@ object WorkflowYamlGenerator {
                     |
                     |$triggerBlock
                     |
+                    |$permissionsBlock
+                    |
                     |jobs:
                     |  build-windows:
                     |    runs-on: windows-latest
@@ -166,6 +222,8 @@ object WorkflowYamlGenerator {
                 |
                 |$triggerBlock
                 |
+                |$permissionsBlock
+                |
                 |jobs:
                 |  build-apk:
                 |    runs-on: ubuntu-latest
@@ -195,6 +253,8 @@ object WorkflowYamlGenerator {
                     |name: Build Windows App
                     |
                     |$triggerBlock
+                    |
+                    |$permissionsBlock
                     |
                     |jobs:
                     |  build-windows:
@@ -233,6 +293,8 @@ object WorkflowYamlGenerator {
                 |
                 |$triggerBlock
                 |
+                |$permissionsBlock
+                |
                 |jobs:
                 |  build-apk:
                 |    runs-on: ubuntu-latest
@@ -266,6 +328,8 @@ object WorkflowYamlGenerator {
                     |
                     |$triggerBlock
                     |
+                    |$permissionsBlock
+                    |
                     |jobs:
                     |  build-windows:
                     |    runs-on: windows-latest
@@ -289,6 +353,8 @@ object WorkflowYamlGenerator {
                 |name: Build APK
                 |
                 |$triggerBlock
+                |
+                |$permissionsBlock
                 |
                 |jobs:
                 |  build-apk:

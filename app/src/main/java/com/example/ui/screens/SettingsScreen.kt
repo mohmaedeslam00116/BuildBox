@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,7 +30,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -118,6 +121,7 @@ fun SettingsScreen(
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         } else true
 
+    var confirmDisconnect by remember { mutableStateOf(false) }
     var hasInstallPerm by remember { mutableStateOf(checkInstallPerm()) }
     var hasNotifPerm by remember { mutableStateOf(checkNotifPerm()) }
 
@@ -155,7 +159,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding(),
+                .statusBarsPadding()
+                .imePadding(),
             contentAlignment = Alignment.TopCenter
         ) {
             LazyColumn(
@@ -237,7 +242,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.errorContainer,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(28.dp))
-                                    .clickable(onClick = onDisconnect)
+                                    .clickable { confirmDisconnect = true }
                                     .testTag("disconnect_github_button")
                             ) {
                                 Text(
@@ -662,6 +667,29 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (confirmDisconnect) {
+        AlertDialog(
+            onDismissRequest = { confirmDisconnect = false },
+            title = { Text(strings.disconnectConfirmTitle) },
+            text = { Text(strings.disconnectConfirmMessage) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmDisconnect = false
+                        onDisconnect()
+                    }
+                ) {
+                    Text(strings.disconnect)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDisconnect = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 }
 

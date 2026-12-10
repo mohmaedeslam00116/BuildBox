@@ -80,7 +80,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected as semanticsSelected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -229,7 +237,7 @@ fun ProjectIconBadge(
 }
 
 @Composable
-fun BuildStatusBadge(status: BuildStatus) {
+fun BuildStatusBadge(status: BuildStatus, isArabic: Boolean = true) {
     val extended = BuildBoxTheme.extended
     val infiniteTransition = rememberInfiniteTransition(label = "spin")
     val angle by infiniteTransition.animateFloat(
@@ -247,31 +255,37 @@ fun BuildStatusBadge(status: BuildStatus) {
             extended.successBg,
             extended.onSuccessBg,
             Icons.Rounded.CheckCircle,
-            "ناجح"
+            if (isArabic) "ناجح" else "Success"
         )
         BuildStatus.RUNNING -> Quad(
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer,
             Icons.Rounded.Sync,
-            "جاري البناء"
+            if (isArabic) "جاري البناء" else "Building"
         )
         BuildStatus.FAILED -> Quad(
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.onErrorContainer,
             Icons.Rounded.Error,
-            "فشل"
+            if (isArabic) "فشل" else "Failed"
         )
         BuildStatus.CANCELLED -> Quad(
             extended.surfaceContainer,
             MaterialTheme.colorScheme.onSurfaceVariant,
             Icons.Rounded.Error,
-            "ملغى"
+            if (isArabic) "ملغى" else "Cancelled"
         )
     }
 
     Surface(
         shape = CircleShape,
-        color = bg
+        color = bg,
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = label
+            if (status == BuildStatus.RUNNING) {
+                liveRegion = LiveRegionMode.Polite
+            }
+        }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -394,10 +408,16 @@ private fun BottomNavItem(
 
     Column(
         modifier = modifier
+            .heightIn(min = 56.dp)
             .testTag(testTag)
             .clip(RoundedCornerShape(12.dp))
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                semanticsSelected = selected
+                contentDescription = label
+            }
             .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {

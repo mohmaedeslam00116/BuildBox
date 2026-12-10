@@ -99,8 +99,10 @@ object BuildBoxRoutes {
     const val EMPTY_ERROR_STATES = "empty_error_states"
 }
 
+data class PendingOAuthCallback(val code: String, val state: String?)
+
 class MainActivity : ComponentActivity() {
-    private val pendingOAuthCode = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val pendingOAuthCallback = androidx.compose.runtime.mutableStateOf<PendingOAuthCallback?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,8 +110,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BuildBoxApp(
-                pendingOAuthCode = pendingOAuthCode.value,
-                onOAuthCodeConsumed = { pendingOAuthCode.value = null }
+                pendingOAuthCallback = pendingOAuthCallback.value,
+                onOAuthCodeConsumed = { pendingOAuthCallback.value = null }
             )
         }
     }
@@ -124,8 +126,9 @@ class MainActivity : ComponentActivity() {
         val data = intent?.data ?: return
         if (data.scheme == "buildbox" && data.host == "oauth" && data.path?.startsWith("/callback") == true) {
             val code = data.getQueryParameter("code")
+            val state = data.getQueryParameter("state")
             if (!code.isNullOrBlank()) {
-                pendingOAuthCode.value = code
+                pendingOAuthCallback.value = PendingOAuthCallback(code = code, state = state)
             }
         }
     }
@@ -134,7 +137,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun BuildBoxApp(
     viewModel: BuildBoxViewModel = viewModel(),
-    pendingOAuthCode: String? = null,
+    pendingOAuthCallback: PendingOAuthCallback? = null,
     onOAuthCodeConsumed: () -> Unit = {}
 ) {
     val hasCompletedOnboarding by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
@@ -209,11 +212,11 @@ fun BuildBoxApp(
         }
     }
 
-    LaunchedEffect(pendingOAuthCode) {
-            if (!pendingOAuthCode.isNullOrBlank()) {
-                val code = pendingOAuthCode
+    LaunchedEffect(pendingOAuthCallback) {
+            if (pendingOAuthCallback != null) {
+                val cb = pendingOAuthCallback
                 onOAuthCodeConsumed()
-                viewModel.handleWebOAuthCallback(code) {
+                viewModel.handleWebOAuthCallback(code = cb.code, state = cb.state) {
                     navController.navigate(BuildBoxRoutes.HOME) {
                         popUpTo(0) { inclusive = true }
                     }

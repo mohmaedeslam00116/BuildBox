@@ -27,7 +27,14 @@ data class BuildBoxStrings(
     val keystoreManager: String,
     val storageAndCache: String,
     val aboutAndHelp: String,
-    val disconnect: String
+    val disconnect: String,
+    val cancel: String,
+    val confirm: String,
+    val delete: String,
+    val retry: String,
+    val clearFilter: String,
+    val disconnectConfirmTitle: String,
+    val disconnectConfirmMessage: String
 )
 
 fun stringsFor(isArabic: Boolean): BuildBoxStrings {
@@ -59,7 +66,14 @@ fun stringsFor(isArabic: Boolean): BuildBoxStrings {
             keystoreManager = "Keystore Manager",
             storageAndCache = "Storage & cache",
             aboutAndHelp = "About & Help",
-            disconnect = "Disconnect"
+            disconnect = "Disconnect",
+            cancel = "Cancel",
+            confirm = "Confirm",
+            delete = "Delete",
+            retry = "Retry",
+            clearFilter = "Clear filter",
+            disconnectConfirmTitle = "Sign out of GitHub?",
+            disconnectConfirmMessage = "Your local project history will stay on this device, and you can reconnect at any time."
         )
     } else {
         BuildBoxStrings(
@@ -89,7 +103,14 @@ fun stringsFor(isArabic: Boolean): BuildBoxStrings {
             keystoreManager = "إدارة المفاتيح",
             storageAndCache = "التخزين والذاكرة",
             aboutAndHelp = "حول ومساعدة",
-            disconnect = "تسجيل الخروج"
+            disconnect = "تسجيل الخروج",
+            cancel = "إلغاء",
+            confirm = "تأكيد",
+            delete = "حذف",
+            retry = "إعادة المحاولة",
+            clearFilter = "مسح الفلتر",
+            disconnectConfirmTitle = "تسجيل الخروج من GitHub؟",
+            disconnectConfirmMessage = "سيبقى سجل مشاريعك المحلي محفوظاً على هذا الجهاز، ويمكنك إعادة الربط في أي وقت."
         )
     }
 }

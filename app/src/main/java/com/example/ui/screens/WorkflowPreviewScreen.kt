@@ -246,7 +246,7 @@ fun WorkflowPreviewScreen(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = if (isEditing) "تم" else "Edit manually",
+                                                text = if (isEditing) "تم" else "تعديل يدوي",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color(0xFFF1F5F9)
                                             )

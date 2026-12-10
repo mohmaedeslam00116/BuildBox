@@ -36,7 +36,7 @@ class BuildBoxTypeConverters {
 @Database(
     entities = [ProjectEntity::class, BuildRunEntity::class, KeystoreEntity::class],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(BuildBoxTypeConverters::class)
 abstract class BuildBoxDatabase : RoomDatabase() {

@@ -20,6 +20,7 @@ import com.example.data.model.LocalProjectZipInfo
 import com.example.data.model.OAuthDeviceFlowPrompt
 import com.example.data.model.ProjectFramework
 import com.example.data.remote.GitHubApiService
+import com.example.data.remote.PkceHelper
 import com.example.data.remote.GitTreeItemDto
 import com.example.data.repository.BuildBoxRepository
 import com.example.data.workflow.WorkflowYamlGenerator
@@ -169,6 +170,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     )
 
     private var oauthPollingJob: Job? = null
+    private var pendingPkceSession: PkceHelper.PkceSession? = null
 
     val hasCompletedOnboarding: StateFlow<Boolean?> = preferences.hasCompletedOnboarding
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -242,6 +244,14 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
 
     init {
         viewModelScope.launch {
+            if (preferences.hasCorruptedOrUnreadableSession.first()) {
+                preferences.clearSession()
+                _authState.update {
+                    it.copy(errorMessage = "تعذّر فك تشفير جلسة GitHub السابقة (ربما بعد استعادة النسخة الاحتياطية). يرجى إعادة تسجيل الدخول.")
+                }
+            } else {
+                repository.reconcileActiveBuilds()
+            }
             val currentVersion = com.example.BuildConfig.VERSION_NAME
             val seen = preferences.lastSeenVersion.first().trim()
             val onboardingDone = preferences.hasCompletedOnboarding.first()
@@ -339,19 +349,49 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun handleWebOAuthCallback(code: String, onSuccess: () -> Unit) {
+    fun createWebOAuthAuthorizationUrl(clientId: String): String {
+        val session = PkceHelper.createSession()
+        pendingPkceSession = session
+        return Uri.Builder()
+            .scheme("https")
+            .authority("github.com")
+            .path("login/oauth/authorize")
+            .appendQueryParameter("client_id", clientId.trim())
+            .appendQueryParameter("redirect_uri", "buildbox://oauth/callback")
+            .appendQueryParameter("scope", "repo workflow user")
+            .appendQueryParameter("state", session.state)
+            .appendQueryParameter("code_challenge", session.codeChallenge)
+            .appendQueryParameter("code_challenge_method", "S256")
+            .build()
+            .toString()
+    }
+
+    fun handleWebOAuthCallback(code: String, state: String? = null, onSuccess: () -> Unit) {
         val clientId = oauthClientId.value.ifBlank { com.example.BuildConfig.GITHUB_OAUTH_CLIENT_ID }
-        val clientSecret = com.example.BuildConfig.GITHUB_OAUTH_CLIENT_SECRET
-        if (clientId.isBlank() || clientSecret.isBlank()) {
+        if (clientId.isBlank()) {
             _authState.value = AuthUiState(
                 isConnecting = false,
-                errorMessage = "لا يمكن إكمال Web OAuth بدون GITHUB_OAUTH_CLIENT_SECRET. استخدم تسجيل الدخول بالرمز الظاهر."
+                errorMessage = "معرف تطبيق GitHub OAuth غير متوفر."
             )
             return
         }
+        val pkce = pendingPkceSession
+        if (pkce != null && !state.isNullOrBlank() && state != pkce.state) {
+            pendingPkceSession = null
+            _authState.value = AuthUiState(
+                isConnecting = false,
+                errorMessage = "فشل التحقق الأمني لطلب تسجيل الدخول (state mismatch). يرجى المحاولة مرة أخرى."
+            )
+            return
+        }
+        pendingPkceSession = null
         viewModelScope.launch {
             _authState.value = AuthUiState(isConnecting = true)
-            val res = repository.exchangeWebOAuthCode(clientId, clientSecret, code)
+            val res = repository.exchangeWebOAuthCode(
+                clientId = clientId,
+                code = code,
+                codeVerifier = pkce?.codeVerifier
+            )
             res.fold(
                 onSuccess = {
                     _authState.value = AuthUiState(isConnecting = false)

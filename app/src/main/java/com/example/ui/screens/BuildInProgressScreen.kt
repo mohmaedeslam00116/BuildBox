@@ -167,7 +167,7 @@ fun BuildInProgressScreen(
                                 .testTag("cancel_build_button")
                         ) {
                             Text(
-                                text = "Cancel build",
+                                text = "إلغاء البناء",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -216,7 +216,7 @@ fun BuildInProgressScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Run #${run?.runNumber ?: 412} · ${run?.branch ?: "main"} · ${run?.buildType?.label ?: "Release APK"}",
+                                text = "المحاولة #${run?.runNumber ?: 412} · ${run?.branch ?: "main"} · ${run?.buildType?.label ?: "Release APK"}",
                                 style = CodeTypography.CodeSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -277,7 +277,7 @@ fun BuildInProgressScreen(
                                         )
                                     }
                                     Text(
-                                        text = "$animatedPct%",
+                                        text = "$animatedPct%\nتقديري",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -285,12 +285,12 @@ fun BuildInProgressScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     val stepName = buildStepLabels.getOrNull(run?.currentStepIndex ?: 3)?.first ?: "ترجمة الكود والبناء"
                                     Text(
-                                        text = if (stepName == "ترجمة الكود والبناء") "Compiling Android APK..." else "$stepName...",
+                                        text = "$stepName...",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Running Gradle release build on GitHub",
+                                        text = "يعمل البناء السحابي على GitHub Actions — يمكنك متابعة استخدام التطبيق بأمان",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -409,7 +409,7 @@ fun BuildInProgressScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Live Build Logs",
+                                        text = "سجلات البناء المباشرة",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = Color(0xFFF1F5F9)
                                     )
@@ -439,7 +439,7 @@ fun BuildInProgressScreen(
                                     LogFilter.ALL -> rawLines
                                     LogFilter.WARNINGS -> rawLines.filter { it.contains("WARN", ignoreCase = true) }
                                     LogFilter.ERRORS -> rawLines.filter { it.contains("ERR", ignoreCase = true) || it.contains("FAIL", ignoreCase = true) }
-                                }.ifEmpty { listOf("No ${selectedLogFilter.label.lowercase()} logged.") }
+                                }.ifEmpty { listOf("لا توجد سجلات مطابقة لهذا الفلتر حالياً.") }
 
                                 androidx.compose.runtime.CompositionLocalProvider(
                                     LocalLayoutDirection provides LayoutDirection.Ltr

@@ -99,7 +99,7 @@ fun EmptyErrorStatesScreen(
             badgeIcon = Icons.Rounded.KeyOff,
             badgeLabel = "انتهت الجلسة",
             title = "انتهت صلاحية جلسة GitHub",
-            description = "Your Personal Access Token is no longer valid. Reconnect your account to continue building.",
+            description = "انتهت صلاحية رمز الوصول الشخصي. أعد ربط حسابك على GitHub للمتابعة.",
             ctaLabel = "إعادة ربط GitHub",
             ctaIcon = Icons.AutoMirrored.Rounded.Login
         )
@@ -135,7 +135,7 @@ fun EmptyErrorStatesScreen(
                         )
                     }
                     Text(
-                        text = "State Preview",
+                        text = "معاينة الحالات",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -15,6 +15,7 @@ import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -26,6 +27,18 @@ data class GeneratedKeystoreResult(
 )
 
 object KeystoreGenerator {
+    private val secureRandom = SecureRandom()
+    private const val PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%^&*-_=+"
+
+    fun generateStrongPassword(length: Int = 24): String {
+        val len = length.coerceAtLeast(16)
+        val sb = StringBuilder(len)
+        repeat(len) {
+            sb.append(PASSWORD_CHARS[secureRandom.nextInt(PASSWORD_CHARS.length)])
+        }
+        return sb.toString()
+    }
+
     fun generatePkcs12Keystore(
         context: Context,
         fileName: String,
@@ -33,18 +46,21 @@ object KeystoreGenerator {
         password: String,
         validityYears: Int
     ): GeneratedKeystoreResult {
+        require(password.length >= 6) {
+            "كلمة مرور مفتاح التوقيع يجب أن تكون 6 أحرف على الأقل."
+        }
         val dir = File(context.filesDir, "keystores").apply { mkdirs() }
         val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val outFile = File(dir, safeName)
 
         val keyPairGenerator = KeyPairGenerator.getInstance("RSA")
-        keyPairGenerator.initialize(2048, SecureRandom())
+        keyPairGenerator.initialize(2048, secureRandom)
         val keyPair = keyPairGenerator.generateKeyPair()
 
         val cert = createSelfSignedCertificate(keyPair, alias, validityYears.coerceIn(1, 50))
         val keyStore = KeyStore.getInstance("PKCS12")
         keyStore.load(null, null)
-        val passChars = password.ifEmpty { "buildbox1234" }.toCharArray()
+        val passChars = password.toCharArray()
         keyStore.setKeyEntry(alias.ifBlank { "upload" }, keyPair.private, passChars, arrayOf(cert))
 
         FileOutputStream(outFile).use { fos ->
@@ -62,7 +78,7 @@ object KeystoreGenerator {
         )
     }
 
-    private fun createSelfSignedCertificate(
+    fun createSelfSignedCertificate(
         keyPair: KeyPair,
         cn: String,
         validityYears: Int
@@ -71,7 +87,7 @@ object KeystoreGenerator {
         val notBefore = Date(now - 60_000L)
         val notAfter = Date(now + validityYears * 365L * 24L * 60L * 60L * 1000L)
 
-        val serial = BigInteger(64, SecureRandom()).abs().let {
+        val serial = BigInteger(64, secureRandom).abs().let {
             if (it == BigInteger.ZERO) BigInteger.ONE else it
         }
 
@@ -90,8 +106,8 @@ object KeystoreGenerator {
         )
 
         val validity = derSequence(
-            derUtcTime(notBefore),
-            derUtcTime(notAfter)
+            derTime(notBefore),
+            derTime(notAfter)
         )
 
         val tbsCertificate = derSequence(
@@ -166,11 +182,24 @@ object KeystoreGenerator {
     private fun derUtf8String(text: String): ByteArray =
         derTag(0x0C, text.toByteArray(Charsets.UTF_8))
 
-    private fun derUtcTime(date: Date): ByteArray {
-        val fmt = SimpleDateFormat("yyMMddHHmmss'Z'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
+    /**
+     * RFC 5280 §4.1.2.5: Dates through 2049 MUST be encoded as UTCTime (0x17);
+     * dates in 2050 or later MUST be encoded as GeneralizedTime (0x18).
+     */
+    private fun derTime(date: Date): ByteArray {
+        val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { time = date }
+        val year = utcCal.get(Calendar.YEAR)
+        return if (year >= 2050) {
+            val fmt = SimpleDateFormat("yyyyMMddHHmmss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            derTag(0x18, fmt.format(date).toByteArray(Charsets.US_ASCII))
+        } else {
+            val fmt = SimpleDateFormat("yyMMddHHmmss'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            derTag(0x17, fmt.format(date).toByteArray(Charsets.US_ASCII))
         }
-        return derTag(0x17, fmt.format(date).toByteArray(Charsets.US_ASCII))
     }
 
     private fun derOid(arcs: IntArray): ByteArray {

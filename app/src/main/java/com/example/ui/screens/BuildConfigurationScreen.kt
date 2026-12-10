@@ -312,7 +312,7 @@ fun BuildConfigurationScreen(
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "Build type",
+                                    text = "نوع البناء",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -370,12 +370,12 @@ fun BuildConfigurationScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Sign my app",
+                                            text = "توقيع التطبيق",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = "Required for installing release APKs",
+                                            text = "مطلوب لتثبيت حزم Release APK",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -423,7 +423,7 @@ fun BuildConfigurationScreen(
                                             )
                                         }
                                         Text(
-                                            text = "Change",
+                                            text = "تغيير",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -449,7 +449,7 @@ fun BuildConfigurationScreen(
                                     )
                                     Icon(
                                         imageVector = if (advancedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                        contentDescription = "Toggle advanced options",
+                                        contentDescription = "تبديل الخيارات المتقدمة",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -483,9 +483,14 @@ fun BuildConfigurationScreen(
                                         }
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(
-                                                text = "متغيرات البيئة",
+                                                text = "متغيرات البيئة غير السرية (KEY=VALUE)",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "لا تضع كلمات مرور أو مفاتيح API هنا؛ استخدم GitHub Secrets بصيغة ${"$"}{{ secrets.NAME }}.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             OutlinedTextField(
                                                 value = draft.envVars,
@@ -523,7 +528,7 @@ fun BuildConfigurationScreen(
         )
         AlertDialog(
             onDismissRequest = { showIconDialog = false },
-            title = { Text("Choose App Icon", style = MaterialTheme.typography.titleLarge) },
+            title = { Text("اختر أيقونة التطبيق", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     iconOptions.forEach { (key, label) ->
@@ -546,7 +551,7 @@ fun BuildConfigurationScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showIconDialog = false }) { Text("Close") }
+                TextButton(onClick = { showIconDialog = false }) { Text("إغلاق") }
             }
         )
     }

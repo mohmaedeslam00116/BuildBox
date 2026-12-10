@@ -33,12 +33,16 @@ data class OAuthTokenResponseDto(
     @Json(name = "access_token") val accessToken: String? = null,
     @Json(name = "token_type") val tokenType: String? = null,
     val scope: String? = null,
+    @Json(name = "expires_in") val expiresIn: Long? = null,
+    @Json(name = "refresh_token") val refreshToken: String? = null,
+    @Json(name = "refresh_token_expires_in") val refreshTokenExpiresIn: Long? = null,
     val error: String? = null,
     @Json(name = "error_description") val errorDescription: String? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class GitHubUserDto(
+    val id: Long = 0L,
     val login: String,
     val name: String? = null,
     @Json(name = "avatar_url") val avatarUrl: String? = null
@@ -294,16 +298,16 @@ interface GitHubOAuthService {
     @POST("login/device/code")
     suspend fun requestDeviceCode(
         @Field("client_id") clientId: String,
-        @Field("scope") scope: String = "repo workflow user read:org delete_repo"
+        @Field("scope") scope: String = "repo workflow user"
     ): Response<DeviceCodeResponseDto>
 
     @FormUrlEncoded
     @POST("login/oauth/access_token")
     suspend fun exchangeCodeForToken(
         @Field("client_id") clientId: String,
-        @Field("client_secret") clientSecret: String,
         @Field("code") code: String,
-        @Field("redirect_uri") redirectUri: String = "buildbox://oauth/callback"
+        @Field("redirect_uri") redirectUri: String = "buildbox://oauth/callback",
+        @Field("code_verifier") codeVerifier: String? = null
     ): Response<OAuthTokenResponseDto>
 
     @FormUrlEncoded
@@ -554,12 +558,15 @@ interface GitHubApiService {
         fun createHttpClient(): OkHttpClient {
             val logging = HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC
+                redactHeader("Authorization")
+                redactHeader("Cookie")
             }
             return OkHttpClient.Builder()
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
                         .header("Accept", "application/vnd.github+json")
                         .header("X-GitHub-Api-Version", "2022-11-28")
+                        .header("User-Agent", "BuildBox-Android")
                         .build()
                     chain.proceed(request)
                 }

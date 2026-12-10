@@ -205,7 +205,7 @@ fun BuildSuccessScreen(
                                 val secs = buildRun?.elapsedSeconds ?: 134
                                 val duration = "${secs / 60}m ${secs % 60}s"
                                 MetadataCell(
-                                    label = "Build time",
+                                    label = "مدة البناء",
                                     value = duration,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -234,7 +234,7 @@ fun BuildSuccessScreen(
                         )
                         if (!isWindowsBuild) {
                             PrimaryPillButton(
-                                text = "Install on This Phone",
+                                text = "تثبيت على هذا الهاتف",
                                 leadingIcon = Icons.Rounded.InstallMobile,
                                 onClick = { buildRun?.let(onInstallArtifact) },
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -308,7 +308,7 @@ fun BuildSuccessScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showQrDialog = false }) { Text("Done") }
+                TextButton(onClick = { showQrDialog = false }) { Text("تم") }
             }
         )
     }
