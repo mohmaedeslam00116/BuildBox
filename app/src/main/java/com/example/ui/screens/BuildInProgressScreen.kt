@@ -76,6 +76,8 @@ import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 import com.example.ui.theme.SemanticDanger
 import com.example.ui.theme.SemanticWarning
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.font.FontWeight
 
 private val buildStepLabels = listOf(
     "في الانتظار" to "4s",
