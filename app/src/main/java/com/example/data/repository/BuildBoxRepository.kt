@@ -1476,7 +1476,7 @@ class BuildBoxRepository(
                         }
                         null
                     } else {
-                        val mapped = GitHubErrorMapper.mapHttpFailure(initialResp.code, "تنزيل الحزمة", initialResp.headers())
+                        val mapped = GitHubErrorMapper.mapHttpFailure(initialResp.code, "تنزيل الحزمة", initialResp.headers)
                         throw IllegalStateException(mapped.userMessage)
                     }
                 }
@@ -1484,7 +1484,7 @@ class BuildBoxRepository(
                 if (streamResponse != null) {
                     streamResponse.use { resp ->
                         if (!resp.isSuccessful) {
-                            val mapped = GitHubErrorMapper.mapHttpFailure(resp.code, "تنزيل الحزمة", resp.headers())
+                            val mapped = GitHubErrorMapper.mapHttpFailure(resp.code, "تنزيل الحزمة", resp.headers)
                             throw IllegalStateException(mapped.userMessage)
                         }
                         val body = resp.body ?: throw IllegalStateException("ملف الحزمة المستلم فارغ.")

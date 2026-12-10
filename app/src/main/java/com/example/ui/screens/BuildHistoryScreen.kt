@@ -38,11 +38,8 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButtonButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -387,7 +384,7 @@ fun BuildHistoryScreen(
         AlertDialog(
             onDismissRequest = { pendingDeleteRun = null },
             title = { Text("حذف سجل البناء؟") },
-            text = { Text("سيتم حذف سجل "${deleteTarget.projectName}" من السجل المحلي على الهاتف فقط.") },
+            text = { Text("سيتم حذف سجل \"${deleteTarget.projectName}\" من السجل المحلي على الهاتف فقط.") },
             confirmButton = {
                 Button(
                     onClick = {
