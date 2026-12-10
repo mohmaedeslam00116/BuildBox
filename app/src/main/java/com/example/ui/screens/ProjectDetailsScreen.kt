@@ -114,7 +114,10 @@ import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxOrbitalLoader
 import com.example.ui.components.CodeEditorSkeletonLoader
 import com.example.ui.components.FileTreeSkeletonLoader
+import com.example.ui.components.BuildBoxTonalIcon
 import com.example.ui.components.BuildStatusBadge
+import com.example.ui.theme.SemanticDanger
+import com.example.ui.theme.SemanticWarning
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.CodeTypography
 import com.example.ui.theme.SemanticSuccess
@@ -454,18 +457,43 @@ fun ProjectDetailsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            if (displayedRun.status == BuildStatus.RUNNING) {
-                                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
+                                            when (displayedRun.status) {
+                                                BuildStatus.RUNNING -> CircularProgressIndicator(
+                                                    modifier = Modifier.size(24.dp),
+                                                    strokeWidth = 2.5.dp
+                                                )
+                                                BuildStatus.SUCCESS -> BuildBoxTonalIcon(
+                                                    icon = Icons.Rounded.CheckCircle,
+                                                    containerColor = extended.successBg,
+                                                    iconColor = extended.onSuccessBg,
+                                                    size = 40.dp,
+                                                    iconSize = 20.dp
+                                                )
+                                                BuildStatus.FAILED -> BuildBoxTonalIcon(
+                                                    icon = Icons.Rounded.Error,
+                                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                                    iconColor = MaterialTheme.colorScheme.onErrorContainer,
+                                                    size = 40.dp,
+                                                    iconSize = 20.dp
+                                                )
+                                                BuildStatus.CANCELLED -> BuildBoxTonalIcon(
+                                                    icon = Icons.Rounded.StopCircle,
+                                                    containerColor = extended.surfaceLow,
+                                                    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    size = 40.dp,
+                                                    iconSize = 20.dp
+                                                )
                                             }
-                                            Column {
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = when (displayedRun.status) {
                                                         BuildStatus.RUNNING -> "قيد التشغيل"
-                                                        BuildStatus.SUCCESS -> "نجح البناء ✅"
-                                                        BuildStatus.FAILED -> "فشل البناء ❌"
+                                                        BuildStatus.SUCCESS -> "نجح البناء"
+                                                        BuildStatus.FAILED -> "فشل البناء"
                                                         BuildStatus.CANCELLED -> "تم الإيقاف"
                                                     },
                                                     style = MaterialTheme.typography.titleMedium,
@@ -473,19 +501,27 @@ fun ProjectDetailsScreen(
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
                                                 Text(
-                                                    text = "المحاولة #${displayedRun.runNumber} · ${displayedRun.commitSha} · ${displayedRun.branch}",
+                                                    text = "#${displayedRun.runNumber} · ${displayedRun.commitSha} · ${displayedRun.branch}",
                                                     style = CodeTypography.CodeSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
                                         val mins = displayedRun.elapsedSeconds / 60
                                         val secs = displayedRun.elapsedSeconds % 60
-                                        Text(
-                                            text = String.format(java.util.Locale.US, "%02d:%02d", mins, secs),
-                                            style = CodeTypography.CodeSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = extended.surfaceLow
+                                        ) {
+                                            Text(
+                                                text = String.format(java.util.Locale.US, "%02d:%02d", mins, secs),
+                                                style = CodeTypography.CodeSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

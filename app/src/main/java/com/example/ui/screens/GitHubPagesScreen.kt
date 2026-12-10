@@ -229,41 +229,41 @@ fun GitHubPagesScreen(
                     )
                 }
 
-                // Target Mode Selector
+                // Unified Segmented Mode Selector
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = extended.surfaceLow,
+                        border = BorderStroke(1.dp, extended.outlineVariant)
                     ) {
-                        Surface(
-                            onClick = { createNewRepo = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (createNewRepo) MaterialTheme.colorScheme.primaryContainer else extended.surfaceLow,
-                            border = if (createNewRepo) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = "إنشاء موقع جديد",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (createNewRepo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 12.dp)
-                            )
-                        }
-                        Surface(
-                            onClick = { createNewRepo = false },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (!createNewRepo) MaterialTheme.colorScheme.primaryContainer else extended.surfaceLow,
-                            border = if (!createNewRepo) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
-                        ) {
-                            Text(
-                                text = "مستودع حالي",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (!createNewRepo) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 12.dp)
-                            )
+                            listOf(true to "إنشاء موقع جديد", false to "مستودع حالي").forEach { (isNew, label) ->
+                                val selected = createNewRepo == isNew
+                                Surface(
+                                    onClick = { createNewRepo = isNew },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) extended.surfaceLowest else androidx.compose.ui.graphics.Color.Transparent,
+                                    shadowElevation = if (selected && !extended.isDark) 1.dp else 0.dp
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 11.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

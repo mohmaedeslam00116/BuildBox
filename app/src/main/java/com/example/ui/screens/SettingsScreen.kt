@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +74,11 @@ import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxScreenHeader
+import com.example.ui.components.BuildBoxTonalIcon
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Storage
 import com.example.ui.components.LocalTourRegistry
 import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
@@ -179,13 +185,18 @@ fun SettingsScreen(
                     )
                 }
 
-                // GitHub Profile Card
+                // Sleek Tonal GitHub Profile Strip
                 item {
-                    BuildBoxCard {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = extended.surfaceLow,
+                        border = BorderStroke(1.dp, extended.outlineVariant.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -579,83 +590,125 @@ fun SettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .height(58.dp)
                                     .clickable(onClick = onOpenKeystoreManager)
-                                    .padding(horizontal = 16.dp)
+                                    .padding(horizontal = 14.dp)
                                     .testTag("settings_keystore_row")
                                     .tourTarget("settings_keystore_row"),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = strings.keystoreManager,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BuildBoxTonalIcon(icon = Icons.Rounded.Key, size = 34.dp, iconSize = 18.dp)
+                                    Text(
+                                        text = strings.keystoreManager,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.6f))
+                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
-                                    .padding(horizontal = 16.dp),
+                                    .height(58.dp)
+                                    .padding(horizontal = 14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = strings.storageAndCache,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BuildBoxTonalIcon(
+                                        icon = Icons.Rounded.Storage,
+                                        containerColor = extended.surfaceLow,
+                                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        size = 34.dp,
+                                        iconSize = 18.dp
+                                    )
+                                    Text(
+                                        text = strings.storageAndCache,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 Text(
                                     text = storageUsedLabel,
                                     style = CodeTypography.CodeSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.6f))
+                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .height(58.dp)
                                     .clickable(onClick = onOpenGuide)
                                     .tourTarget("settings_guide_row")
-                                    .padding(horizontal = 16.dp),
+                                    .padding(horizontal = 14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "دليل استخدام التطبيق",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BuildBoxTonalIcon(
+                                        icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        size = 34.dp,
+                                        iconSize = 18.dp
+                                    )
+                                    Text(
+                                        text = "دليل استخدام التطبيق",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.6f))
+                            HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 14.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .height(58.dp)
                                     .clickable(onClick = onOpenAboutStates)
-                                    .padding(horizontal = 16.dp)
+                                    .padding(horizontal = 14.dp)
                                     .testTag("settings_about_row"),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = strings.aboutAndHelp,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BuildBoxTonalIcon(
+                                        icon = Icons.Rounded.Info,
+                                        containerColor = extended.surfaceLow,
+                                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        size = 34.dp,
+                                        iconSize = 18.dp
+                                    )
+                                    Text(
+                                        text = strings.aboutAndHelp,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 Text(
                                     text = "v${com.example.BuildConfig.VERSION_NAME} (${com.example.BuildConfig.VERSION_CODE})",
                                     style = CodeTypography.CodeSmall,

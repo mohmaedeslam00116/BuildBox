@@ -53,6 +53,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxTonalIcon
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.theme.BrandTeal
 import com.example.ui.theme.BuildBoxTheme
@@ -166,20 +167,13 @@ fun WorkflowPreviewScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                                    BuildBoxTonalIcon(
+                                        icon = Icons.Rounded.AutoAwesome,
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        size = 40.dp,
+                                        iconSize = 20.dp
+                                    )
                                     Column {
                                         Text(
                                             text = "تم توليده تلقائياً",
@@ -210,7 +204,7 @@ fun WorkflowPreviewScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
                             color = extended.codeBg,
-                            border = BorderStroke(1.dp, Color(0xFF334155))
+                            border = BorderStroke(0.75.dp, extended.outlineVariant)
                         ) {
                             Column(
                                 modifier = Modifier.padding(16.dp),
@@ -224,11 +218,11 @@ fun WorkflowPreviewScreen(
                                     Text(
                                         text = if (isEditing) "YAML · وضع التعديل" else "YAML · للعرض فقط",
                                         style = CodeTypography.CodeSmall,
-                                        color = Color(0xFF94A3B8)
+                                        color = Color(0xFF9AA0A6)
                                     )
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xFF1E293B),
+                                        color = Color(0xFF1F2024),
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .clickable {
@@ -244,19 +238,19 @@ fun WorkflowPreviewScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.Edit,
                                                 contentDescription = null,
-                                                tint = Color(0xFFF1F5F9),
+                                                tint = Color(0xFFE8EAED),
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
                                                 text = if (isEditing) "تم" else "تعديل يدوي",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = Color(0xFFF1F5F9)
+                                                color = Color(0xFFE8EAED)
                                             )
                                         }
                                     }
                                 }
 
-                                HorizontalDivider(color = Color(0xFF1E293B))
+                                HorizontalDivider(color = Color(0xFF1F2024))
 
                                 androidx.compose.runtime.CompositionLocalProvider(
                                     LocalLayoutDirection provides LayoutDirection.Ltr

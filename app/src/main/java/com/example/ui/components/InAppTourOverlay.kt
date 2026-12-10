@@ -38,7 +38,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Search
@@ -248,7 +248,7 @@ val buildBoxTourSteps: List<TourStep> = listOf(
         id = "home_learn_more",
         targetKey = "home_learn_btn",
         tab = BottomTab.HOME,
-        icon = Icons.Rounded.MenuBook,
+        icon = Icons.AutoMirrored.Rounded.MenuBook,
         badge = "12 / 12 · الدليل الشامل",
         title = "للتفاصيل والتعلم أكثر اضغط هنا دائماً!",
         description = "هذا الزر الثابت في أعلى الرئيسية يفتح شاشة «مركز التعلم» التي تضم بطاقات تفاعلية تشرح GitHub، وGitHub Actions، والتوقيع، وأشهر الأخطاء وحلولها.",

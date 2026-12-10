@@ -259,11 +259,11 @@ fun BuildInProgressScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
-                                    modifier = Modifier.size(64.dp),
+                                    modifier = Modifier.size(104.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Canvas(modifier = Modifier.size(66.dp)) {
-                                        val stroke = Stroke(width = 6.5.dp.toPx(), cap = StrokeCap.Round)
+                                    Canvas(modifier = Modifier.size(104.dp)) {
+                                        val stroke = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
                                         drawArc(
                                             color = trackColor,
                                             startAngle = 0f,
@@ -279,11 +279,19 @@ fun BuildInProgressScreen(
                                             style = stroke
                                         )
                                     }
-                                    Text(
-                                        text = "$animatedPct%\nتقديري",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = "$animatedPct%",
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "تقديري",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     val stepName = buildStepLabels.getOrNull(run?.currentStepIndex ?: 3)?.first ?: "ترجمة الكود والبناء"
@@ -307,87 +315,108 @@ fun BuildInProgressScreen(
                         val currentStep = run?.currentStepIndex ?: 3
                         BuildBoxCard {
                             Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                modifier = Modifier.padding(16.dp)
                             ) {
                                 buildStepLabels.forEachIndexed { index, (title, durationHint) ->
                                     val isDone = index < currentStep
                                     val isActive = index == currentStep
+                                    val isLast = index == buildStepLabels.lastIndex
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                        verticalAlignment = Alignment.Top,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        when {
-                                            isDone -> {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(CircleShape)
-                                                        .background(extended.successBg),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = "Done",
-                                                        tint = extended.onSuccessBg,
-                                                        modifier = Modifier.size(15.dp)
-                                                    )
-                                                }
-                                            }
-                                            isActive -> {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(CircleShape)
-                                                        .background(MaterialTheme.colorScheme.primary),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Sync,
-                                                        contentDescription = "Running",
-                                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                                        modifier = Modifier
-                                                            .size(15.dp)
-                                                            .rotate(spinAngle)
-                                                    )
-                                                }
-                                            }
-                                            else -> {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(CircleShape)
-                                                        .background(extended.surfaceContainer),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            when {
+                                                isDone -> {
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(8.dp)
+                                                            .size(26.dp)
                                                             .clip(CircleShape)
-                                                            .background(MaterialTheme.colorScheme.outline)
-                                                    )
+                                                            .background(extended.successBg),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Check,
+                                                            contentDescription = "Done",
+                                                            tint = extended.onSuccessBg,
+                                                            modifier = Modifier.size(15.dp)
+                                                        )
+                                                    }
                                                 }
+                                                isActive -> {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(26.dp)
+                                                            .clip(CircleShape)
+                                                            .background(MaterialTheme.colorScheme.primary),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Sync,
+                                                            contentDescription = "Running",
+                                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                                            modifier = Modifier
+                                                                .size(15.dp)
+                                                                .rotate(spinAngle)
+                                                        )
+                                                    }
+                                                }
+                                                else -> {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(26.dp)
+                                                            .clip(CircleShape)
+                                                            .background(extended.surfaceContainer),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(8.dp)
+                                                                .clip(CircleShape)
+                                                                .background(MaterialTheme.colorScheme.outline)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (!isLast) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(2.dp)
+                                                        .height(22.dp)
+                                                        .background(
+                                                            if (isDone) extended.semanticSuccess.copy(alpha = 0.65f)
+                                                            else extended.outlineVariant
+                                                        )
+                                                )
                                             }
                                         }
 
-                                        Text(
-                                            text = title,
-                                            style = if (isActive) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                                            color = when {
-                                                isActive -> MaterialTheme.colorScheme.primary
-                                                isDone -> MaterialTheme.colorScheme.onSurface
-                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-
-                                        if (isDone || isActive) {
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(top = 3.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Text(
-                                                text = durationHint,
-                                                style = CodeTypography.CodeSmall,
-                                                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                text = title,
+                                                style = if (isActive) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                                color = when {
+                                                    isActive -> MaterialTheme.colorScheme.primary
+                                                    isDone -> MaterialTheme.colorScheme.onSurface
+                                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.weight(1f)
                                             )
+                                            if (isDone || isActive) {
+                                                Text(
+                                                    text = durationHint,
+                                                    style = CodeTypography.CodeSmall,
+                                                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -414,14 +443,14 @@ fun BuildInProgressScreen(
                                     Text(
                                         text = "سجلات البناء المباشرة",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFFF1F5F9)
+                                        color = Color(0xFFE8EAED)
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         LogFilter.entries.forEach { filter ->
                                             val selected = selectedLogFilter == filter
                                             Surface(
                                                 shape = CircleShape,
-                                                color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFF1E293B),
+                                                color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFF1F2024),
                                                 modifier = Modifier
                                                     .clip(CircleShape)
                                                     .clickable { selectedLogFilter = filter }
@@ -429,7 +458,7 @@ fun BuildInProgressScreen(
                                                 Text(
                                                     text = filter.label,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFF94A3B8),
+                                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFF9AA0A6),
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                                 )
                                             }

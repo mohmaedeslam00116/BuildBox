@@ -198,15 +198,15 @@ fun ConnectGitHubScreen(
                         .testTag("github_oauth_button"),
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color(0xFF0B1020)
+                        containerColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = MaterialTheme.colorScheme.surface
                     ),
                     contentPadding = PaddingValues(horizontal = 20.dp)
                 ) {
                     if (authState.isConnecting) {
                         BuildBoxOrbitalLoader(
                             size = 24.dp,
-                            primaryColor = Color(0xFF0B1020),
+                            primaryColor = MaterialTheme.colorScheme.surface,
                             secondaryColor = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -216,7 +216,7 @@ fun ConnectGitHubScreen(
                         )
                     } else {
                         GitHubMarkIcon(
-                            tint = Color(0xFF0B1020),
+                            tint = MaterialTheme.colorScheme.surface,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))

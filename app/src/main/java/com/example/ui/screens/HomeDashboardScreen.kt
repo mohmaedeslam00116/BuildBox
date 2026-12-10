@@ -97,6 +97,7 @@ import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxLogoMark
 import com.example.ui.components.BuildBoxScreenHeader
+import com.example.ui.components.BuildBoxTonalIcon
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.components.LocalTourRegistry
 import com.example.ui.components.tourTarget
@@ -309,54 +310,64 @@ fun HomeDashboardScreen(
                     )
                 }
 
-                // GitHub Account Card (like reference 1508.jpg)
+                // Sleek Inline Tonal Account Strip
                 item {
-                    BuildBoxCard {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = extended.surfaceLow,
+                        border = BorderStroke(1.dp, extended.outlineVariant.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .background(
-                                            brush = Brush.linearGradient(
-                                                listOf(extended.brandGradientStart, extended.brandTeal)
-                                            ),
-                                            shape = CircleShape
-                                        )
-                                        .padding(2.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
-                                ) {
-                                    SubcomposeAsyncImage(
-                                        model = userProfile?.avatarUrl,
-                                        contentDescription = "صورة الحساب",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                        error = {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Person,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                                )
+                                Box(modifier = Modifier.size(40.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer)
+                                    ) {
+                                        SubcomposeAsyncImage(
+                                            model = userProfile?.avatarUrl,
+                                            contentDescription = "صورة الحساب",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                            error = {
+                                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Person,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                                    )
+                                                }
                                             }
-                                        }
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(11.dp)
+                                            .align(Alignment.BottomEnd)
+                                            .clip(CircleShape)
+                                            .background(extended.surfaceLow)
+                                            .padding(2.dp)
+                                            .clip(CircleShape)
+                                            .background(extended.semanticSuccess)
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = userProfile?.name ?: "مستخدم GitHub",
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -371,18 +382,29 @@ fun HomeDashboardScreen(
                                     )
                                 }
                             }
-                            OutlinedButton(
+                            Surface(
                                 onClick = { confirmDisconnect = true },
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                shape = CircleShape,
+                                color = extended.surfaceLowest,
+                                border = BorderStroke(1.dp, extended.outlineVariant)
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("تسجيل خروج", style = MaterialTheme.typography.labelMedium)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "تسجيل خروج",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
@@ -526,42 +548,84 @@ fun HomeDashboardScreen(
                     }
                 }
 
-                // Source ZIP Card (like reference 1508.jpg)
+                // Hero Source ZIP Dropzone
                 item {
-                    BuildBoxCard {
+                    BuildBoxCard(selected = uploadState.zipInfo != null) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = "ملف السورس (ZIP)",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            OutlinedButton(
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    BuildBoxTonalIcon(
+                                        icon = Icons.Rounded.FolderZip,
+                                        size = 38.dp,
+                                        iconSize = 20.dp
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "ملف السورس (ZIP)",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (strings.isArabic) "اختر مشروع Android أو Flutter مضغوط" else "Pick a compressed Android or Flutter project",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            Surface(
                                 onClick = {
-                                    zipPickerLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                                    if (!uploadState.isUploading && !uploadState.isInspecting) {
+                                        zipPickerLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                                    }
                                 },
-                                enabled = !uploadState.isUploading && !uploadState.isInspecting,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp)
+                                    .height(64.dp)
                                     .tourTarget("home_zip_btn"),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
-                                ),
-                                border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                                border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
                             ) {
-                                if (uploadState.isInspecting) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("جاري فحص الملف...")
-                                } else {
-                                    Icon(Icons.Rounded.FolderZip, contentDescription = null, modifier = Modifier.size(20.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(if (uploadState.zipInfo == null) "اختيار ملف ZIP" else "تغيير ملف ZIP")
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (uploadState.isInspecting) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "جاري فحص الملف...",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudUpload,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = if (uploadState.zipInfo == null) "اختيار ملف ZIP" else "تغيير ملف ZIP",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
 
@@ -621,23 +685,44 @@ fun HomeDashboardScreen(
                                 shape = RoundedCornerShape(14.dp)
                             )
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(extended.surfaceLow)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                FilterChip(
-                                    selected = !isPrivate,
-                                    onClick = { isPrivate = false },
-                                    leadingIcon = { Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    label = { Text("عام") },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                FilterChip(
-                                    selected = isPrivate,
-                                    onClick = { isPrivate = true },
-                                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    label = { Text("خاص") },
-                                    modifier = Modifier.weight(1f)
-                                )
+                                listOf(false to ("عام" to Icons.Rounded.Public), true to ("خاص" to Icons.Rounded.Lock)).forEach { (priv, meta) ->
+                                    val (lbl, ico) = meta
+                                    val sel = isPrivate == priv
+                                    Surface(
+                                        onClick = { isPrivate = priv },
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (sel) extended.surfaceLowest else androidx.compose.ui.graphics.Color.Transparent,
+                                        shadowElevation = if (sel && !extended.isDark) 1.dp else 0.dp
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = ico,
+                                                contentDescription = null,
+                                                tint = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = lbl,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
                             }
                             Text(
                                 text = "نوع البناء",

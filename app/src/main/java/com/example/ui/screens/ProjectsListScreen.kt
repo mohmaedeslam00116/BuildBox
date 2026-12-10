@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.BorderStroke
+import com.example.ui.components.BuildBoxTonalIcon
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -85,6 +89,7 @@ fun ProjectsListScreen(
 ) {
     val extended = BuildBoxTheme.extended
     var pendingVisibilityRepo by remember { mutableStateOf<GitHubRepoItem?>(null) }
+    var visibilityFilter by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(Unit) {
         if (repoState.repos.isEmpty() && !repoState.isLoading) {
@@ -163,6 +168,35 @@ fun ProjectsListScreen(
                         .tourTarget("projects_search_bar")
                 )
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Quick Visibility Filter Pills
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val filters = listOf(null to "الكل", true to "خاص", false to "عام")
+                    filters.forEach { (filterVal, label) ->
+                        val selected = visibilityFilter == filterVal
+                        Surface(
+                            onClick = { visibilityFilter = filterVal },
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primary else extended.surfaceLowest,
+                            border = if (selected) null else BorderStroke(1.dp, extended.outlineVariant)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 val listUiState = when {
@@ -204,9 +238,11 @@ fun ProjectsListScreen(
 
                     else -> {
                         val filtered = repoState.repos.filter {
-                            repoState.searchQuery.isBlank() ||
+                            val matchesQuery = repoState.searchQuery.isBlank() ||
                                 it.name.contains(repoState.searchQuery, ignoreCase = true) ||
                                 it.fullName.contains(repoState.searchQuery, ignoreCase = true)
+                            val matchesVis = visibilityFilter == null || it.isPrivate == visibilityFilter
+                            matchesQuery && matchesVis
                         }
                         if (filtered.isEmpty()) {
                             Column(
@@ -254,89 +290,81 @@ fun ProjectsListScreen(
                         } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
                         ) {
-                            items(filtered, key = { it.fullName }) { repo ->
-                                BuildBoxCard(onClick = { onSelectRepo(repo) }) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
+                            item {
+                                BuildBoxCard {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        filtered.forEachIndexed { idx, repo ->
+                                            Row(
                                                 modifier = Modifier
-                                                    .size(44.dp)
-                                                    .clip(RoundedCornerShape(14.dp))
-                                                    .background(extended.surfaceLow),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (repo.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = repo.name,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = "الفرع: ${repo.defaultBranch} · ${repo.updatedLabel}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (repo.isPrivate) extended.surfaceLow else MaterialTheme.colorScheme.primaryContainer,
-                                                modifier = Modifier
-                                                    .clip(CircleShape)
-                                                    .clickable { pendingVisibilityRepo = repo }
+                                                    .fillMaxWidth()
+                                                    .clickable { onSelectRepo(repo) }
+                                                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    modifier = Modifier.weight(1f),
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Icon(
-                                                        imageVector = if (repo.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(13.dp),
-                                                        tint = if (repo.isPrivate) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer
+                                                    BuildBoxTonalIcon(
+                                                        icon = if (repo.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
+                                                        containerColor = if (repo.isPrivate) extended.surfaceLow else MaterialTheme.colorScheme.primaryContainer,
+                                                        iconColor = if (repo.isPrivate) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        size = 42.dp,
+                                                        iconSize = 20.dp
                                                     )
-                                                    Text(
-                                                        text = if (repo.isPrivate) "خاص" else "عام",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (repo.isPrivate) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = repo.name,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = "${repo.defaultBranch} · ${repo.updatedLabel}",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = if (repo.isPrivate) extended.surfaceLow else MaterialTheme.colorScheme.primaryContainer,
+                                                        modifier = Modifier
+                                                            .clip(CircleShape)
+                                                            .clickable { pendingVisibilityRepo = repo }
+                                                    ) {
+                                                        Text(
+                                                            text = if (repo.isPrivate) "خاص" else "عام",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (repo.isPrivate) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                        )
+                                                    }
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
                                             }
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            if (idx < filtered.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = extended.outlineVariant.copy(alpha = 0.5f),
+                                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

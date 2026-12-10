@@ -44,7 +44,7 @@ import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LaptopWindows
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -132,7 +132,7 @@ private val docFolders = listOf(
             "اجعل المستودع خاصاً أثناء التطوير إذا كان يحتوي على منطق عمل خاص أو إعدادات توقيع.",
             "استخدم خيار «رفع الكود فقط» عند تعديل ملفات التوثيق أو النصوص لتوفير دقائق Actions."
         ),
-        icon = Icons.Rounded.MenuBook,
+        icon = Icons.AutoMirrored.Rounded.MenuBook,
         accent = BrandIndigo
     ),
     DocFolder(

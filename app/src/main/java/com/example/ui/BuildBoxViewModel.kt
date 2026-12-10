@@ -191,7 +191,7 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
 
     val themeMode: StateFlow<ThemeMode> = preferences.themeMode
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.SYSTEM)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ThemeMode.DARK)
 
     val isArabicRtl: StateFlow<Boolean> = preferences.isArabicRtl
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)

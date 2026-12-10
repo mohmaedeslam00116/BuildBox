@@ -63,8 +63,8 @@ class PreferencesManager(private val context: Context) {
     }
 
     val themeMode: Flow<ThemeMode> = context.dataStore.data.map { prefs ->
-        runCatching { ThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name) }
-            .getOrDefault(ThemeMode.SYSTEM)
+        runCatching { ThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name) }
+            .getOrDefault(ThemeMode.DARK)
     }
 
     val isArabicRtl: Flow<Boolean> = context.dataStore.data.map {

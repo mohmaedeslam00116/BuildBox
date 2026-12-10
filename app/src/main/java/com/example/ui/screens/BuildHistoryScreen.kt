@@ -37,6 +37,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import com.example.ui.components.BuildBoxTonalIcon
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
@@ -276,60 +278,40 @@ fun BuildHistoryScreen(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (todayRuns.isNotEmpty()) {
-                            item {
-                                Text(
-                                    text = "اليوم",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                                )
-                            }
-                            items(todayRuns, key = { it.id }) { run ->
-                                HistoryRunCard(
-                                    run = run,
-                                    onOpen = { onOpenBuildRun(run) },
-                                    onRerun = { onRerunBuild(run) },
-                                    onDelete = { pendingDeleteRun = run }
-                                )
-                            }
-                        }
+                        val sections = listOf(
+                            "اليوم" to todayRuns,
+                            "أمس" to yesterdayRuns,
+                            "سابقاً" to earlierRuns
+                        ).filter { it.second.isNotEmpty() }
 
-                        if (yesterdayRuns.isNotEmpty()) {
-                            item {
+                        sections.forEach { (sectionLabel, sectionRuns) ->
+                            item(key = "header_$sectionLabel") {
                                 Text(
-                                    text = "أمس",
+                                    text = sectionLabel,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp, start = 4.dp)
                                 )
                             }
-                            items(yesterdayRuns, key = { it.id }) { run ->
-                                HistoryRunCard(
-                                    run = run,
-                                    onOpen = { onOpenBuildRun(run) },
-                                    onRerun = { onRerunBuild(run) },
-                                    onDelete = { pendingDeleteRun = run }
-                                )
-                            }
-                        }
-
-                        if (earlierRuns.isNotEmpty()) {
-                            item {
-                                Text(
-                                    text = "سابقاً",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                                )
-                            }
-                            items(earlierRuns, key = { it.id }) { run ->
-                                HistoryRunCard(
-                                    run = run,
-                                    onOpen = { onOpenBuildRun(run) },
-                                    onRerun = { onRerunBuild(run) },
-                                    onDelete = { pendingDeleteRun = run }
-                                )
+                            item(key = "group_$sectionLabel") {
+                                BuildBoxCard {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        sectionRuns.forEachIndexed { idx, run ->
+                                            HistoryRunRow(
+                                                run = run,
+                                                onOpen = { onOpenBuildRun(run) },
+                                                onRerun = { onRerunBuild(run) },
+                                                onDelete = { pendingDeleteRun = run }
+                                            )
+                                            if (idx < sectionRuns.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = extended.outlineVariant.copy(alpha = 0.5f),
+                                                    modifier = Modifier.padding(horizontal = 14.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -364,18 +346,18 @@ fun BuildHistoryScreen(
 }
 
 @Composable
-private fun HistoryRunCard(
+private fun HistoryRunRow(
     run: BuildRunEntity,
     onOpen: () -> Unit,
     onRerun: () -> Unit,
     onDelete: () -> Unit
 ) {
     val extended = BuildBoxTheme.extended
-    BuildBoxCard(onClick = onOpen) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -472,5 +454,4 @@ private fun HistoryRunCard(
                 }
             }
         }
-    }
 }

@@ -191,7 +191,10 @@ fun BuildSuccessScreen(
 
                             HorizontalDivider(color = extended.outlineVariant.copy(alpha = 0.6f))
 
-                            Row(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 MetadataCell(
                                     label = "حجم الملف",
                                     value = buildRun?.artifactSizeMb ?: "18.4 MB",
@@ -203,7 +206,10 @@ fun BuildSuccessScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            Row(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 val secs = buildRun?.elapsedSeconds ?: 134
                                 val duration = "${secs / 60}m ${secs % 60}s"
                                 MetadataCell(
@@ -318,17 +324,29 @@ fun BuildSuccessScreen(
 
 @Composable
 private fun MetadataCell(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = CodeTypography.CodeMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+    val extended = BuildBoxTheme.extended
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = extended.surfaceLow
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = CodeTypography.CodeMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

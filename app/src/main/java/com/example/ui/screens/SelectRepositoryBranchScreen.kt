@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.GitHubRepoItem
 import com.example.ui.RepoPickerUiState
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxSearchField
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.components.WizardStepHeader
 import com.example.ui.theme.BrandIndigo
@@ -139,35 +140,15 @@ fun SelectRepositoryBranchScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Search Bar
+                    // Unified Search Bar
                     item {
-                        OutlinedTextField(
+                        BuildBoxSearchField(
                             value = repoState.searchQuery,
                             onValueChange = onSearchChange,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("repo_search_input"),
-                            placeholder = {
-                                Text(
-                                    text = "ابحث في مستودعاتك على GitHub...",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = "بحث المستودعات",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(28.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                unfocusedContainerColor = extended.surfaceLowest,
-                                focusedContainerColor = extended.surfaceLowest,
-                                unfocusedBorderColor = extended.outlineVariant,
-                                focusedBorderColor = MaterialTheme.colorScheme.primary
-                            )
+                            placeholder = "ابحث في مستودعاتك على GitHub...",
+                            searchContentDescription = "بحث المستودعات",
+                            clearContentDescription = "مسح البحث",
+                            modifier = Modifier.testTag("repo_search_input")
                         )
                     }
 

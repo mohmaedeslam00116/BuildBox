@@ -162,7 +162,7 @@ object BuildBoxTheme {
 
 @Composable
 fun BuildBoxTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    themeMode: ThemeMode = ThemeMode.DARK,
     isArabicRtl: Boolean = false,
     content: @Composable () -> Unit
 ) {

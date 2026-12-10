@@ -725,13 +725,13 @@ fun BuildBoxCard(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            extended.outlineVariant.copy(alpha = if (extended.isDark) 0.9f else 0.75f)
+            extended.outlineVariant.copy(alpha = if (extended.isDark) 0.55f else 0.75f)
         },
         animationSpec = tween(220),
         label = "card_border_color"
     )
     val borderWidth by animateDpAsState(
-        targetValue = if (selected) 1.75.dp else 1.dp,
+        targetValue = if (selected) 1.5.dp else if (extended.isDark) 0.75.dp else 1.dp,
         animationSpec = tween(200),
         label = "card_border_width"
     )
@@ -742,7 +742,7 @@ fun BuildBoxCard(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "card_press_scale"
     )
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(24.dp)
 
     Surface(
         modifier = modifier
@@ -767,5 +767,30 @@ fun BuildBoxCard(
         shadowElevation = if (extended.isDark) 0.dp else if (selected) 4.dp else 1.5.dp
     ) {
         content()
+    }
+}
+
+@Composable
+fun BuildBoxTonalIcon(
+    icon: ImageVector,
+    contentDescription: String? = null,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    iconColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = iconColor,
+            modifier = Modifier.size(iconSize)
+        )
     }
 }
