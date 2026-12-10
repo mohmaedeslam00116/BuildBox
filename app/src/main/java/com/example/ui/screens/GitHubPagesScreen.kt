@@ -81,6 +81,7 @@ import com.example.ui.components.AnimatedEntrance
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxScreenHeader
 import com.example.ui.components.BuildBoxOrbitalLoader
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.components.LocalTourRegistry
@@ -206,39 +207,26 @@ fun GitHubPagesScreen(
             ) {
                 // Header
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Language,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(26.dp)
-                            )
+                    BuildBoxScreenHeader(
+                        title = "GitHub Pages",
+                        subtitle = "ارفع موقعك (ZIP أو HTML) لبنائه ونشره على رابط مجاني مباشر",
+                        leading = {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(15.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Language,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "GitHub Pages",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "ارفع موقعك (ZIP أو HTML) لبنائه ونشره على رابط مجاني مباشر",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    )
                 }
 
                 // Target Mode Selector

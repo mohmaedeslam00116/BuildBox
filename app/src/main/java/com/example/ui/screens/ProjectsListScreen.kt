@@ -67,6 +67,8 @@ import com.example.ui.RepoPickerUiState
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxScreenHeader
+import com.example.ui.components.BuildBoxSearchField
 import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
 
@@ -114,75 +116,51 @@ fun ProjectsListScreen(
                     .widthIn(max = 560.dp)
             ) {
                 // Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "مشاريعي",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (repoState.repos.isNotEmpty()) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
+                val refreshTransition = rememberInfiniteTransition(label = "refresh_spin")
+                val refreshAngle by refreshTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "refresh_angle"
+                )
+                BuildBoxScreenHeader(
+                    title = "مشاريعي",
+                    subtitle = if (strings.isArabic) "مستودعات GitHub المتصلة" else "Connected GitHub Repositories",
+                    countBadge = repoState.repos.size,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    actions = {
+                        Surface(
+                            shape = CircleShape,
+                            color = extended.surfaceLow
+                        ) {
+                            IconButton(
+                                onClick = onLoadRepositories,
+                                modifier = Modifier.size(44.dp)
                             ) {
-                                Text(
-                                    text = "${repoState.repos.size}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "تحديث المستودعات",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = if (repoState.isLoading) Modifier.rotate(refreshAngle) else Modifier
                                 )
                             }
                         }
                     }
-                    val refreshTransition = rememberInfiniteTransition(label = "refresh_spin")
-                    val refreshAngle by refreshTransition.animateFloat(
-                        initialValue = 0f,
-                        targetValue = 360f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(900, easing = LinearEasing),
-                            repeatMode = RepeatMode.Restart
-                        ),
-                        label = "refresh_angle"
-                    )
-                    IconButton(onClick = onLoadRepositories) {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "تحديث المستودعات",
-                            modifier = if (repoState.isLoading) Modifier.rotate(refreshAngle) else Modifier
-                        )
-                    }
-                }
+                )
 
-                // Search bar (like reference 1509.jpg)
-                OutlinedTextField(
+                // Modern Pill Search Bar
+                BuildBoxSearchField(
                     value = repoState.searchQuery,
                     onValueChange = onSearchChange,
+                    placeholder = "ابحث باسم المشروع...",
+                    searchContentDescription = "بحث",
+                    clearContentDescription = "مسح البحث",
                     modifier = Modifier
-                        .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .tourTarget("projects_search_bar"),
-                    placeholder = { Text("ابحث باسم المشروع...") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "بحث") },
-                    trailingIcon = {
-                        if (repoState.searchQuery.isNotBlank()) {
-                            IconButton(onClick = { onSearchChange("") }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "مسح البحث")
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+                        .tourTarget("projects_search_bar")
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))

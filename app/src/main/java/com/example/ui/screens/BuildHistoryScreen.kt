@@ -67,6 +67,8 @@ import com.example.ui.BuildBoxStrings
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxScreenHeader
+import com.example.ui.components.BuildBoxSearchField
 import com.example.ui.components.BuildStatusBadge
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.components.tourTarget
@@ -147,68 +149,25 @@ fun BuildHistoryScreen(
                     .widthIn(max = 560.dp)
             ) {
                 // Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.buildHistory,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (buildRuns.isNotEmpty()) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = "${buildRuns.size}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-                }
+                BuildBoxScreenHeader(
+                    title = strings.buildHistory,
+                    subtitle = if (strings.isArabic) "تتبع التشغيلات والمخرجات" else "Cloud Builds & Artifacts",
+                    countBadge = buildRuns.size,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)
+                )
 
                 // Search & Chips
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedTextField(
+                    BuildBoxSearchField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("history_search_input"),
-                        placeholder = {
-                            Text("ابحث باسم التطبيق أو الفرع...", style = MaterialTheme.typography.bodyMedium)
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = "بحث في السجل",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotBlank()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "مسح البحث")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(28.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = extended.surfaceLowest,
-                            focusedContainerColor = extended.surfaceLowest,
-                            unfocusedBorderColor = extended.outlineVariant
-                        )
+                        placeholder = "ابحث باسم التطبيق أو الفرع...",
+                        searchContentDescription = "بحث في السجل",
+                        clearContentDescription = "مسح البحث",
+                        modifier = Modifier.testTag("history_search_input")
                     )
 
                     Row(

@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -202,12 +203,14 @@ fun BuildInProgressScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "رجوع",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
+                        Surface(shape = CircleShape, color = extended.surfaceLow) {
+                            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "رجوع",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                         Column {
                             Text(
@@ -259,8 +262,8 @@ fun BuildInProgressScreen(
                                     modifier = Modifier.size(64.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Canvas(modifier = Modifier.size(64.dp)) {
-                                        val stroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                                    Canvas(modifier = Modifier.size(66.dp)) {
+                                        val stroke = Stroke(width = 6.5.dp.toPx(), cap = StrokeCap.Round)
                                         drawArc(
                                             color = trackColor,
                                             startAngle = 0f,
@@ -269,7 +272,9 @@ fun BuildInProgressScreen(
                                             style = stroke
                                         )
                                         drawArc(
-                                            color = arcColor,
+                                            brush = Brush.linearGradient(
+                                                listOf(extended.brandGradientStart, extended.brandTeal)
+                                            ),
                                             startAngle = -90f,
                                             sweepAngle = animatedSweep,
                                             useCenter = false,

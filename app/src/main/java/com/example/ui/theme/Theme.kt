@@ -23,6 +23,7 @@ enum class ThemeMode {
 
 @Immutable
 data class BuildBoxExtendedColors(
+    val isDark: Boolean,
     val successBg: Color,
     val onSuccessBg: Color,
     val warningBg: Color,
@@ -30,7 +31,10 @@ data class BuildBoxExtendedColors(
     val codeBg: Color,
     val codeText: Color,
     val brandIndigo: Color,
+    val brandViolet: Color,
     val brandTeal: Color,
+    val brandGradientStart: Color,
+    val brandGradientEnd: Color,
     val semanticSuccess: Color,
     val semanticWarning: Color,
     val semanticDanger: Color,
@@ -42,6 +46,7 @@ data class BuildBoxExtendedColors(
 )
 
 private val LightExtendedColors = BuildBoxExtendedColors(
+    isDark = false,
     successBg = LightSuccessBg,
     onSuccessBg = LightOnSuccessBg,
     warningBg = LightWarningBg,
@@ -49,7 +54,10 @@ private val LightExtendedColors = BuildBoxExtendedColors(
     codeBg = CodeBg,
     codeText = CodeText,
     brandIndigo = BrandIndigo,
+    brandViolet = BrandViolet,
     brandTeal = BrandTeal,
+    brandGradientStart = BrandIndigo,
+    brandGradientEnd = BrandViolet,
     semanticSuccess = SemanticSuccess,
     semanticWarning = SemanticWarning,
     semanticDanger = SemanticDanger,
@@ -61,14 +69,18 @@ private val LightExtendedColors = BuildBoxExtendedColors(
 )
 
 private val DarkExtendedColors = BuildBoxExtendedColors(
+    isDark = true,
     successBg = DarkSuccessBg,
     onSuccessBg = DarkOnSuccessBg,
     warningBg = DarkWarningBg,
     onWarningBg = DarkOnWarningBg,
     codeBg = CodeBg,
     codeText = CodeText,
-    brandIndigo = BrandIndigo,
-    brandTeal = BrandTeal,
+    brandIndigo = DarkPrimary,
+    brandViolet = BrandViolet,
+    brandTeal = DarkSecondary,
+    brandGradientStart = BrandIndigo,
+    brandGradientEnd = BrandSky,
     semanticSuccess = SemanticSuccess,
     semanticWarning = SemanticWarning,
     semanticDanger = SemanticDanger,
@@ -139,7 +151,7 @@ val BuildBoxShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
     medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 

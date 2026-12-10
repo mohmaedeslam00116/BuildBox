@@ -48,7 +48,7 @@ import androidx.compose.material.icons.rounded.LaptopWindows
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
@@ -76,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.runtime.CompositionLocalProvider
@@ -94,6 +95,8 @@ import com.example.ui.NewProjectUploadUiState
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxLogoMark
+import com.example.ui.components.BuildBoxScreenHeader
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.components.LocalTourRegistry
 import com.example.ui.components.tourTarget
@@ -252,23 +255,15 @@ fun HomeDashboardScreen(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Clean Header
+                // Brand Hero Header
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "BuildBox",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                    BuildBoxScreenHeader(
+                        title = "BuildBox",
+                        subtitle = if (strings.isArabic) "البناء السحابي السريع" else "Mobile Cloud Builder",
+                        leading = {
+                            BuildBoxLogoMark(size = 40.dp, iconSize = 23.dp)
+                        },
+                        actions = {
                             Surface(
                                 onClick = onOpenLearningCenter,
                                 modifier = Modifier.tourTarget("home_learn_btn"),
@@ -276,12 +271,12 @@ fun HomeDashboardScreen(
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.MenuBook,
+                                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                                         contentDescription = "الدليل والتعلم",
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(16.dp)
@@ -294,15 +289,24 @@ fun HomeDashboardScreen(
                                     )
                                 }
                             }
-                            IconButton(onClick = onOpenSettings) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = strings.settings,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = extended.surfaceLow
+                            ) {
+                                IconButton(
+                                    onClick = onOpenSettings,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Settings,
+                                        contentDescription = strings.settings,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
-                    }
+                    )
                 }
 
                 // GitHub Account Card (like reference 1508.jpg)
@@ -322,7 +326,14 @@ fun HomeDashboardScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(48.dp)
+                                        .background(
+                                            brush = Brush.linearGradient(
+                                                listOf(extended.brandGradientStart, extended.brandTeal)
+                                            ),
+                                            shape = CircleShape
+                                        )
+                                        .padding(2.dp)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primaryContainer)
                                 ) {
@@ -433,12 +444,20 @@ fun HomeDashboardScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
                                     Column {
                                         Text(
                                             text = "برومبت الذكاء الاصطناعي",
@@ -527,10 +546,13 @@ fun HomeDashboardScreen(
                                 enabled = !uploadState.isUploading && !uploadState.isInspecting,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .height(56.dp)
                                     .tourTarget("home_zip_btn"),
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                                shape = RoundedCornerShape(18.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+                                ),
+                                border = BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
                             ) {
                                 if (uploadState.isInspecting) {
                                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)

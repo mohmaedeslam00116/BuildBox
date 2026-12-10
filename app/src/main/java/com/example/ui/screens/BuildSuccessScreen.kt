@@ -94,12 +94,14 @@ fun BuildSuccessScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "إغلاق",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
+                Surface(shape = CircleShape, color = extended.surfaceLow) {
+                    IconButton(onClick = onClose, modifier = Modifier.size(44.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "إغلاق",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
                 Surface(
                     shape = CircleShape,

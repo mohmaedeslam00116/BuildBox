@@ -72,6 +72,7 @@ import com.example.ui.SelfUpdateUiState
 import com.example.ui.components.BottomTab
 import com.example.ui.components.BuildBoxBottomBar
 import com.example.ui.components.BuildBoxCard
+import com.example.ui.components.BuildBoxScreenHeader
 import com.example.ui.components.LocalTourRegistry
 import com.example.ui.components.tourTarget
 import com.example.ui.theme.BuildBoxTheme
@@ -172,10 +173,9 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 item {
-                    Text(
-                        text = strings.settingsTitle,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                    BuildBoxScreenHeader(
+                        title = strings.settingsTitle,
+                        subtitle = if (strings.isArabic) "المظهر، التنبيهات، ومفاتيح التوقيع" else "Appearance, Notifications & Signing"
                     )
                 }
 
