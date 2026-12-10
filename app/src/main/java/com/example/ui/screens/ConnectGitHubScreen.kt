@@ -135,20 +135,7 @@ fun ConnectGitHubScreen(
             .imePadding(),
         contentAlignment = Alignment.Center
     ) {
-        // Subtle top ambient glow
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            primaryGlow.copy(alpha = glowAlpha),
-                            Color.Transparent
-                        ),
-                        radius = 850f
-                    )
-                )
-        )
+
 
         Column(
             modifier = Modifier

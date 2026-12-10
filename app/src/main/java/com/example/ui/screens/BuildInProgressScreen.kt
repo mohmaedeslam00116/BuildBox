@@ -272,9 +272,7 @@ fun BuildInProgressScreen(
                                             style = stroke
                                         )
                                         drawArc(
-                                            brush = Brush.linearGradient(
-                                                listOf(extended.brandGradientStart, extended.brandTeal)
-                                            ),
+                                            color = arcColor,
                                             startAngle = -90f,
                                             sweepAngle = animatedSweep,
                                             useCenter = false,

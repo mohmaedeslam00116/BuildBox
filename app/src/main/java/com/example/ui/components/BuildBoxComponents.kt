@@ -118,24 +118,16 @@ fun BuildBoxLogoMark(
     iconSize: Dp = 56.dp,
     containerColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    val extended = BuildBoxTheme.extended
     val shape = RoundedCornerShape(size * 0.24f)
     Surface(
-        modifier = Modifier.size(size),
+        modifier = Modifier
+            .size(size)
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), shape),
         shape = shape,
-        color = Color.Transparent,
-        shadowElevation = 6.dp
+        color = containerColor,
+        shadowElevation = 3.dp
     ) {
         Box(
-            modifier = Modifier
-                .background(
-                    brush = if (containerColor == MaterialTheme.colorScheme.primary) {
-                        Brush.linearGradient(listOf(extended.brandGradientStart, extended.brandGradientEnd))
-                    } else {
-                        Brush.linearGradient(listOf(containerColor, containerColor))
-                    },
-                    shape = shape
-                ),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.size(iconSize)) {
@@ -688,35 +680,24 @@ fun PrimaryPillButton(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "pill_btn_scale"
     )
-    val useBrandGradient = enabled && containerColor == MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(28.dp)
     Button(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
         modifier = modifier
-            .height(54.dp)
-            .scale(scale)
-            .then(
-                if (useBrandGradient) {
-                    Modifier.background(
-                        brush = Brush.horizontalGradient(
-                            listOf(extended.brandGradientStart, extended.brandGradientEnd)
-                        ),
-                        shape = shape
-                    )
-                } else Modifier
-            ),
+            .height(52.dp)
+            .scale(scale),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (useBrandGradient) Color.Transparent else containerColor,
+            containerColor = containerColor,
             contentColor = contentColor,
             disabledContainerColor = extended.surfaceContainer,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
         elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = if (useBrandGradient) 4.dp else 0.dp,
-            pressedElevation = 1.dp
+            defaultElevation = if (enabled) 2.dp else 0.dp,
+            pressedElevation = 0.dp
         ),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
     ) {

@@ -270,12 +270,14 @@ fun CreateNewProjectScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "رجوع",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
+                        Surface(shape = CircleShape, color = extended.surfaceLow) {
+                            IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "رجوع",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

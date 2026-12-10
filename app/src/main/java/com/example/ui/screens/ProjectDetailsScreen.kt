@@ -258,8 +258,10 @@ fun ProjectDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                IconButton(onClick = onBack) {
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع")
+                                Surface(shape = CircleShape, color = extended.surfaceLow) {
+                                    IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "رجوع")
+                                    }
                                 }
                                 Text(
                                     text = selectedProject.name,
@@ -298,11 +300,16 @@ fun ProjectDetailsScreen(
                                         )
                                     }
                                 }
-                                IconButton(onClick = {
-                                    onSyncRuns(selectedProject)
-                                    onLoadFiles(selectedProject)
-                                }) {
-                                    Icon(Icons.Rounded.Refresh, contentDescription = "تحديث")
+                                Surface(shape = CircleShape, color = extended.surfaceLow) {
+                                    IconButton(
+                                        onClick = {
+                                            onSyncRuns(selectedProject)
+                                            onLoadFiles(selectedProject)
+                                        },
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Refresh, contentDescription = "تحديث")
+                                    }
                                 }
                             }
                         }
@@ -329,7 +336,8 @@ fun ProjectDetailsScreen(
                                             .clip(RoundedCornerShape(12.dp))
                                             .clickable { activeTab = tab },
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                                        color = if (selected) extended.surfaceLowest else Color.Transparent,
+                                        shadowElevation = if (selected && !extended.isDark) 1.dp else 0.dp
                                     ) {
                                         Box(
                                             modifier = Modifier.padding(vertical = 10.dp),
@@ -338,8 +346,8 @@ fun ProjectDetailsScreen(
                                             Text(
                                                 text = tab.label,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
