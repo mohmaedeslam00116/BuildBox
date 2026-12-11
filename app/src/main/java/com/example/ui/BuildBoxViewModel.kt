@@ -145,6 +145,17 @@ data class WhatsNewUiState(
     val isLoading: Boolean = false
 )
 
+data class ExploreGitHubUiState(
+    val query: String = "",
+    val selectedFilter: String = "TRENDING",
+    val sortBy: String = "stars",
+    val isLoading: Boolean = false,
+    val downloadingRepoFullName: String? = null,
+    val repos: List<GitHubRepoItem> = emptyList(),
+    val infoMessage: String? = null,
+    val error: String? = null
+)
+
 data class SelfUpdateUiState(
     val repoFullName: String = "mohmaedeslam00116/Buildbox",
     val isChecking: Boolean = false,
@@ -283,6 +294,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
 
     private val _actionError = MutableStateFlow<String?>(null)
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
+
+    private val _exploreGitHubState = MutableStateFlow(ExploreGitHubUiState())
+    val exploreGitHubState: StateFlow<ExploreGitHubUiState> = _exploreGitHubState.asStateFlow()
 
     private val _isRefreshingLogs = MutableStateFlow(false)
     val isRefreshingLogs: StateFlow<Boolean> = _isRefreshingLogs.asStateFlow()
@@ -747,6 +761,78 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                 }
             )
         }
+    }
+
+    fun loadExploreGitHub(
+        query: String = _exploreGitHubState.value.query,
+        filterKey: String = _exploreGitHubState.value.selectedFilter,
+        sortBy: String = _exploreGitHubState.value.sortBy
+    ) {
+        viewModelScope.launch {
+            _exploreGitHubState.update {
+                it.copy(
+                    query = query,
+                    selectedFilter = filterKey,
+                    sortBy = sortBy,
+                    isLoading = true,
+                    error = null
+                )
+            }
+            val result = repository.exploreGitHubRepositories(
+                query = query,
+                filterKey = filterKey,
+                sortBy = sortBy
+            )
+            result.fold(
+                onSuccess = { list ->
+                    _exploreGitHubState.update { it.copy(isLoading = false, repos = list) }
+                },
+                onFailure = { err ->
+                    _exploreGitHubState.update {
+                        it.copy(isLoading = false, error = err.message ?: "تعذّر جلب مستودعات GitHub.")
+                    }
+                }
+            )
+        }
+    }
+
+    fun updateExploreQuery(query: String) {
+        _exploreGitHubState.update { it.copy(query = query) }
+    }
+
+    fun downloadExploreRepoZip(repo: GitHubRepoItem) {
+        if (_exploreGitHubState.value.downloadingRepoFullName != null) return
+        viewModelScope.launch {
+            _exploreGitHubState.update {
+                it.copy(downloadingRepoFullName = repo.fullName, error = null, infoMessage = null)
+            }
+            val res = repository.downloadRepoZipToDownloads(
+                repoFullName = repo.fullName,
+                branch = repo.defaultBranch
+            )
+            res.fold(
+                onSuccess = { savedPath ->
+                    _exploreGitHubState.update {
+                        it.copy(
+                            downloadingRepoFullName = null,
+                            infoMessage = "تم تنزيل ${repo.name} بنجاح إلى: $savedPath"
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _exploreGitHubState.update {
+                        it.copy(
+                            downloadingRepoFullName = null,
+                            error = err.message ?: "تعذّر تنزيل أرشيف المشروع."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun clearExploreMessages() {
+        _exploreGitHubState.update { it.copy(infoMessage = null, error = null) }
     }
 
     fun refreshFailedRunLogs(buildRun: BuildRunEntity) {

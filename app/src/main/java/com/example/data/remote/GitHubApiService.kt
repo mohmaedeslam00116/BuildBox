@@ -68,7 +68,16 @@ data class GitHubRepoDto(
     val private: Boolean,
     val language: String? = null,
     @Json(name = "updated_at") val updatedAt: String? = null,
-    @Json(name = "default_branch") val defaultBranch: String = "main"
+    @Json(name = "default_branch") val defaultBranch: String = "main",
+    val description: String? = null,
+    @Json(name = "stargazers_count") val stargazersCount: Int = 0,
+    @Json(name = "html_url") val htmlUrl: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class GitHubRepoSearchResponseDto(
+    @Json(name = "total_count") val totalCount: Int = 0,
+    val items: List<GitHubRepoDto> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)
@@ -367,6 +376,16 @@ interface GitHubApiService {
         @Header("Authorization") authHeader: String,
         @Body body: CreateRepoRequestDto
     ): Response<GitHubRepoDto>
+
+    @GET("search/repositories")
+    suspend fun searchRepositories(
+        @Header("Authorization") authHeader: String?,
+        @Query("q") query: String,
+        @Query("sort") sort: String = "stars",
+        @Query("order") order: String = "desc",
+        @Query("per_page") perPage: Int = 25,
+        @Query("page") page: Int = 1
+    ): Response<GitHubRepoSearchResponseDto>
 
     @GET("user/repos")
     suspend fun getUserRepos(

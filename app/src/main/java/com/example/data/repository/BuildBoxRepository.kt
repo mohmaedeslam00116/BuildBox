@@ -2134,6 +2134,168 @@ class BuildBoxRepository(
         }.getOrNull()
     }
 
+    suspend fun exploreGitHubRepositories(
+        query: String,
+        filterKey: String,
+        sortBy: String
+    ): Result<List<GitHubRepoItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+            val authHeader = token?.let { "Bearer $it" }
+
+            if (filterKey == "MY_REPOS") {
+                if (authHeader == null) {
+                    error("سجّل دخولك إلى GitHub لعرض مستودعاتك الخاصة.")
+                }
+                val resp = gitHubApi.getUserRepos(authHeader = authHeader, perPage = 60)
+                if (!resp.isSuccessful) {
+                    error(GitHubErrorMapper.mapHttpFailure(resp.code(), "جلب مستودعاتك", resp.headers()).arabicMessage)
+                }
+                val q = query.trim()
+                val items = resp.body().orEmpty()
+                    .filter { dto ->
+                        q.isBlank() ||
+                            dto.fullName.contains(q, ignoreCase = true) ||
+                            dto.description.orEmpty().contains(q, ignoreCase = true)
+                    }
+                    .let { list ->
+                        if (sortBy == "stars") list.sortedByDescending { it.stargazersCount }
+                        else list.sortedByDescending { it.updatedAt.orEmpty() }
+                    }
+                    .map { dto ->
+                        GitHubRepoItem(
+                            fullName = dto.fullName,
+                            name = dto.name,
+                            isPrivate = dto.private,
+                            language = dto.language ?: "Code",
+                            updatedLabel = formatIsoRelative(dto.updatedAt),
+                            defaultBranch = dto.defaultBranch,
+                            branches = listOf(dto.defaultBranch),
+                            description = dto.description.orEmpty(),
+                            starsCount = dto.stargazersCount,
+                            htmlUrl = dto.htmlUrl.ifBlank { "https://github.com/${dto.fullName}" }
+                        )
+                    }
+                return@runCatching items
+            }
+
+            val trimmed = query.trim()
+            val qualifier = when (filterKey) {
+                "ANDROID" -> "topic:android"
+                "FLUTTER" -> "topic:flutter"
+                "KOTLIN" -> "language:kotlin"
+                else -> "stars:>200"
+            }
+            val finalQuery = when {
+                trimmed.isNotBlank() && filterKey != "TRENDING" && filterKey != "ALL" -> "$trimmed $qualifier"
+                trimmed.isNotBlank() -> trimmed
+                filterKey == "TRENDING" -> "stars:>500"
+                else -> qualifier
+            }
+
+            val resp = gitHubApi.searchRepositories(
+                authHeader = authHeader,
+                query = finalQuery,
+                sort = if (sortBy == "updated") "updated" else "stars",
+                order = "desc",
+                perPage = 30
+            )
+            if (!resp.isSuccessful) {
+                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "البحث في GitHub", resp.headers()).arabicMessage)
+            }
+            resp.body()?.items.orEmpty().map { dto ->
+                GitHubRepoItem(
+                    fullName = dto.fullName,
+                    name = dto.name,
+                    isPrivate = dto.private,
+                    language = dto.language ?: "Code",
+                    updatedLabel = formatIsoRelative(dto.updatedAt),
+                    defaultBranch = dto.defaultBranch,
+                    branches = listOf(dto.defaultBranch),
+                    description = dto.description.orEmpty(),
+                    starsCount = dto.stargazersCount,
+                    htmlUrl = dto.htmlUrl.ifBlank { "https://github.com/${dto.fullName}" }
+                )
+            }
+        }
+    }
+
+    suspend fun downloadRepoZipToDownloads(
+        repoFullName: String,
+        branch: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+            val parts = repoFullName.split("/")
+            if (parts.size != 2) error("اسم المستودع غير صالح.")
+            val safeBranch = branch.ifBlank { "main" }
+            val safeName = parts[1].replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val fileName = "${safeName}-${safeBranch.replace("/", "_")}.zip"
+
+            val reqBuilder = Request.Builder()
+                .url("https://api.github.com/repos/${parts[0]}/${parts[1]}/zipball/$safeBranch")
+                .header("Accept", "application/vnd.github+json")
+            if (token != null) {
+                reqBuilder.header("Authorization", "Bearer $token")
+            }
+
+            // Follow redirect without leaking Authorization header to CDN
+            val initialResp = noRedirectClient.newCall(reqBuilder.build()).execute()
+            val streamResp = initialResp.use { resp ->
+                if (resp.code in 300..399) {
+                    val loc = resp.header("Location") ?: error("رابط التنزيل غير متاح.")
+                    val cdnReq = Request.Builder().url(loc).build()
+                    downloadClient.newCall(cdnReq).execute()
+                } else if (resp.isSuccessful) {
+                    val tempBytes = resp.body?.bytes() ?: error("ملف التنزيل فارغ.")
+                    return@runCatching saveZipBytesToDownloads(fileName, tempBytes)
+                } else {
+                    error(GitHubErrorMapper.mapHttpFailure(resp.code, "تنزيل المشروع", resp.headers()).arabicMessage)
+                }
+            }
+
+            streamResp.use { resp ->
+                if (!resp.isSuccessful) {
+                    error("تعذّر تنزيل أرشيف المشروع (${resp.code}).")
+                }
+                val body = resp.body ?: error("ملف التنزيل فارغ.")
+                saveZipStreamToDownloads(fileName, body.byteStream())
+            }
+        }
+    }
+
+    private fun saveZipBytesToDownloads(fileName: String, bytes: ByteArray): String {
+        return saveZipStreamToDownloads(fileName, bytes.inputStream())
+    }
+
+    private fun saveZipStreamToDownloads(fileName: String, input: java.io.InputStream): String {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/zip")
+                put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/BuildBox")
+            }
+            val uri = context.contentResolver.insert(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                values
+            ) ?: error("تعذّر إنشاء الملف في مجلد التنزيلات.")
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                input.use { it.copyTo(out, bufferSize = 32 * 1024) }
+            } ?: error("تعذّر الكتابة في مجلد التنزيلات.")
+            return "Downloads/BuildBox/$fileName"
+        } else {
+            val dir = java.io.File(
+                context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS),
+                "BuildBox"
+            ).apply { mkdirs() }
+            val outFile = java.io.File(dir, fileName)
+            outFile.outputStream().use { out ->
+                input.use { it.copyTo(out, bufferSize = 32 * 1024) }
+            }
+            return outFile.absolutePath
+        }
+    }
+
     suspend fun getBuildRunById(id: String): BuildRunEntity? = withContext(Dispatchers.IO) {
         buildRunDao.getById(id)
     }

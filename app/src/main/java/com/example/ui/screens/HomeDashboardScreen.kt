@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.LaptopWindows
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -181,6 +182,7 @@ fun HomeDashboardScreen(
     onInstallSelfUpdate: () -> Unit = {},
     onNavigateTab: (BottomTab) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenDrawer: () -> Unit = {},
     onOpenLearningCenter: () -> Unit = {},
     onDisconnect: () -> Unit,
     onPickZipUri: (Uri) -> Unit,
@@ -262,7 +264,25 @@ fun HomeDashboardScreen(
                         title = "BuildBox",
                         subtitle = if (strings.isArabic) "البناء السحابي السريع" else "Mobile Cloud Builder",
                         leading = {
-                            BuildBoxLogoMark(size = 40.dp, iconSize = 23.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(shape = CircleShape, color = extended.surfaceLow) {
+                                    IconButton(
+                                        onClick = onOpenDrawer,
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Menu,
+                                            contentDescription = "القائمة الجانبية",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                                BuildBoxLogoMark(size = 38.dp, iconSize = 21.dp)
+                            }
                         },
                         actions = {
                             Surface(

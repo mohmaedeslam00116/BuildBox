@@ -60,7 +60,38 @@ import com.example.ui.screens.BuildInProgressScreen
 import com.example.ui.screens.BuildSuccessScreen
 import com.example.ui.screens.ConnectGitHubScreen
 import com.example.ui.screens.CreateNewProjectScreen
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.ui.screens.EmptyErrorStatesScreen
+import com.example.ui.screens.ExploreGitHubScreen
+import kotlinx.coroutines.launch
 import com.example.ui.screens.GitHubPagesScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.LearningCenterScreen
@@ -83,6 +114,7 @@ object BuildBoxRoutes {
     const val LEARNING_CENTER = "learning_center"
     const val CONNECT_GITHUB = "connect_github"
     const val HOME = "home"
+    const val EXPLORE_GITHUB = "explore_github"
     const val PROJECTS = "projects"
     const val PAGES = "pages"
     const val PROJECT_DETAILS = "project_details"
@@ -162,6 +194,7 @@ fun BuildBoxApp(
     val wizardDraft by viewModel.wizardDraft.collectAsStateWithLifecycle()
     val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
     val activeBuildRun by viewModel.activeBuildRun.collectAsStateWithLifecycle()
+    val exploreGitHubState by viewModel.exploreGitHubState.collectAsStateWithLifecycle()
     val isRefreshingLogs by viewModel.isRefreshingLogs.collectAsStateWithLifecycle()
     val apkInstallState by viewModel.apkInstallState.collectAsStateWithLifecycle()
     val pagesState by viewModel.pagesState.collectAsStateWithLifecycle()
@@ -250,6 +283,54 @@ fun BuildBoxApp(
             navController.navigate(route)
         }
 
+        val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+        val drawerScope = rememberCoroutineScope()
+        val currentBackStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = currentBackStackEntry?.destination?.route
+        val drawerEnabled = currentRoute !in setOf(
+            BuildBoxRoutes.SPLASH,
+            BuildBoxRoutes.ONBOARDING,
+            BuildBoxRoutes.APP_GUIDE,
+            BuildBoxRoutes.CONNECT_GITHUB
+        )
+
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = drawerEnabled,
+            drawerContent = {
+                BuildBoxSidebarDrawer(
+                    currentRoute = currentRoute,
+                    userLogin = userProfile?.login,
+                    projects = projects,
+                    onNavigateRoute = { route ->
+                        drawerScope.launch { drawerState.close() }
+                        when (route) {
+                            BuildBoxRoutes.HOME -> navigateBottomTab(BottomTab.HOME)
+                            BuildBoxRoutes.PROJECTS -> navigateBottomTab(BottomTab.PROJECTS)
+                            BuildBoxRoutes.BUILDS -> navigateBottomTab(BottomTab.BUILDS)
+                            BuildBoxRoutes.PAGES -> navigateBottomTab(BottomTab.PAGES)
+                            BuildBoxRoutes.SETTINGS -> navigateBottomTab(BottomTab.SETTINGS)
+                            else -> {
+                                if (currentRoute != route) {
+                                    navController.navigate(route) {
+                                        popUpTo(BuildBoxRoutes.HOME) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onOpenProject = { projectId ->
+                        drawerScope.launch { drawerState.close() }
+                        viewModel.selectProject(projectId)
+                        navController.navigate(BuildBoxRoutes.PROJECT_DETAILS) {
+                            launchSingleTop = true
+                        }
+                    }
+                )
+            }
+        ) {
         CompositionLocalProvider(LocalTourRegistry provides tourRegistry) {
             Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
@@ -375,6 +456,7 @@ fun BuildBoxApp(
                     strings = strings,
                     selfUpdateInfo = selfUpdateState.updateInfo,
                     onInstallSelfUpdate = { viewModel.installSelfUpdateFromRelease() },
+                    onOpenDrawer = { drawerScope.launch { drawerState.open() } },
                     onNavigateTab = ::navigateBottomTab,
                     onOpenSettings = { navigateBottomTab(BottomTab.SETTINGS) },
                     onOpenLearningCenter = { navController.navigate(BuildBoxRoutes.LEARNING_CENTER) },
@@ -599,6 +681,38 @@ fun BuildBoxApp(
                 )
             }
 
+            composable(BuildBoxRoutes.EXPLORE_GITHUB) {
+                ExploreGitHubScreen(
+                    state = exploreGitHubState,
+                    onOpenDrawer = { drawerScope.launch { drawerState.open() } },
+                    onBack = { navController.popBackStack() },
+                    onQueryChange = viewModel::updateExploreQuery,
+                    onSearch = {
+                        viewModel.loadExploreGitHub(
+                            query = exploreGitHubState.query,
+                            filterKey = exploreGitHubState.selectedFilter,
+                            sortBy = exploreGitHubState.sortBy
+                        )
+                    },
+                    onSelectFilter = { filterKey ->
+                        viewModel.loadExploreGitHub(
+                            query = exploreGitHubState.query,
+                            filterKey = filterKey,
+                            sortBy = exploreGitHubState.sortBy
+                        )
+                    },
+                    onSelectSort = { sortBy ->
+                        viewModel.loadExploreGitHub(
+                            query = exploreGitHubState.query,
+                            filterKey = exploreGitHubState.selectedFilter,
+                            sortBy = sortBy
+                        )
+                    },
+                    onDownloadRepoZip = viewModel::downloadExploreRepoZip,
+                    onDismissMessage = viewModel::clearExploreMessages
+                )
+            }
+
             composable(BuildBoxRoutes.PROJECTS) {
                 ProjectsListScreen(
                     repoState = repoPickerState,
@@ -751,6 +865,7 @@ fun BuildBoxApp(
                 }
             }
         }
+        }
 
         if (whatsNewState.showModal) {
             WhatsNewAndroidDialog(
@@ -871,4 +986,161 @@ private fun WhatsNewAndroidDialog(
             }
         }
     )
+}
+
+
+@Composable
+private fun BuildBoxSidebarDrawer(
+    currentRoute: String?,
+    userLogin: String?,
+    projects: List<com.example.data.model.ProjectSummary>,
+    onNavigateRoute: (String) -> Unit,
+    onOpenProject: (String) -> Unit
+) {
+    ModalDrawerSheet(
+        drawerContainerColor = MaterialTheme.colorScheme.surface,
+        drawerContentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.width(304.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Explore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "BuildBox",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = if (!userLogin.isNullOrBlank()) "@$userLogin" else "متصل بـ GitHub",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val navItems = listOf(
+                Triple(BuildBoxRoutes.EXPLORE_GITHUB, "استكشف GitHub", Icons.Rounded.Explore),
+                Triple(BuildBoxRoutes.HOME, "الرئيسية", Icons.Rounded.Home),
+                Triple(BuildBoxRoutes.PROJECTS, "المشاريع", Icons.Rounded.Folder),
+                Triple(BuildBoxRoutes.BUILDS, "سجل البناء", Icons.Rounded.Build),
+                Triple(BuildBoxRoutes.PAGES, "GitHub Pages", Icons.Rounded.Public),
+                Triple(BuildBoxRoutes.SETTINGS, "الإعدادات", Icons.Rounded.Settings)
+            )
+
+            navItems.forEach { (route, label, icon) ->
+                val selected = currentRoute == route
+                NavigationDrawerItem(
+                    label = {
+                        Text(
+                            text = label,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    selected = selected,
+                    onClick = { onNavigateRoute(route) },
+                    icon = { Icon(imageVector = icon, contentDescription = label) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = NavigationDrawerItemDefaults.colors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unselectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "المشاريع الأخيرة",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+
+            if (projects.isEmpty()) {
+                Text(
+                    text = "لا توجد مشاريع محفوظة بعد",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    items(projects.take(15), key = { it.id }) { project ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onOpenProject(project.id) }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = project.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = project.repoFullName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

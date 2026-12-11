@@ -77,7 +77,10 @@ data class GitHubRepoItem(
     val language: String,
     val updatedLabel: String,
     val defaultBranch: String,
-    val branches: List<String> = listOf("main", "develop")
+    val branches: List<String> = listOf("main", "develop"),
+    val description: String = "",
+    val starsCount: Int = 0,
+    val htmlUrl: String = ""
 )
 
 data class GitHubUserProfile(
