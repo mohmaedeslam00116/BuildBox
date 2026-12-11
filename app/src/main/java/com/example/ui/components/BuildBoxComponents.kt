@@ -105,7 +105,7 @@ import com.example.ui.theme.BrandIndigo
 import com.example.ui.theme.BrandTeal
 import com.example.ui.theme.BuildBoxTheme
 import com.example.ui.theme.SemanticDanger
-import com.example.ui.theme.SemanticInfo
+import com.example.ui.theme.BrandSky
 import com.example.ui.theme.SemanticSuccess
 import com.example.ui.theme.SemanticWarning
 
@@ -177,12 +177,12 @@ fun BuildBoxCard(
     val extended = BuildBoxTheme.extended
     val borderColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-        else extended.borderSubtle,
+        else extended.outlineVariant,
         animationSpec = tween(220),
         label = "card_border"
     )
     val bgColor by animateColorAsState(
-        targetValue = if (selected) extended.surfaceHigh else extended.surfaceCard,
+        targetValue = if (selected) extended.surfaceHigh else extended.surfaceLowest,
         animationSpec = tween(220),
         label = "card_bg"
     )
@@ -226,7 +226,9 @@ fun PrimaryPillButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector? = null
+    trailingIcon: ImageVector? = null,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -241,8 +243,8 @@ fun PrimaryPillButton(
         interactionSource = interactionSource,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = containerColor,
+            contentColor = contentColor,
             disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
         ),
@@ -385,7 +387,7 @@ fun BuildBoxSearchField(
         },
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = MaterialTheme.colorScheme.primary,
-            unfocusedBorderColor = BuildBoxTheme.extended.borderSubtle,
+            unfocusedBorderColor = BuildBoxTheme.extended.outlineVariant,
             focusedContainerColor = BuildBoxTheme.extended.surfaceLow,
             unfocusedContainerColor = BuildBoxTheme.extended.surfaceLow
         ),
@@ -409,11 +411,11 @@ fun BuildBoxBottomBar(
     )
 
     Surface(
-        color = extended.surfaceCard,
+        color = extended.surfaceLowest,
         tonalElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(color = extended.borderSubtle, thickness = 1.dp)
+            HorizontalDivider(color = extended.outlineVariant, thickness = 1.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -477,7 +479,7 @@ fun BuildStatusBadge(
     val (label, color, icon) = when (status) {
         BuildStatus.SUCCESS -> Triple("ناجح", SemanticSuccess, Icons.Rounded.CheckCircle)
         BuildStatus.FAILED -> Triple("فشل", SemanticDanger, Icons.Rounded.Error)
-        BuildStatus.RUNNING -> Triple("قيد التشغيل", SemanticInfo, Icons.Rounded.Sync)
+        BuildStatus.RUNNING -> Triple("قيد التشغيل", BrandSky, Icons.Rounded.Sync)
         BuildStatus.CANCELLED -> Triple("ملغي", SemanticWarning, Icons.Rounded.Close)
     }
     Surface(
@@ -517,7 +519,7 @@ fun ProjectIconBadge(
 ) {
     val (icon, tint) = when (iconKey.lowercase()) {
         "android" -> Icons.Rounded.Android to SemanticSuccess
-        "flutter" -> Icons.Rounded.FlutterDash to SemanticInfo
+        "flutter" -> Icons.Rounded.FlutterDash to BrandSky
         "code", "kotlin" -> Icons.Rounded.Code to BrandIndigo
         "web", "pages" -> Icons.Rounded.Language to BrandTeal
         "checklist", "tasks" -> Icons.Rounded.Checklist to SemanticWarning
