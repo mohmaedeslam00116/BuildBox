@@ -424,7 +424,10 @@ private fun GuidePagePrepare() {
     val aiPrompt = remember {
         """Build a complete, self-contained Android Jetpack Compose (Kotlin) project packaged as a .zip archive ready for BuildBox cloud builds:
 - Target compileSdk 35, minSdk 26, Java 21, Gradle 9.x
-- Include gradle/wrapper/* and a valid .github/workflows/build.yml triggered on push to main/master
+- Include gradle/wrapper/* and a valid .github/workflows/build.yml triggered on push to main/master and workflow_dispatch
+- In .github/workflows/build.yml, add a "Setup Unified Signing Key" step before building that decodes ${'$'}{{ secrets.SIGNING_KEY_BASE64 }} (if present) into ~/.android/debug.keystore and exports KEYSTORE_PATH, STORE_PASSWORD=android, KEY_ALIAS=androiddebugkey, and KEY_PASSWORD=android to GITHUB_ENV
+- In app/build.gradle.kts, configure signingConfigs.release to read KEYSTORE_PATH/STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD when present (falling back to debug) and derive versionCode from GITHUB_RUN_NUMBER so updates install cleanly without package conflicts
+- Never ask for raw keystore files or passwords: BuildBox pushes SIGNING_KEY_BASE64 directly to GitHub Secrets
 - Keep all dependencies stable and verify all imports and package names before zipping."""
     }
 
@@ -651,8 +654,9 @@ jobs:
 
     val otherAiPromptSnippet = remember {
         """
-أنشئ ملف .github/workflows/build.yml لمشروع الأندرويد باستخدام JDK 21 و gradle/actions/setup-gradle@v4، وأضف فيه خطوة قبل البناء تفك تشفير سر GitHub المسمى SIGNING_KEY_BASE64 (باستخدام base64 -d) وتضعه في ~/.android/debug.keystore مع تمرير المتغيرات التالية في GITHUB_ENV: KEYSTORE_PATH و STORE_PASSWORD=android و KEY_ALIAS=androiddebugkey و KEY_PASSWORD=android.
+أنشئ ملف .github/workflows/build.yml لمشروع الأندرويد باستخدام JDK 21 و gradle/actions/setup-gradle@v4، وأضف فيه خطوة قبل البناء تفك تشفير سر GitHub المسمى SIGNING_KEY_BASE64 (باستخدام base64 -d) وتضعه في ~/.android/debug.keystore مع تمرير المتغيرات التالية في GITHUB_ENV: KEYSTORE_PATH و STORE_PASSWORD=android و KEY_ALIAS=androiddebugkey و KEY_PASSWORD=android (إذا كان السر متوفراً).
 وفي app/build.gradle.kts اجعل signingConfigs لنسخة release يقرأ هذه المتغيرات تلقائياً إذا كانت موجودة (وإلا يستخدم debug)، واجعل versionCode يعتمد على GITHUB_RUN_NUMBER حتى تتثبت التحديثات القادمة (Debug و Release) فوق النسخ القديمة بدون تعارض الحزمة.
+ملاحظة: لا تطلب مني ملف keystore أو كلمات المرور يدوياً؛ لأنني سأرفع SIGNING_KEY_BASE64 مباشرة إلى GitHub Secrets من داخل تطبيق BuildBox بضغطة زر.
         """.trimIndent()
     }
 
@@ -754,7 +758,7 @@ jobs:
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "BuildBox ← إدارة مفاتيح التوقيع ← نسخ Base64، ثم في GitHub: Settings ← Secrets and variables ← Actions ← New repository secret.",
+                        text = "أرسله مباشرة من BuildBox (القسم 09 أدناه)، أو يدوياً في GitHub: Settings ← Secrets and variables ← Actions ← New repository secret.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -857,10 +861,126 @@ jobs:
         }
     }
 
+    BuildBoxCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Security,
+                    contentDescription = null,
+                    tint = BrandTeal,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = "09 · إرسال SIGNING_KEY_BASE64 إلى GitHub Secrets بضغطة زر",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = BrandTeal.copy(alpha = 0.16f)
+            ) {
+                Text(
+                    text = "ميزة مدمجة",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = BrandTeal,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "لم تعد بحاجة لفتح إعدادات GitHub في المتصفح أو نسخ Base64 يدوياً؛ يتيح لك BuildBox دفع مفتاح التوقيع الموحّد إلى أي مستودع مباشرة عبر GitHub REST API بتشفير محلي كامل.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = BuildBoxTheme.extended.surfaceLow,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "طريقة الاستخدام داخل التطبيق:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = BrandTeal
+                )
+                Text(
+                    text = "1. افتح «إدارة مفاتيح التوقيع» واضغط «إرسال SIGNING_KEY_BASE64 إلى GitHub Secrets مباشرة».",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "2. اختر المستودع المستهدف؛ سيفحص التطبيق تلقائياً هل السر موجود مسبقاً أم غير مضاف بعد.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "3. اضغط «تشفير وإرسال SIGNING_KEY_BASE64» ليُحفظ السر في المستودع فوراً.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = BuildBoxTheme.extended.surfaceLow,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "آلية الأمان والتشفير المحلي:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = BrandIndigo
+                )
+                Text(
+                    text = "• جلب المفتاح العام للمستودع (GET /actions/secrets/public-key) وفحص حالة السر (GET /actions/secrets).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "• تشفير قيمة Base64 محلياً على هاتفك بصيغة LibSodium Sealed Box المعتمدة من GitHub قبل الإرسال.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "• رفع السر المشفّر مباشرة (PUT /actions/secrets/SIGNING_KEY_BASE64) والتحقق من نجاح الحفظ.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "• الصلاحيات المطلوبة: رمز OAuth أو Classic Token بصلاحية repo يعمل مباشرة؛ أما Fine-grained PAT فيتطلب صلاحية Secrets: Read and write على المستودع المستهدف.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SemanticWarning
+                )
+            }
+        }
+    }
+
     GuideInfoRow(
         icon = Icons.Rounded.CloudUpload,
         tint = BrandIndigo,
-        title = "09 · رفع التحديثات والبناء (أو رفع الكود فقط)",
+        title = "10 · رفع التحديثات والبناء (أو رفع الكود فقط)",
         body = "من تفاصيل أي مشروع، اضغط «رفع ZIP» لاختيار نوع البناء (Debug أو Release) ورفع رقم الإصدار (+0.0.1) ونشر GitHub Release. وإذا كان تعديلك بسيطاً ولا تريد بناء APK، استخدم زر «رفع الكود فقط» ([skip ci]) لمزامنة الكود دون تشغيل البناء."
     )
 
@@ -871,7 +991,7 @@ jobs:
         ) {
             Icon(Icons.Rounded.Terminal, contentDescription = null, tint = BrandTeal, modifier = Modifier.size(18.dp))
             Text(
-                text = "10 · معاينة البناء السحابي المباشر",
+                text = "11 · معاينة البناء السحابي المباشر",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -896,7 +1016,7 @@ jobs:
     GuideInfoRow(
         icon = Icons.Rounded.WarningAmber,
         tint = SemanticDanger,
-        title = "11 · ماذا تفعل إذا فشل البناء؟",
+        title = "12 · ماذا تفعل إذا فشل البناء؟",
         body = "افتح شاشة تفاصيل البناء واضغط «نسخ سجل الخطأ الكامل»، ثم الصقه في مساعد الذكاء الاصطناعي ليصلح السطر المحدد ويعيد لك ملف ZIP جاهزاً."
     )
 }
@@ -906,19 +1026,19 @@ private fun GuidePageWebAndOta() {
     GuideInfoRow(
         icon = Icons.Rounded.Language,
         tint = BrandIndigo,
-        title = "12 · تبويب المواقع (GitHub Pages)",
+        title = "13 · تبويب المواقع (GitHub Pages)",
         body = "ارفع أرشيف موقعك (.zip) أو ملف HTML واحد من تبويب «المواقع». يدعم التطبيق الوضع التلقائي الذكي، والمواقع الثابتة، وتطبيقات React / Vite، وينشر المواقع على فرع gh-pages المعزول دون تحفيز بناء الأندرويد."
     )
     GuideInfoRow(
         icon = Icons.Rounded.RocketLaunch,
         tint = SemanticSuccess,
-        title = "13 · رابط مباشر ومراقبة حية",
+        title = "14 · رابط مباشر ومراقبة حية",
         body = "بعد ثوانٍ من الرفع، تحصل على رابط github.io جاهز للنسخ أو الفتح مباشرة في المتصفح مع تحديث تلقائي لحالة النشر."
     )
     GuideInfoRow(
         icon = Icons.Rounded.SystemUpdate,
         tint = BrandTeal,
-        title = "14 · التحديث التلقائي للتطبيق (OTA Releases)",
+        title = "15 · التحديث التلقائي للتطبيق (OTA Releases)",
         body = "يتحقق BuildBox تلقائياً عند التشغيل من وجود إصدار أحدث في GitHub Releases، ويرسل لك إشعاراً فورياً مع بطاقة «تحديث الآن» في الرئيسية والإعدادات لتنزيل أحدث APK وتثبيته بضغطة واحدة."
     )
 }
@@ -928,13 +1048,13 @@ private fun GuidePageHelpAndFaq() {
     GuideInfoRow(
         icon = Icons.Rounded.Code,
         tint = BrandIndigo,
-        title = "15 · مستعرض الملفات ومحرّر الأكواد",
+        title = "16 · مستعرض الملفات ومحرّر الأكواد",
         body = "من تبويب «الملفات» داخل أي مشروع يمكنك تصفح المجلدات، البحث عن أي ملف، إنشاء ملفات جديدة، تعديل الكود في محرر LTR كامل الشاشة مع التراجع واللصق، أو تغيير خصوصية المستودع (عام / خاص)."
     )
 
     BuildBoxCard {
         Text(
-            text = "16 · القاموس السريع",
+            text = "17 · القاموس السريع",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold
         )
@@ -949,7 +1069,7 @@ private fun GuidePageHelpAndFaq() {
 
     BuildBoxCard {
         Text(
-            text = "17 · الأسئلة الشائعة",
+            text = "18 · الأسئلة الشائعة",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold
         )
