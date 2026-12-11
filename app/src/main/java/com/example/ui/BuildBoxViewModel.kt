@@ -183,6 +183,18 @@ data class ApkInstallUiState(
     val pendingAutoInstallAfterPermission: Boolean = false
 )
 
+data class GitHubSecretPushState(
+    val isLoadingRepos: Boolean = false,
+    val availableRepos: List<GitHubRepoItem> = emptyList(),
+    val selectedRepoFullName: String = "",
+    val isCheckingSecret: Boolean = false,
+    val secretExistsInRepo: Boolean? = null,
+    val secretUpdatedAt: String? = null,
+    val isPushingSecret: Boolean = false,
+    val statusMessage: String? = null,
+    val isError: Boolean = false
+)
+
 class BuildBoxViewModel(application: Application) : AndroidViewModel(application) {
     private val database = BuildBoxDatabase.getInstance(application)
     private val preferences = PreferencesManager(application)
@@ -302,6 +314,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
     private val _exploreGitHubState = MutableStateFlow(ExploreGitHubUiState())
+
+    private val _secretPushState = MutableStateFlow(GitHubSecretPushState())
+    val secretPushState: StateFlow<GitHubSecretPushState> = _secretPushState.asStateFlow()
     val exploreGitHubState: StateFlow<ExploreGitHubUiState> = _exploreGitHubState.asStateFlow()
 
     private val _isRefreshingLogs = MutableStateFlow(false)
@@ -862,7 +877,16 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     fun navigateExplorePreviewPath(path: String) {
         val currentPreview = _exploreGitHubState.value.preview ?: return
         _exploreGitHubState.update {
-            it.copy(preview = currentPreview.copy(currentPath = path, isLoading = true, error = null))
+            it.copy(
+                preview = currentPreview.copy(
+                    currentPath = path,
+                    isLoading = true,
+                    error = null,
+                    openedFilePath = null,
+                    openedFileContent = null,
+                    isLoadingFile = false
+                )
+            )
         }
         viewModelScope.launch {
             repository.listRepoDirectory(
@@ -880,6 +904,55 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     current.copy(preview = latest.copy(isLoading = false, error = err.message ?: "تعذّر فتح المجلد."))
                 }
             }
+        }
+    }
+
+
+    fun openExploreFilePreview(entry: GitHubRepoTreeEntry) {
+        val current = _exploreGitHubState.value.preview ?: return
+        viewModelScope.launch {
+            _exploreGitHubState.update {
+                it.copy(
+                    preview = current.copy(
+                        openedFilePath = entry.path,
+                        openedFileContent = null,
+                        isLoadingFile = true,
+                        error = null
+                    )
+                )
+            }
+            val result = repository.fetchRepoFileText(
+                repoFullName = current.repo.fullName,
+                path = entry.path,
+                branch = current.repo.defaultBranch
+            )
+            _exploreGitHubState.update { state ->
+                val cur = state.preview ?: return@update state
+                state.copy(
+                    preview = result.fold(
+                        onSuccess = { content ->
+                            cur.copy(openedFileContent = content, isLoadingFile = false)
+                        },
+                        onFailure = { err ->
+                            cur.copy(isLoadingFile = false, error = err.message ?: "تعذّر فتح الملف.")
+                        }
+                    )
+                )
+            }
+        }
+    }
+
+    fun closeExploreFilePreview() {
+        _exploreGitHubState.update { state ->
+            val cur = state.preview ?: return@update state
+            state.copy(
+                preview = cur.copy(
+                    openedFilePath = null,
+                    openedFileContent = null,
+                    isLoadingFile = false,
+                    error = null
+                )
+            )
         }
     }
 
@@ -1811,6 +1884,129 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
 
     fun clearPagesError() {
         _pagesState.update { it.copy(error = null) }
+    }
+
+
+    fun loadReposForSecretPush() {
+        if (_secretPushState.value.isLoadingRepos) return
+        viewModelScope.launch {
+            _secretPushState.update { it.copy(isLoadingRepos = true, statusMessage = null, isError = false) }
+            repository.listRepositoriesForSigningSecrets().fold(
+                onSuccess = { repos ->
+                    _secretPushState.update { cur ->
+                        val defaultRepo = cur.selectedRepoFullName.ifBlank {
+                            projects.value.firstOrNull()?.repoFullName.orEmpty().ifBlank {
+                                repos.firstOrNull()?.fullName.orEmpty()
+                            }
+                        }
+                        cur.copy(
+                            isLoadingRepos = false,
+                            availableRepos = repos,
+                            selectedRepoFullName = defaultRepo
+                        )
+                    }
+                    val chosen = _secretPushState.value.selectedRepoFullName
+                    if (chosen.contains("/")) {
+                        checkSelectedRepoSecretStatus(chosen)
+                    }
+                },
+                onFailure = { err ->
+                    _secretPushState.update {
+                        it.copy(
+                            isLoadingRepos = false,
+                            statusMessage = err.message ?: "تعذّر جلب قائمة المستودعات.",
+                            isError = true
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun selectRepoForSecretPush(repoFullName: String) {
+        val trimmed = repoFullName.trim()
+        _secretPushState.update {
+            it.copy(
+                selectedRepoFullName = trimmed,
+                secretExistsInRepo = null,
+                secretUpdatedAt = null,
+                statusMessage = null,
+                isError = false
+            )
+        }
+        if (trimmed.contains("/") && trimmed.substringAfter("/").isNotBlank()) {
+            checkSelectedRepoSecretStatus(trimmed)
+        }
+    }
+
+    private fun checkSelectedRepoSecretStatus(repoFullName: String) {
+        viewModelScope.launch {
+            _secretPushState.update { it.copy(isCheckingSecret = true) }
+            repository.checkRepoSigningSecretStatus(repoFullName, "SIGNING_KEY_BASE64").fold(
+                onSuccess = { status ->
+                    _secretPushState.update {
+                        if (it.selectedRepoFullName.equals(repoFullName, ignoreCase = true)) {
+                            it.copy(
+                                isCheckingSecret = false,
+                                secretExistsInRepo = status.exists,
+                                secretUpdatedAt = status.updatedAt
+                            )
+                        } else {
+                            it.copy(isCheckingSecret = false)
+                        }
+                    }
+                },
+                onFailure = {
+                    _secretPushState.update { it.copy(isCheckingSecret = false, secretExistsInRepo = null) }
+                }
+            )
+        }
+    }
+
+    fun pushUnifiedKeyToRepoSecret(repoFullName: String, secretName: String = "SIGNING_KEY_BASE64") {
+        val target = repoFullName.trim()
+        if (!target.contains("/") || target.substringAfter("/").isBlank()) {
+            _secretPushState.update {
+                it.copy(statusMessage = "أدخل اسم المستودع بصيغة owner/repo.", isError = true)
+            }
+            return
+        }
+        if (_secretPushState.value.isPushingSecret) return
+        viewModelScope.launch {
+            _secretPushState.update {
+                it.copy(isPushingSecret = true, statusMessage = null, isError = false)
+            }
+            repository.pushUnifiedSigningKeyToRepoSecret(target, secretName).fold(
+                onSuccess = { result ->
+                    _secretPushState.update {
+                        it.copy(
+                            isPushingSecret = false,
+                            secretExistsInRepo = true,
+                            statusMessage = if (result.createdNew) {
+                                "تم تشفير وإضافة ${result.secretName} بنجاح في ${result.repoFullName}."
+                            } else {
+                                "تم تحديث ${result.secretName} بنجاح في ${result.repoFullName}."
+                            },
+                            isError = false
+                        )
+                    }
+                    checkSelectedRepoSecretStatus(target)
+                },
+                onFailure = { err ->
+                    _secretPushState.update {
+                        it.copy(
+                            isPushingSecret = false,
+                            statusMessage = err.message ?: "تعذّر حفظ السر في GitHub Secrets.",
+                            isError = true
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun clearSecretPushMessage() {
+        _secretPushState.update { it.copy(statusMessage = null, isError = false) }
     }
 
 }

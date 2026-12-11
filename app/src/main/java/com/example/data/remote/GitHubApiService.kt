@@ -345,6 +345,31 @@ interface GitHubOAuthService {
         @Field("grant_type") grantType: String = "urn:ietf:params:oauth:grant-type:device_code"
     ): Response<OAuthTokenResponseDto>
 
+
+    @GET("repos/{owner}/{repo}/actions/secrets/public-key")
+    suspend fun getActionsPublicKey(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubActionsPublicKeyDto>
+
+    @GET("repos/{owner}/{repo}/actions/secrets")
+    suspend fun listActionsSecrets(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<GitHubActionsSecretsListDto>
+
+    @PUT("repos/{owner}/{repo}/actions/secrets/{secret_name}")
+    suspend fun createOrUpdateActionsSecret(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("secret_name") secretName: String,
+        @Body body: PutGitHubActionsSecretRequestDto
+    ): Response<Unit>
+
     companion object {
         fun create(): GitHubOAuthService {
             val client = OkHttpClient.Builder()
@@ -367,6 +392,31 @@ interface GitHubOAuthService {
         }
     }
 }
+
+@JsonClass(generateAdapter = true)
+data class GitHubActionsPublicKeyDto(
+    @Json(name = "key_id") val keyId: String = "",
+    val key: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class GitHubActionsSecretItemDto(
+    val name: String = "",
+    @Json(name = "created_at") val createdAt: String? = null,
+    @Json(name = "updated_at") val updatedAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class GitHubActionsSecretsListDto(
+    @Json(name = "total_count") val totalCount: Int = 0,
+    val secrets: List<GitHubActionsSecretItemDto> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class PutGitHubActionsSecretRequestDto(
+    @Json(name = "encrypted_value") val encryptedValue: String,
+    @Json(name = "key_id") val keyId: String
+)
 
 interface GitHubApiService {
     @GET("user")
@@ -438,7 +488,7 @@ interface GitHubApiService {
 
     @GET("repos/{owner}/{repo}/contents/{path}")
     suspend fun getFileContent(
-        @Header("Authorization") authHeader: String,
+        @Header("Authorization") authHeader: String?,
         @Path("owner") owner: String,
         @Path("repo") repo: String,
         @Path("path", encoded = true) path: String,

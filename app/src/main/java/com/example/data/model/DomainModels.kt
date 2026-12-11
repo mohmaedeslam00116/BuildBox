@@ -100,7 +100,10 @@ data class GitHubRepoPreviewData(
     val currentPath: String = "",
     val entries: List<GitHubRepoTreeEntry> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val openedFilePath: String? = null,
+    val openedFileContent: String? = null,
+    val isLoadingFile: Boolean = false
 )
 
 data class GitHubUserProfile(
@@ -152,3 +155,17 @@ object BuildBoxAssets {
     const val ILLUST_EMPTY_STATE =
         "https://lh3.googleusercontent.com/aida/ALJJyrBEVVhVIDrrsMnQFbz0EhrFrS3kLTLdzweZAWg6cYobmIpyGkxzU3BX-FtxCrjDLWCGQ8XOKFSKtHLiRO5CpWyzHia2iFuziQw60tyPxNGSV4-DY9EDuIxDLw-k1uUFWYvnWA9QFC6fKDu01cSKUPX1BhzDf95cGZ0a6VQVsJ1WiktgNrKAN8-Hr600cSIArgM_O5742ttly8vPVPI63D35-D3JxYpXnwMKdP-Gr4FMw2SJQ9pCiNY3AvDoS3g"
 }
+
+
+data class RepoSigningSecretStatus(
+    val repoFullName: String,
+    val secretName: String,
+    val exists: Boolean,
+    val updatedAt: String? = null
+)
+
+data class GitHubSecretSyncResult(
+    val repoFullName: String,
+    val secretName: String,
+    val createdNew: Boolean
+)

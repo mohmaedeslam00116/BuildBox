@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -586,17 +587,281 @@ private fun GuideStackBadgeRow(name: String, output: String, accent: Color) {
 
 @Composable
 private fun GuidePageBuild() {
+    val clipboardManager = LocalClipboardManager.current
+    var copiedWorkflow by remember { mutableStateOf(false) }
+    var copiedOtherAiPrompt by remember { mutableStateOf(false) }
+    var copiedSecretName by remember { mutableStateOf(false) }
+
+    val workflowYamlSnippet = remember {
+        """
+name: Android CI Build
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Unified Signing Key
+        env:
+          SIGNING_KEY_BASE64: \${'$'}{{ secrets.SIGNING_KEY_BASE64 }}
+        run: |
+          if [ -n "\${'$'}SIGNING_KEY_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "\${'$'}SIGNING_KEY_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "KEYSTORE_PATH=\${'$'}HOME/.android/debug.keystore" >> \${'$'}GITHUB_ENV
+            echo "STORE_PASSWORD=android" >> \${'$'}GITHUB_ENV
+            echo "KEY_ALIAS=androiddebugkey" >> \${'$'}GITHUB_ENV
+            echo "KEY_PASSWORD=android" >> \${'$'}GITHUB_ENV
+          fi
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run Unit Tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+        """.trimIndent()
+    }
+
+    val otherAiPromptSnippet = remember {
+        """
+أنشئ ملف .github/workflows/build.yml لمشروع الأندرويد باستخدام JDK 21 و gradle/actions/setup-gradle@v4، وأضف فيه خطوة قبل البناء تفك تشفير سر GitHub المسمى SIGNING_KEY_BASE64 (باستخدام base64 -d) وتضعه في ~/.android/debug.keystore مع تمرير المتغيرات التالية في GITHUB_ENV: KEYSTORE_PATH و STORE_PASSWORD=android و KEY_ALIAS=androiddebugkey و KEY_PASSWORD=android.
+وفي app/build.gradle.kts اجعل signingConfigs لنسخة release يقرأ هذه المتغيرات تلقائياً إذا كانت موجودة (وإلا يستخدم debug)، واجعل versionCode يعتمد على GITHUB_RUN_NUMBER حتى تتثبت التحديثات القادمة (Debug و Release) فوق النسخ القديمة بدون تعارض الحزمة.
+        """.trimIndent()
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = SemanticWarning.copy(alpha = 0.08f),
+        border = BorderStroke(1.2.dp, SemanticWarning.copy(alpha = 0.55f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Key,
+                        contentDescription = null,
+                        tint = SemanticWarning,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "08 · التوقيع الموحّد ومنع تعارض الحزمة",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = SemanticDanger.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = "أهمية قصوى",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = SemanticDanger,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = "لماذا يحدث خطأ «تتعارض الحزمة» عند التثبيت؟",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = SemanticWarning
+            )
+            Text(
+                text = "في GitHub Actions يعمل كل بناء على خادم سحابي جديد، وإذا لم توجد خطوة لتحميل مفتاح ثابت، ينشئ النظام ملف debug.keystore عشوائياً في كل مرة. يمنع أندرويد تثبيت أي تحديث فوق تطبيق بنفس applicationId إذا اختلف توقيع الشهادة (أو إذا قلّ versionCode عن النسخة المثبتة). المفتاح الموحّد في BuildBox يحفظ مفتاحاً واحداً دائماً في مستودع buildbox-signing-key لتتحدث نسخك بسلاسة دون حذف البيانات.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = BuildBoxTheme.extended.surfaceLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "• حل لمرة واحدة: إذا كانت النسخة الحالية على هاتفك قد بُنيت بمفتاح عشوائي سابق، احذفها مرة واحدة فقط قبل تثبيت أول نسخة موقّعة بالمفتاح الموحّد، وبعدها تتثبت كل التحديثات فوقها مباشرة.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "• Debug و Release معاً: خطوة التوقيع الموحّد تنسخ ~/.android/debug.keystore للـ Debug، وتمرّر KEYSTORE_PATH و STORE_PASSWORD و KEY_ALIAS و KEY_PASSWORD للـ Release (بشرط قراءتها في signingConfigs داخل app/build.gradle.kts). للاستخدام الشخصي المفتاح مثالي؛ أما للنشر على Google Play فأنشئ Release Keystore خاصاً بك بكلمة مرور قوية.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "• المستودعات الخاصة والعامة: في المستودعات الخاصة (Private) المرفوعة عبر BuildBox يُحقن المفتاح تلقائياً دون Secrets. أما في المستودعات العامة (Public) أو الخارجية، أضف السر يدوياً في كل مستودع عام (أو اجمع مستودعاتك العامة في GitHub Organization لإضافته مرة واحدة في Organization Secrets).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "اسم السر في GitHub Secrets:",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "BuildBox ← إدارة مفاتيح التوقيع ← نسخ Base64، ثم في GitHub: Settings ← Secrets and variables ← Actions ← New repository secret.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString("SIGNING_KEY_BASE64"))
+                        copiedSecretName = true
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (copiedSecretName) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(if (copiedSecretName) "تم النسخ" else "SIGNING_KEY_BASE64")
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "ملف Workflow الجاهز (.github/workflows/build.yml)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(workflowYamlSnippet))
+                        copiedWorkflow = true
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (copiedWorkflow) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(if (copiedWorkflow) "تم النسخ" else "نسخ YAML")
+                }
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BuildBoxTheme.extended.surfaceLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = workflowYamlSnippet,
+                        style = CodeTypography.CodeMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "برومبت جاهز للذكاء الاصطناعي لمشاريعك الأخرى",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(otherAiPromptSnippet))
+                        copiedOtherAiPrompt = true
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (copiedOtherAiPrompt) Icons.Rounded.CheckCircle else Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(if (copiedOtherAiPrompt) "تم النسخ" else "نسخ البرومبت")
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = BuildBoxTheme.extended.surfaceLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = otherAiPromptSnippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+    }
+
     GuideInfoRow(
         icon = Icons.Rounded.CloudUpload,
         tint = BrandIndigo,
-        title = "08 · رفع التحديثات والبناء (أو رفع الكود فقط)",
+        title = "09 · رفع التحديثات والبناء (أو رفع الكود فقط)",
         body = "من تفاصيل أي مشروع، اضغط «رفع ZIP» لاختيار نوع البناء (Debug أو Release) ورفع رقم الإصدار (+0.0.1) ونشر GitHub Release. وإذا كان تعديلك بسيطاً ولا تريد بناء APK، استخدم زر «رفع الكود فقط» ([skip ci]) لمزامنة الكود دون تشغيل البناء."
-    )
-    GuideInfoRow(
-        icon = Icons.Rounded.Key,
-        tint = SemanticSuccess,
-        title = "09 · مفتاح التوقيع الموحّد (buildbox-signing-key)",
-        body = "ينشئ التطبيق مفتاح توقيع موحّداً في مستودع خاص بحسابك حتى تثبت تحديثات تطبيقك فوق النسخة السابقة دون خطأ تعارض الحزمة. وللمستودعات العامة، انسخ المفتاح بصيغة Base64 من «إدارة مفاتيح التوقيع» وأضفه كسر SIGNING_KEY_BASE64."
     )
 
     BuildBoxCard {

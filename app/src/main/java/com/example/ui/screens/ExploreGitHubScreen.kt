@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.GitHubRepoItem
 import com.example.data.model.GitHubRepoPreviewData
 import com.example.data.model.GitHubRepoTreeEntry
+import com.example.ui.components.GitHubMarkdownView
 import com.example.ui.ExploreGitHubUiState
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.BuildBoxSearchField
@@ -162,6 +163,8 @@ fun ExploreGitHubScreen(
     onOpenPreview: (GitHubRepoItem) -> Unit = {},
     onClosePreview: () -> Unit = {},
     onNavigatePreviewPath: (String) -> Unit = {},
+    onOpenPreviewFile: (GitHubRepoTreeEntry) -> Unit = {},
+    onClosePreviewFile: () -> Unit = {},
     onSearchTopic: (String) -> Unit = {},
     onDownloadRepoZip: (GitHubRepoItem) -> Unit,
     onDismissMessage: () -> Unit
@@ -543,6 +546,8 @@ fun ExploreGitHubScreen(
                     isDownloading = state.downloadingRepoFullName == preview.repo.fullName,
                     anyDownloading = state.downloadingRepoFullName != null,
                     onNavigatePath = onNavigatePreviewPath,
+                    onOpenFile = onOpenPreviewFile,
+                    onCloseFile = onClosePreviewFile,
                     onDownloadZip = { onDownloadRepoZip(preview.repo) },
                     onCopyUrl = {
                         clipboard.setText(AnnotatedString(preview.repo.htmlUrl))
@@ -939,6 +944,8 @@ private fun ExploreRepoPreviewSheet(
     isDownloading: Boolean,
     anyDownloading: Boolean,
     onNavigatePath: (String) -> Unit,
+    onOpenFile: (GitHubRepoTreeEntry) -> Unit,
+    onCloseFile: () -> Unit,
     onDownloadZip: () -> Unit,
     onCopyUrl: () -> Unit,
     onOpenInBrowser: () -> Unit,
@@ -1056,26 +1063,193 @@ private fun ExploreRepoPreviewSheet(
                     )
                 }
                 selectedTab == 0 -> {
+                    var showRawReadme by remember(preview.repo.fullName) { mutableStateOf(false) }
+                    val hasReadme = preview.readmeMarkdown.isNotBlank()
                     val readme = preview.readmeMarkdown.ifBlank { "لا يوجد ملف README متاح في هذا المستودع." }
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(bottom = 12.dp)
-                        ) {
+                    val rawBaseUrl = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch.ifBlank { "main" }}/"
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 12.dp)
+                    ) {
+                        if (hasReadme) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                FilterChip(
+                                    selected = !showRawReadme,
+                                    onClick = { showRawReadme = false },
+                                    label = { Text("عرض منسّق", style = MaterialTheme.typography.labelSmall) }
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                FilterChip(
+                                    selected = showRawReadme,
+                                    onClick = { showRawReadme = true },
+                                    label = { Text("كود خام", style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+
+                        if (!hasReadme) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = readme,
                                     style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(12.dp)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(14.dp)
                                 )
+                            }
+                        } else if (showRawReadme) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = readme,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                GitHubMarkdownView(
+                                    markdown = readme,
+                                    rawBaseUrl = rawBaseUrl,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                selectedTab == 1 && preview.openedFilePath != null -> {
+                    val filePath = preview.openedFilePath
+                    val isMarkdownFile = filePath.endsWith(".md", ignoreCase = true) ||
+                        filePath.endsWith(".markdown", ignoreCase = true)
+                    var showRawFile by remember(filePath) { mutableStateOf(false) }
+                    val fileDir = filePath.substringBeforeLast("/", "")
+                    val rawBaseUrl = if (fileDir.isBlank()) {
+                        "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch.ifBlank { "main" }}/"
+                    } else {
+                        "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch.ifBlank { "main" }}/$fileDir/"
+                    }
+
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.clickable { onCloseFile() }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "رجوع للملفات",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            if (isMarkdownFile) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = !showRawFile,
+                                        onClick = { showRawFile = false },
+                                        label = { Text("منسّق", style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                    FilterChip(
+                                        selected = showRawFile,
+                                        onClick = { showRawFile = true },
+                                        label = { Text("خام", style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
+                        }
+
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = filePath,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+
+                        if (preview.isLoadingFile) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            }
+                        } else {
+                            val content = preview.openedFileContent.orEmpty()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 12.dp)
+                            ) {
+                                if (isMarkdownFile && !showRawFile) {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        GitHubMarkdownView(
+                                            markdown = content.ifBlank { "الملف فارغ." },
+                                            rawBaseUrl = rawBaseUrl,
+                                            modifier = Modifier.padding(14.dp)
+                                        )
+                                    }
+                                } else {
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = content.ifBlank { "الملف فارغ." },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1119,12 +1293,20 @@ private fun ExploreRepoPreviewSheet(
 
                         items(preview.entries, key = { it.path }) { entry: GitHubRepoTreeEntry ->
                             val isDir = entry.type == "dir"
+                            val isMd = !isDir && (entry.name.endsWith(".md", ignoreCase = true) || entry.name.endsWith(".markdown", ignoreCase = true))
+                            val isPreviewableText = isMd || (!isDir && listOf(
+                                ".txt", ".kt", ".java", ".xml", ".json", ".yml", ".yaml",
+                                ".gradle", ".kts", ".py", ".dart", ".js", ".ts", ".html",
+                                ".css", ".sh", ".properties", ".toml", ".gitignore"
+                            ).any { ext -> entry.name.endsWith(ext, ignoreCase = true) })
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable(enabled = isDir) { onNavigatePath(entry.path) }
+                                    .clickable(enabled = isDir || isPreviewableText) {
+                                        if (isDir) onNavigatePath(entry.path) else onOpenFile(entry)
+                                    }
                             ) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                     Row(
@@ -1133,9 +1315,17 @@ private fun ExploreRepoPreviewSheet(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (isDir) Icons.Rounded.Folder else Icons.Rounded.Code,
+                                            imageVector = when {
+                                                isDir -> Icons.Rounded.Folder
+                                                isMd -> Icons.Rounded.Description
+                                                else -> Icons.Rounded.Code
+                                            },
                                             contentDescription = null,
-                                            tint = if (isDir) Color(0xFFF59E0B) else MaterialTheme.colorScheme.primary,
+                                            tint = when {
+                                                isDir -> Color(0xFFF59E0B)
+                                                isMd -> Color(0xFF38BDF8)
+                                                else -> MaterialTheme.colorScheme.primary
+                                            },
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Text(

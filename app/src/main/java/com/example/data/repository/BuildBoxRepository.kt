@@ -3,6 +3,7 @@ package com.example.data.repository
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import com.example.data.keystore.GitHubSecretsCrypto
 import com.example.data.keystore.KeystoreGenerator
 import com.example.data.local.BuildBoxDatabase
 import com.example.data.local.BuildRunEntity
@@ -12,6 +13,8 @@ import com.example.data.local.ProjectEntity
 import com.example.data.model.BuildOutputType
 import com.example.data.model.BuildStatus
 import com.example.data.model.GitHubRepoItem
+import com.example.data.model.GitHubSecretSyncResult
+import com.example.data.model.RepoSigningSecretStatus
 import com.example.data.model.GitHubUserProfile
 import com.example.data.model.LocalProjectZipInfo
 import com.example.data.model.OAuthDeviceFlowPrompt
@@ -27,6 +30,7 @@ import com.example.data.remote.CreateTreeRequestDto
 import com.example.data.remote.DeleteFileRequestDto
 import com.example.data.remote.GitTreeItemDto
 import com.example.data.remote.GitHubApiService
+import com.example.data.remote.PutGitHubActionsSecretRequestDto
 import com.example.worker.BuildMonitorScheduler
 import com.example.data.remote.GitHubOAuthService
 import com.example.data.remote.GitTreeEntryDto
@@ -2248,7 +2252,36 @@ class BuildBoxRepository(
             val rawBase64 = resp.body()?.content.orEmpty().replace("\n", "").replace("\r", "")
             if (rawBase64.isBlank()) return@runCatching ""
             val decoded = String(android.util.Base64.decode(rawBase64, android.util.Base64.DEFAULT), Charsets.UTF_8)
-            if (decoded.length > 10000) decoded.take(10000) + "\n\n... (تم اختصار المعاينة)" else decoded
+            if (decoded.length > 24000) decoded.take(24000) + "\n\n... (تم اختصار المعاينة)" else decoded
+        }
+    }
+
+
+    suspend fun fetchRepoFileText(
+        repoFullName: String,
+        path: String,
+        branch: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val parts = repoFullName.split("/")
+            if (parts.size != 2) error("اسم المستودع غير صالح.")
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+            val authHeader = token?.let { "Bearer $it" }
+            val cleanPath = path.trim().trimStart('/')
+            val resp = gitHubApi.getFileContent(
+                authHeader = authHeader,
+                owner = parts[0],
+                repo = parts[1],
+                path = cleanPath,
+                ref = branch.ifBlank { "main" }
+            )
+            if (!resp.isSuccessful) {
+                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "قراءة الملف", resp.headers()).userMessage)
+            }
+            val rawBase64 = resp.body()?.content.orEmpty().replace("\n", "").replace("\r", "")
+            if (rawBase64.isBlank()) return@runCatching ""
+            val decoded = String(android.util.Base64.decode(rawBase64, android.util.Base64.DEFAULT), Charsets.UTF_8)
+            if (decoded.length > 30000) decoded.take(30000) + "\n\n... (تم اختصار المعاينة)" else decoded
         }
     }
 
@@ -3118,4 +3151,119 @@ $buildBlock
         uses: actions/deploy-pages@v4
 """
     }
+
+    suspend fun listRepositoriesForSigningSecrets(): Result<List<GitHubRepoItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+                ?: error("سجّل دخولك إلى GitHub أولاً لعرض مستودعاتك.")
+            val authHeader = "Bearer $token"
+            val resp = gitHubApi.getUserRepos(authHeader = authHeader, perPage = 100)
+            if (!resp.isSuccessful) {
+                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "جلب المستودعات", resp.headers()).userMessage)
+            }
+            resp.body().orEmpty()
+                .sortedByDescending { it.updatedAt.orEmpty() }
+                .map(::mapRepoDtoToExploreItem)
+        }
+    }
+
+    suspend fun checkRepoSigningSecretStatus(
+        repoFullName: String,
+        secretName: String = "SIGNING_KEY_BASE64"
+    ): Result<RepoSigningSecretStatus> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+                ?: error("سجّل دخولك إلى GitHub أولاً.")
+            val parts = repoFullName.trim().split("/")
+            require(parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                "صيغة المستودع غير صحيحة. استخدم owner/repo"
+            }
+            val resp = gitHubApi.listActionsSecrets("Bearer $token", parts[0], parts[1])
+            if (!resp.isSuccessful) {
+                if (resp.code() == 403 || resp.code() == 404) {
+                    error("تعذر قراءة أسرار المستودع (${resp.code()}): تأكد أن التوكن يملك صلاحية repo أو Secrets: Read & Write.")
+                }
+                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "فحص أسرار المستودع", resp.headers()).userMessage)
+            }
+            val match = resp.body()?.secrets.orEmpty().firstOrNull { it.name.equals(secretName, ignoreCase = false) }
+            RepoSigningSecretStatus(
+                repoFullName = "${parts[0]}/${parts[1]}",
+                secretName = secretName,
+                exists = match != null,
+                updatedAt = match?.updatedAt
+            )
+        }
+    }
+
+    suspend fun pushUnifiedSigningKeyToRepoSecret(
+        repoFullName: String,
+        secretName: String = "SIGNING_KEY_BASE64"
+    ): Result<GitHubSecretSyncResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+                ?: error("سجّل دخولك إلى GitHub أولاً.")
+            val parts = repoFullName.trim().split("/")
+            require(parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                "صيغة المستودع غير صحيحة. استخدم owner/repo"
+            }
+            val owner = parts[0]
+            val repoName = parts[1]
+            val authHeader = "Bearer $token"
+
+            val unifiedKey = ensureAccountUnifiedKeystore().getOrElse {
+                error(it.message ?: "تعذر تجهيز مفتاح التوقيع الموحّد.")
+            }
+            val ksFile = File(unifiedKey.filePath)
+            require(ksFile.exists() && ksFile.length() > 0L) {
+                "ملف مفتاح التوقيع الموحّد غير موجود محلياً. قم بالمزامنة أولاً."
+            }
+
+            val base64KeystoreBytes = android.util.Base64.encodeToString(
+                ksFile.readBytes(),
+                android.util.Base64.NO_WRAP
+            ).toByteArray(Charsets.UTF_8)
+
+            val pkResp = gitHubApi.getActionsPublicKey(authHeader, owner, repoName)
+            if (!pkResp.isSuccessful) {
+                if (pkResp.code() == 403 || pkResp.code() == 404) {
+                    error("تعذر جلب المفتاح العام للمستودع (${pkResp.code()}). تأكد من تفعيل Actions ومنح التوكن صلاحية Secrets: Read & Write.")
+                }
+                error(GitHubErrorMapper.mapHttpFailure(pkResp.code(), "جلب المفتاح العام للمستودع", pkResp.headers()).userMessage)
+            }
+            val publicKeyDto = pkResp.body() ?: error("استجابة فارغة للمفتاح العام للمستودع.")
+            require(publicKeyDto.keyId.isNotBlank() && publicKeyDto.key.isNotBlank()) {
+                "بيانات المفتاح العام للمستودع غير مكتملة."
+            }
+
+            val encryptedValue = GitHubSecretsCrypto.seal(
+                plaintext = base64KeystoreBytes,
+                recipientPublicKeyBase64 = publicKeyDto.key
+            )
+            base64KeystoreBytes.fill(0)
+
+            val putResp = gitHubApi.createOrUpdateActionsSecret(
+                authHeader = authHeader,
+                owner = owner,
+                repo = repoName,
+                secretName = secretName,
+                body = PutGitHubActionsSecretRequestDto(
+                    encryptedValue = encryptedValue,
+                    keyId = publicKeyDto.keyId
+                )
+            )
+            if (!putResp.isSuccessful) {
+                if (putResp.code() == 403 || putResp.code() == 404) {
+                    error("رفض GitHub حفظ السر (${putResp.code()}). تأكد من صلاحية repo أو Secrets: Read & Write في التوكن.")
+                }
+                error(GitHubErrorMapper.mapHttpFailure(putResp.code(), "حفظ سر التوقيع", putResp.headers()).userMessage)
+            }
+
+            GitHubSecretSyncResult(
+                repoFullName = "$owner/$repoName",
+                secretName = secretName,
+                createdNew = putResp.code() == 201
+            )
+        }
+    }
+
 }

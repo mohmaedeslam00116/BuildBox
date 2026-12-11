@@ -66,6 +66,18 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.KeystoreEntity
+import com.example.ui.theme.SemanticWarning
+import com.example.ui.theme.SemanticSuccess
+import com.example.ui.theme.SemanticDanger
+import com.example.ui.GitHubSecretPushState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.foundation.clickable
 import com.example.ui.components.BuildBoxCard
 import com.example.ui.components.PrimaryPillButton
 import com.example.ui.theme.BuildBoxTheme
@@ -77,7 +89,12 @@ fun KeystoreManagerScreen(
     keystores: List<KeystoreEntity>,
     userLogin: String? = null,
     isSyncingUnifiedKey: Boolean = false,
+    secretPushState: GitHubSecretPushState = GitHubSecretPushState(),
     onSyncUnifiedKey: () -> Unit = {},
+    onOpenSecretPushSheet: () -> Unit = {},
+    onSelectSecretTargetRepo: (String) -> Unit = {},
+    onPushSecretToRepo: (String) -> Unit = {},
+    onClearSecretPushMessage: () -> Unit = {},
     onSelectKeystore: (KeystoreEntity) -> Unit,
     onExportKeystore: (KeystoreEntity) -> Unit,
     onCreateKeystore: (alias: String, password: String, validityYears: Int, onDone: () -> Unit) -> Unit,
@@ -88,6 +105,7 @@ fun KeystoreManagerScreen(
     val context = LocalContext.current
     var showCreateSheet by remember { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
+    var showSecretPushSheet by remember { mutableStateOf(false) }
 
     val unifiedKey = remember(keystores) {
         keystores.firstOrNull { it.id.startsWith("ks-account-") } ?: keystores.firstOrNull { it.isSelected }
@@ -282,6 +300,19 @@ fun KeystoreManagerScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("نسخ Base64 للمستودعات العامة (Secrets)")
                                 }
+                                Button(
+                                    onClick = {
+                                        onClearSecretPushMessage()
+                                        onOpenSecretPushSheet()
+                                        showSecretPushSheet = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("إرسال SIGNING_KEY_BASE64 إلى GitHub Secrets مباشرة")
+                                }
                             }
                         }
                     }
@@ -409,6 +440,261 @@ fun KeystoreManagerScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+
+    if (showSecretPushSheet) {
+        var repoQuery by remember(secretPushState.selectedRepoFullName) {
+            mutableStateOf(secretPushState.selectedRepoFullName)
+        }
+        val filteredRepos = remember(secretPushState.availableRepos, repoQuery) {
+            val q = repoQuery.trim()
+            if (q.isBlank()) secretPushState.availableRepos
+            else secretPushState.availableRepos.filter {
+                it.fullName.contains(q, ignoreCase = true) ||
+                    it.name.contains(q, ignoreCase = true)
+            }
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { showSecretPushSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "إرسال المفتاح إلى GitHub Secrets",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    IconButton(onClick = { showSecretPushSheet = false }) {
+                        Icon(Icons.Rounded.Close, contentDescription = "إغلاق")
+                    }
+                }
+
+                Text(
+                    text = "يشفّر BuildBox مفتاحك محلياً بصيغة LibSodium Sealed Box ويرفعه مباشرة إلى المستودع باسم SIGNING_KEY_BASE64 دون فتح المتصفح.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    OutlinedTextField(
+                        value = repoQuery,
+                        onValueChange = {
+                            repoQuery = it
+                            onSelectSecretTargetRepo(it)
+                        },
+                        label = { Text("owner/repo") },
+                        placeholder = { Text("username/my-android-app") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = extended.outlineVariant
+                        )
+                    )
+                }
+
+                if (secretPushState.selectedRepoFullName.contains("/")) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = extended.surfaceLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            when {
+                                secretPushState.isCheckingSecret -> {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Text(
+                                        text = "جاري فحص حالة SIGNING_KEY_BASE64 في المستودع...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                secretPushState.secretExistsInRepo == true -> {
+                                    Icon(
+                                        Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = SemanticSuccess,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "SIGNING_KEY_BASE64 موجود بالفعل في المستودع" +
+                                            (secretPushState.secretUpdatedAt?.take(10)?.let { " (آخر تحديث: $it)" } ?: ""),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SemanticSuccess,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                secretPushState.secretExistsInRepo == false -> {
+                                    Icon(
+                                        Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = SemanticWarning,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "SIGNING_KEY_BASE64 غير مضاف بعد في هذا المستودع",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SemanticWarning,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                else -> {
+                                    Icon(
+                                        Icons.Rounded.VpnKey,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "جاهز لتشفير وإرسال SIGNING_KEY_BASE64",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (secretPushState.statusMessage != null) {
+                    val accent = if (secretPushState.isError) SemanticDanger else SemanticSuccess
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = accent.copy(alpha = 0.14f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = secretPushState.statusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = accent,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = { onPushSecretToRepo(repoQuery) },
+                    enabled = !secretPushState.isPushingSecret && repoQuery.trim().contains("/"),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    if (secretPushState.isPushingSecret) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("جاري التشفير والإرسال...")
+                    } else {
+                        Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("تشفير وإرسال SIGNING_KEY_BASE64")
+                    }
+                }
+
+                if (secretPushState.isLoadingRepos) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("جاري تحميل مستودعاتك...", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (filteredRepos.isNotEmpty()) {
+                    Text(
+                        text = "أو اختر من مستودعاتك:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(190.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(filteredRepos, key = { it.fullName }) { repo ->
+                            val selected = repo.fullName.equals(secretPushState.selectedRepoFullName, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else extended.surfaceLow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        repoQuery = repo.fullName
+                                        onSelectSecretTargetRepo(repo.fullName)
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(
+                                            text = repo.fullName,
+                                            style = CodeTypography.CodeSmall,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = if (repo.isPrivate) Icons.Rounded.Lock else Icons.Rounded.Public,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
     }

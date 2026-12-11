@@ -201,6 +201,7 @@ fun BuildBoxApp(
     val selfUpdateState by viewModel.selfUpdateState.collectAsStateWithLifecycle()
     val whatsNewState by viewModel.whatsNewState.collectAsStateWithLifecycle()
     val isSyncingUnifiedKey by viewModel.isSyncingUnifiedKey.collectAsStateWithLifecycle()
+    val secretPushState by viewModel.secretPushState.collectAsStateWithLifecycle()
     val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
@@ -567,7 +568,12 @@ fun BuildBoxApp(
                     keystores = keystores,
                     userLogin = userProfile?.login,
                     isSyncingUnifiedKey = isSyncingUnifiedKey,
+                    secretPushState = secretPushState,
                     onSyncUnifiedKey = { viewModel.syncUnifiedAccountKeystore(silent = false) },
+                    onOpenSecretPushSheet = { viewModel.loadReposForSecretPush() },
+                    onSelectSecretTargetRepo = viewModel::selectRepoForSecretPush,
+                    onPushSecretToRepo = { repo -> viewModel.pushUnifiedKeyToRepoSecret(repo) },
+                    onClearSecretPushMessage = viewModel::clearSecretPushMessage,
                     onSelectKeystore = viewModel::selectKeystore,
                     onExportKeystore = viewModel::exportKeystore,
                     onCreateKeystore = viewModel::createKeystore,
@@ -719,6 +725,8 @@ fun BuildBoxApp(
                     onOpenPreview = viewModel::openExploreRepoPreview,
                     onClosePreview = viewModel::closeExploreRepoPreview,
                     onNavigatePreviewPath = viewModel::navigateExplorePreviewPath,
+                    onOpenPreviewFile = viewModel::openExploreFilePreview,
+                    onClosePreviewFile = viewModel::closeExploreFilePreview,
                     onSearchTopic = { topic ->
                         viewModel.loadExploreGitHub(
                             query = topic,
