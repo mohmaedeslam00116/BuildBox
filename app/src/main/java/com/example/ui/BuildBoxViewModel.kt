@@ -15,6 +15,7 @@ import com.example.data.local.ProjectEntity
 import com.example.data.model.BuildOutputType
 import com.example.data.model.BuildStatus
 import com.example.data.model.GitHubRepoItem
+import com.example.data.model.GitHubRepoTreeEntry
 import com.example.data.model.GitHubUserProfile
 import com.example.data.model.LocalProjectZipInfo
 import com.example.data.model.OAuthDeviceFlowPrompt

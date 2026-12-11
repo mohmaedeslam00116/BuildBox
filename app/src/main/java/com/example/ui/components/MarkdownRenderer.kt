@@ -318,7 +318,7 @@ fun GitHubMarkdownView(
     val blocks = remember(markdown) { MarkdownParser.parse(markdown) }
     val extended = BuildBoxTheme.extended
     val linkColor = MaterialTheme.colorScheme.primary
-    val codeBg = extended.surfaceMedium
+    val codeBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         SelectionContainer {

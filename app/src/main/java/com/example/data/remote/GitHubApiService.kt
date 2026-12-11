@@ -346,30 +346,6 @@ interface GitHubOAuthService {
     ): Response<OAuthTokenResponseDto>
 
 
-    @GET("repos/{owner}/{repo}/actions/secrets/public-key")
-    suspend fun getActionsPublicKey(
-        @Header("Authorization") authHeader: String,
-        @Path("owner") owner: String,
-        @Path("repo") repo: String
-    ): Response<GitHubActionsPublicKeyDto>
-
-    @GET("repos/{owner}/{repo}/actions/secrets")
-    suspend fun listActionsSecrets(
-        @Header("Authorization") authHeader: String,
-        @Path("owner") owner: String,
-        @Path("repo") repo: String,
-        @Query("per_page") perPage: Int = 50
-    ): Response<GitHubActionsSecretsListDto>
-
-    @PUT("repos/{owner}/{repo}/actions/secrets/{secret_name}")
-    suspend fun createOrUpdateActionsSecret(
-        @Header("Authorization") authHeader: String,
-        @Path("owner") owner: String,
-        @Path("repo") repo: String,
-        @Path("secret_name") secretName: String,
-        @Body body: PutGitHubActionsSecretRequestDto
-    ): Response<Unit>
-
     companion object {
         fun create(): GitHubOAuthService {
             val client = OkHttpClient.Builder()
@@ -656,6 +632,31 @@ interface GitHubApiService {
         @Path("owner") owner: String,
         @Path("repo") repo: String,
         @Path("run_id") runId: Long
+    ): Response<Unit>
+
+
+    @GET("repos/{owner}/{repo}/actions/secrets/public-key")
+    suspend fun getActionsPublicKey(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubActionsPublicKeyDto>
+
+    @GET("repos/{owner}/{repo}/actions/secrets")
+    suspend fun listActionsSecrets(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<GitHubActionsSecretsListDto>
+
+    @PUT("repos/{owner}/{repo}/actions/secrets/{secret_name}")
+    suspend fun createOrUpdateActionsSecret(
+        @Header("Authorization") authHeader: String,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("secret_name") secretName: String,
+        @Body body: PutGitHubActionsSecretRequestDto
     ): Response<Unit>
 
     companion object {
