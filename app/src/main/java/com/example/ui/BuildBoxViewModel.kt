@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
@@ -833,14 +835,14 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             )
         }
         viewModelScope.launch {
-            val (readmeRes, filesRes) = kotlinx.coroutines.coroutineScope {
+            val (readmeRes, filesRes) = coroutineScope {
                 val readmeDeferred = async {
                     repository.fetchRepoReadme(repo.fullName, repo.defaultBranch)
                 }
                 val filesDeferred = async {
                     repository.listRepoDirectory(repo.fullName, "", repo.defaultBranch)
                 }
-                Pair(readmeDeferred.await(), filesDeferred.await())
+                readmeDeferred.await() to filesDeferred.await()
             }
             _exploreGitHubState.update { current ->
                 val currentPreview = current.preview ?: return@update current
