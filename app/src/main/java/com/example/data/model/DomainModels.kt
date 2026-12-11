@@ -80,7 +80,27 @@ data class GitHubRepoItem(
     val branches: List<String> = listOf("main", "develop"),
     val description: String = "",
     val starsCount: Int = 0,
+    val forksCount: Int = 0,
+    val licenseName: String = "",
+    val topics: List<String> = emptyList(),
+    val archived: Boolean = false,
     val htmlUrl: String = ""
+)
+
+data class GitHubRepoTreeEntry(
+    val name: String,
+    val path: String,
+    val type: String,
+    val sizeBytes: Long = 0L
+)
+
+data class GitHubRepoPreviewData(
+    val repo: GitHubRepoItem,
+    val readmeMarkdown: String = "",
+    val currentPath: String = "",
+    val entries: List<GitHubRepoTreeEntry> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null
 )
 
 data class GitHubUserProfile(

@@ -62,6 +62,12 @@ data class UpdateRepoVisibilityRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class GitHubLicenseDto(
+    @Json(name = "spdx_id") val spdxId: String? = null,
+    val name: String? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class GitHubRepoDto(
     val name: String,
     @Json(name = "full_name") val fullName: String,
@@ -71,7 +77,19 @@ data class GitHubRepoDto(
     @Json(name = "default_branch") val defaultBranch: String = "main",
     val description: String? = null,
     @Json(name = "stargazers_count") val stargazersCount: Int = 0,
+    @Json(name = "forks_count") val forksCount: Int = 0,
+    val license: GitHubLicenseDto? = null,
+    val topics: List<String> = emptyList(),
+    val archived: Boolean = false,
     @Json(name = "html_url") val htmlUrl: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class GitHubDirEntryDto(
+    val name: String,
+    val path: String,
+    val type: String,
+    val size: Long = 0L
 )
 
 @JsonClass(generateAdapter = true)
@@ -400,6 +418,23 @@ interface GitHubApiService {
         @Path("owner") owner: String,
         @Path("repo") repo: String
     ): Response<List<GitHubBranchDto>>
+
+    @GET("repos/{owner}/{repo}/contents/{path}")
+    suspend fun listRepoContents(
+        @Header("Authorization") authHeader: String?,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String = "",
+        @Query("ref") ref: String
+    ): Response<List<GitHubDirEntryDto>>
+
+    @GET("repos/{owner}/{repo}/readme")
+    suspend fun getRepoReadme(
+        @Header("Authorization") authHeader: String?,
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("ref") ref: String
+    ): Response<GitHubContentDto>
 
     @GET("repos/{owner}/{repo}/contents/{path}")
     suspend fun getFileContent(

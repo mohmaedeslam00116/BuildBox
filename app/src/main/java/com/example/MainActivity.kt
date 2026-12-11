@@ -708,6 +708,24 @@ fun BuildBoxApp(
                             sortBy = sortBy
                         )
                     },
+                    onLoadMore = {
+                        viewModel.loadExploreGitHub(
+                            query = exploreGitHubState.query,
+                            filterKey = exploreGitHubState.selectedFilter,
+                            sortBy = exploreGitHubState.sortBy,
+                            append = true
+                        )
+                    },
+                    onOpenPreview = viewModel::openExploreRepoPreview,
+                    onClosePreview = viewModel::closeExploreRepoPreview,
+                    onNavigatePreviewPath = viewModel::navigateExplorePreviewPath,
+                    onSearchTopic = { topic ->
+                        viewModel.loadExploreGitHub(
+                            query = topic,
+                            filterKey = "TRENDING",
+                            sortBy = exploreGitHubState.sortBy
+                        )
+                    },
                     onDownloadRepoZip = viewModel::downloadExploreRepoZip,
                     onDismissMessage = viewModel::clearExploreMessages
                 )

@@ -149,9 +149,13 @@ data class ExploreGitHubUiState(
     val query: String = "",
     val selectedFilter: String = "TRENDING",
     val sortBy: String = "stars",
+    val page: Int = 1,
+    val canLoadMore: Boolean = false,
     val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
     val downloadingRepoFullName: String? = null,
     val repos: List<GitHubRepoItem> = emptyList(),
+    val preview: com.example.data.model.GitHubRepoPreviewData? = null,
     val infoMessage: String? = null,
     val error: String? = null
 )
@@ -766,33 +770,51 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     fun loadExploreGitHub(
         query: String = _exploreGitHubState.value.query,
         filterKey: String = _exploreGitHubState.value.selectedFilter,
-        sortBy: String = _exploreGitHubState.value.sortBy
+        sortBy: String = _exploreGitHubState.value.sortBy,
+        append: Boolean = false
     ) {
+        val targetPage = if (append) _exploreGitHubState.value.page + 1 else 1
         viewModelScope.launch {
             _exploreGitHubState.update {
                 it.copy(
                     query = query,
                     selectedFilter = filterKey,
                     sortBy = sortBy,
-                    isLoading = true,
-                    error = null
+                    isLoading = !append,
+                    isLoadingMore = append,
+                    error = null,
+                    infoMessage = null
                 )
             }
-            val result = repository.exploreGitHubRepositories(
+            repository.exploreGitHubRepositories(
                 query = query,
                 filterKey = filterKey,
-                sortBy = sortBy
-            )
-            result.fold(
-                onSuccess = { list ->
-                    _exploreGitHubState.update { it.copy(isLoading = false, repos = list) }
-                },
-                onFailure = { err ->
-                    _exploreGitHubState.update {
-                        it.copy(isLoading = false, error = err.message ?: "تعذّر جلب مستودعات GitHub.")
+                sortBy = sortBy,
+                page = targetPage
+            ).onSuccess { (items, hasMore) ->
+                _exploreGitHubState.update { current ->
+                    val merged = if (append) {
+                        (current.repos + items).distinctBy { it.fullName }
+                    } else {
+                        items
                     }
+                    current.copy(
+                        isLoading = false,
+                        isLoadingMore = false,
+                        page = targetPage,
+                        canLoadMore = hasMore,
+                        repos = merged
+                    )
                 }
-            )
+            }.onFailure { err ->
+                _exploreGitHubState.update {
+                    it.copy(
+                        isLoading = false,
+                        isLoadingMore = false,
+                        error = err.message ?: "تعذّر جلب مستودعات GitHub."
+                    )
+                }
+            }
         }
     }
 
@@ -800,34 +822,95 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         _exploreGitHubState.update { it.copy(query = query) }
     }
 
+    fun openExploreRepoPreview(repo: GitHubRepoItem) {
+        _exploreGitHubState.update {
+            it.copy(
+                preview = com.example.data.model.GitHubRepoPreviewData(
+                    repo = repo,
+                    currentPath = "",
+                    isLoading = true
+                )
+            )
+        }
+        viewModelScope.launch {
+            val readmeDeferred = kotlinx.coroutines.async {
+                repository.fetchRepoReadme(repo.fullName, repo.defaultBranch)
+            }
+            val filesDeferred = kotlinx.coroutines.async {
+                repository.listRepoDirectory(repo.fullName, "", repo.defaultBranch)
+            }
+            val readmeRes = readmeDeferred.await()
+            val filesRes = filesDeferred.await()
+            _exploreGitHubState.update { current ->
+                val currentPreview = current.preview ?: return@update current
+                if (currentPreview.repo.fullName != repo.fullName) return@update current
+                current.copy(
+                    preview = currentPreview.copy(
+                        readmeMarkdown = readmeRes.getOrDefault(""),
+                        entries = filesRes.getOrDefault(emptyList()),
+                        isLoading = false,
+                        error = filesRes.exceptionOrNull()?.message
+                    )
+                )
+            }
+        }
+    }
+
+    fun navigateExplorePreviewPath(path: String) {
+        val currentPreview = _exploreGitHubState.value.preview ?: return
+        _exploreGitHubState.update {
+            it.copy(preview = currentPreview.copy(currentPath = path, isLoading = true, error = null))
+        }
+        viewModelScope.launch {
+            repository.listRepoDirectory(
+                repoFullName = currentPreview.repo.fullName,
+                path = path,
+                branch = currentPreview.repo.defaultBranch
+            ).onSuccess { entries ->
+                _exploreGitHubState.update { current ->
+                    val latest = current.preview ?: return@update current
+                    current.copy(preview = latest.copy(entries = entries, isLoading = false))
+                }
+            }.onFailure { err ->
+                _exploreGitHubState.update { current ->
+                    val latest = current.preview ?: return@update current
+                    current.copy(preview = latest.copy(isLoading = false, error = err.message ?: "تعذّر فتح المجلد."))
+                }
+            }
+        }
+    }
+
+    fun closeExploreRepoPreview() {
+        _exploreGitHubState.update { it.copy(preview = null) }
+    }
+
     fun downloadExploreRepoZip(repo: GitHubRepoItem) {
         if (_exploreGitHubState.value.downloadingRepoFullName != null) return
         viewModelScope.launch {
             _exploreGitHubState.update {
-                it.copy(downloadingRepoFullName = repo.fullName, error = null, infoMessage = null)
+                it.copy(
+                    downloadingRepoFullName = repo.fullName,
+                    error = null,
+                    infoMessage = null
+                )
             }
-            val res = repository.downloadRepoZipToDownloads(
-                repoFullName = repo.fullName,
-                branch = repo.defaultBranch
-            )
-            res.fold(
-                onSuccess = { savedPath ->
+            repository.downloadRepoZipToDownloads(repo.fullName, repo.defaultBranch)
+                .onSuccess { savedLabel ->
                     _exploreGitHubState.update {
                         it.copy(
                             downloadingRepoFullName = null,
-                            infoMessage = "تم تنزيل ${repo.name} بنجاح إلى: $savedPath"
-                        )
-                    }
-                },
-                onFailure = { err ->
-                    _exploreGitHubState.update {
-                        it.copy(
-                            downloadingRepoFullName = null,
-                            error = err.message ?: "تعذّر تنزيل أرشيف المشروع."
+                            infoMessage = "تم تنزيل ${repo.name} بنجاح إلى: $savedLabel"
                         )
                     }
                 }
-            )
+                .onFailure { err ->
+                    _exploreGitHubState.update {
+                        it.copy(
+                            downloadingRepoFullName = null,
+                            error = err.message ?: "تعذّر تنزيل المشروع."
+                        )
+                    }
+                }
         }
     }
 

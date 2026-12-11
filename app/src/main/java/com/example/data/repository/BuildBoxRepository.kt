@@ -2134,11 +2134,34 @@ class BuildBoxRepository(
         }.getOrNull()
     }
 
+    private fun mapRepoDtoToExploreItem(dto: GitHubRepoDto): GitHubRepoItem {
+        val rawLicense = dto.license?.spdxId?.takeIf { it.isNotBlank() && it != "NOASSERTION" }
+            ?: dto.license?.name?.takeIf { it.isNotBlank() && it != "Other" }
+            ?: ""
+        return GitHubRepoItem(
+            fullName = dto.fullName,
+            name = dto.name,
+            isPrivate = dto.private,
+            language = dto.language ?: "Code",
+            updatedLabel = formatIsoRelative(dto.updatedAt),
+            defaultBranch = dto.defaultBranch,
+            branches = listOf(dto.defaultBranch),
+            description = dto.description.orEmpty(),
+            starsCount = dto.stargazersCount,
+            forksCount = dto.forksCount,
+            licenseName = rawLicense,
+            topics = dto.topics.take(5),
+            archived = dto.archived,
+            htmlUrl = dto.htmlUrl.ifBlank { "https://github.com/${dto.fullName}" }
+        )
+    }
+
     suspend fun exploreGitHubRepositories(
         query: String,
         filterKey: String,
-        sortBy: String
-    ): Result<List<GitHubRepoItem>> = withContext(Dispatchers.IO) {
+        sortBy: String,
+        page: Int = 1
+    ): Result<Pair<List<GitHubRepoItem>, Boolean>> = withContext(Dispatchers.IO) {
         runCatching {
             val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
             val authHeader = token?.let { "Bearer $it" }
@@ -2147,7 +2170,7 @@ class BuildBoxRepository(
                 if (authHeader == null) {
                     error("سجّل دخولك إلى GitHub لعرض مستودعاتك الخاصة.")
                 }
-                val resp = gitHubApi.getUserRepos(authHeader = authHeader, perPage = 60)
+                val resp = gitHubApi.getUserRepos(authHeader = authHeader, perPage = 80)
                 if (!resp.isSuccessful) {
                     error(GitHubErrorMapper.mapHttpFailure(resp.code(), "جلب مستودعاتك", resp.headers()).userMessage)
                 }
@@ -2156,27 +2179,15 @@ class BuildBoxRepository(
                     .filter { dto ->
                         q.isBlank() ||
                             dto.fullName.contains(q, ignoreCase = true) ||
-                            dto.description.orEmpty().contains(q, ignoreCase = true)
+                            dto.description.orEmpty().contains(q, ignoreCase = true) ||
+                            dto.language.orEmpty().contains(q, ignoreCase = true)
                     }
                     .let { list ->
                         if (sortBy == "stars") list.sortedByDescending { it.stargazersCount }
                         else list.sortedByDescending { it.updatedAt.orEmpty() }
                     }
-                    .map { dto ->
-                        GitHubRepoItem(
-                            fullName = dto.fullName,
-                            name = dto.name,
-                            isPrivate = dto.private,
-                            language = dto.language ?: "Code",
-                            updatedLabel = formatIsoRelative(dto.updatedAt),
-                            defaultBranch = dto.defaultBranch,
-                            branches = listOf(dto.defaultBranch),
-                            description = dto.description.orEmpty(),
-                            starsCount = dto.stargazersCount,
-                            htmlUrl = dto.htmlUrl.ifBlank { "https://github.com/${dto.fullName}" }
-                        )
-                    }
-                return@runCatching items
+                    .map(::mapRepoDtoToExploreItem)
+                return@runCatching Pair(items, false)
             }
 
             val trimmed = query.trim()
@@ -2184,6 +2195,8 @@ class BuildBoxRepository(
                 "ANDROID" -> "topic:android"
                 "FLUTTER" -> "topic:flutter"
                 "KOTLIN" -> "language:kotlin"
+                "PYTHON" -> "language:python"
+                "WEB" -> "language:typescript OR language:javascript"
                 else -> "stars:>200"
             }
             val finalQuery = when {
@@ -2193,30 +2206,83 @@ class BuildBoxRepository(
                 else -> qualifier
             }
 
+            val perPage = 25
             val resp = gitHubApi.searchRepositories(
                 authHeader = authHeader,
                 query = finalQuery,
                 sort = if (sortBy == "updated") "updated" else "stars",
                 order = "desc",
-                perPage = 30
+                perPage = perPage,
+                page = page.coerceAtLeast(1)
             )
             if (!resp.isSuccessful) {
                 error(GitHubErrorMapper.mapHttpFailure(resp.code(), "البحث في GitHub", resp.headers()).userMessage)
             }
-            resp.body()?.items.orEmpty().map { dto ->
-                GitHubRepoItem(
-                    fullName = dto.fullName,
-                    name = dto.name,
-                    isPrivate = dto.private,
-                    language = dto.language ?: "Code",
-                    updatedLabel = formatIsoRelative(dto.updatedAt),
-                    defaultBranch = dto.defaultBranch,
-                    branches = listOf(dto.defaultBranch),
-                    description = dto.description.orEmpty(),
-                    starsCount = dto.stargazersCount,
-                    htmlUrl = dto.htmlUrl.ifBlank { "https://github.com/${dto.fullName}" }
-                )
+            val body = resp.body()
+            val items = body?.items.orEmpty().map(::mapRepoDtoToExploreItem)
+            val totalCount = body?.totalCount ?: items.size
+            val hasMore = items.size >= perPage && (page * perPage) < totalCount && page < 10
+            Pair(items, hasMore)
+        }
+    }
+
+    suspend fun fetchRepoReadme(
+        repoFullName: String,
+        branch: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val parts = repoFullName.split("/")
+            if (parts.size != 2) error("اسم المستودع غير صالح.")
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+            val authHeader = token?.let { "Bearer $it" }
+            val resp = gitHubApi.getRepoReadme(
+                authHeader = authHeader,
+                owner = parts[0],
+                repo = parts[1],
+                ref = branch.ifBlank { "main" }
+            )
+            if (resp.code() == 404) return@runCatching ""
+            if (!resp.isSuccessful) {
+                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "قراءة README", resp.headers()).userMessage)
             }
+            val rawBase64 = resp.body()?.content.orEmpty().replace("\n", "").replace("\r", "")
+            if (rawBase64.isBlank()) return@runCatching ""
+            val decoded = String(android.util.Base64.decode(rawBase64, android.util.Base64.DEFAULT), Charsets.UTF_8)
+            if (decoded.length > 10000) decoded.take(10000) + "\n\n... (تم اختصار المعاينة)" else decoded
+        }
+    }
+
+    suspend fun listRepoDirectory(
+        repoFullName: String,
+        path: String,
+        branch: String
+    ): Result<List<com.example.data.model.GitHubRepoTreeEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val parts = repoFullName.split("/")
+            if (parts.size != 2) error("اسم المستودع غير صالح.")
+            val token = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }
+            val authHeader = token?.let { "Bearer $it" }
+            val cleanPath = path.trim().trim('/')
+            val resp = gitHubApi.listRepoContents(
+                authHeader = authHeader,
+                owner = parts[0],
+                repo = parts[1],
+                path = cleanPath,
+                ref = branch.ifBlank { "main" }
+            )
+            if (!resp.isSuccessful) {
+                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "تصفح ملفات المستودع", resp.headers()).userMessage)
+            }
+            resp.body().orEmpty()
+                .map { entry ->
+                    com.example.data.model.GitHubRepoTreeEntry(
+                        name = entry.name,
+                        path = entry.path,
+                        type = entry.type,
+                        sizeBytes = entry.size
+                    )
+                }
+                .sortedWith(compareBy<com.example.data.model.GitHubRepoTreeEntry> { it.type != "dir" }.thenBy { it.name.lowercase() })
         }
     }
 
