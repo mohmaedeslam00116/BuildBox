@@ -833,14 +833,15 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             )
         }
         viewModelScope.launch {
-            val readmeDeferred = kotlinx.coroutines.async {
-                repository.fetchRepoReadme(repo.fullName, repo.defaultBranch)
+            val (readmeRes, filesRes) = kotlinx.coroutines.coroutineScope {
+                val readmeDeferred = async {
+                    repository.fetchRepoReadme(repo.fullName, repo.defaultBranch)
+                }
+                val filesDeferred = async {
+                    repository.listRepoDirectory(repo.fullName, "", repo.defaultBranch)
+                }
+                Pair(readmeDeferred.await(), filesDeferred.await())
             }
-            val filesDeferred = kotlinx.coroutines.async {
-                repository.listRepoDirectory(repo.fullName, "", repo.defaultBranch)
-            }
-            val readmeRes = readmeDeferred.await()
-            val filesRes = filesDeferred.await()
             _exploreGitHubState.update { current ->
                 val currentPreview = current.preview ?: return@update current
                 if (currentPreview.repo.fullName != repo.fullName) return@update current

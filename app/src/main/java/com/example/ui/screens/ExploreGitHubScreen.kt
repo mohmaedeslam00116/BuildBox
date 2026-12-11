@@ -136,7 +136,7 @@ private fun languageVisualFor(language: String): LanguageVisualSpec {
         "html" -> LanguageVisualSpec(Color(0xFFE34C26), "<>", "MONOGRAM")
         "css" -> LanguageVisualSpec(Color(0xFF563D7C), "#", "MONOGRAM")
         "scss", "sass" -> LanguageVisualSpec(Color(0xFFC6538C), "S", "MONOGRAM")
-        "shell", "bash", "sh" -> LanguageVisualSpec(Color(0xFF89E051), "$_", "MONOGRAM")
+        "shell", "bash", "sh" -> LanguageVisualSpec(Color(0xFF89E051), "\$_", "MONOGRAM")
         "xml" -> LanguageVisualSpec(Color(0xFF0060AC), "XL", "MONOGRAM")
         "vue" -> LanguageVisualSpec(Color(0xFF41B883), "V", "MONOGRAM")
         "svelte" -> LanguageVisualSpec(Color(0xFFFF3E00), "Sv", "MONOGRAM")

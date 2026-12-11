@@ -2134,7 +2134,7 @@ class BuildBoxRepository(
         }.getOrNull()
     }
 
-    private fun mapRepoDtoToExploreItem(dto: GitHubRepoDto): GitHubRepoItem {
+    private fun mapRepoDtoToExploreItem(dto: com.example.data.remote.GitHubRepoDto): GitHubRepoItem {
         val rawLicense = dto.license?.spdxId?.takeIf { it.isNotBlank() && it != "NOASSERTION" }
             ?: dto.license?.name?.takeIf { it.isNotBlank() && it != "Other" }
             ?: ""
