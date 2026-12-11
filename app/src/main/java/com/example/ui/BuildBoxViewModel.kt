@@ -23,12 +23,19 @@ import com.example.data.remote.GitHubApiService
 import com.example.data.remote.PkceHelper
 import com.example.data.remote.GitTreeItemDto
 import com.example.data.repository.BuildBoxRepository
+import com.example.worker.BuildUploadWorker
+import com.example.worker.BuildUploadScheduler
+import androidx.work.workDataOf
+import androidx.work.WorkManager
+import androidx.work.WorkInfo
 import com.example.data.workflow.WorkflowYamlGenerator
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -277,6 +284,9 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
     private val _actionError = MutableStateFlow<String?>(null)
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
 
+    private val _isRefreshingLogs = MutableStateFlow(false)
+    val isRefreshingLogs: StateFlow<Boolean> = _isRefreshingLogs.asStateFlow()
+
     val selectedProject: StateFlow<ProjectEntity?> = combine(projects, _selectedProjectId) { list, id ->
         list.firstOrNull { it.id == id } ?: list.firstOrNull()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -495,40 +505,60 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
         }
         viewModelScope.launch {
             _newProjectUploadState.update {
-                it.copy(isUploading = true, errorMessage = null, progressMessage = "جاري التحضير...")
+                it.copy(isUploading = true, errorMessage = null, progressMessage = "جاري تجهيز الملف للرفع في الخلفية...")
             }
-            val result = repository.createRepoUploadAndBuild(
-                zipUri = Uri.parse(zipInfo.uriString),
-                repoName = repoName,
-                description = description,
-                isPrivate = isPrivate,
-                framework = framework,
-                buildType = buildType,
-                useExistingWorkflowIfPresent = useExistingWorkflowIfPresent,
-                enableGitHubReleases = enableGitHubReleases,
-                autoBumpVersion = autoBumpVersion,
-                releaseNotes = releaseNotes,
-                onStepProgress = { msg ->
-                    _newProjectUploadState.update { it.copy(progressMessage = msg) }
+            val stagedFile = repository.stageZipToCache(Uri.parse(zipInfo.uriString)).getOrElse { err ->
+                _newProjectUploadState.update {
+                    it.copy(
+                        isUploading = false,
+                        progressMessage = null,
+                        errorMessage = err.message ?: "تعذّر تجهيز ملف الـ ZIP للرفع."
+                    )
                 }
+                return@launch
+            }
+            val input = workDataOf(
+                BuildUploadWorker.KEY_MODE to BuildUploadWorker.MODE_CREATE_REPO,
+                BuildUploadWorker.KEY_STAGED_ZIP_PATH to stagedFile.absolutePath,
+                BuildUploadWorker.KEY_ZIP_URI to zipInfo.uriString,
+                BuildUploadWorker.KEY_REPO_NAME to repoName,
+                BuildUploadWorker.KEY_DESCRIPTION to description,
+                BuildUploadWorker.KEY_IS_PRIVATE to isPrivate,
+                BuildUploadWorker.KEY_FRAMEWORK to framework.name,
+                BuildUploadWorker.KEY_BUILD_TYPE to buildType.name,
+                BuildUploadWorker.KEY_USE_EXISTING_WORKFLOW to useExistingWorkflowIfPresent,
+                BuildUploadWorker.KEY_ENABLE_RELEASES to enableGitHubReleases,
+                BuildUploadWorker.KEY_AUTO_BUMP to autoBumpVersion,
+                BuildUploadWorker.KEY_RELEASE_NOTES to releaseNotes
             )
-            result.fold(
-                onSuccess = { run ->
-                    _newProjectUploadState.update { it.copy(isUploading = false, progressMessage = null) }
+            val request = BuildUploadScheduler.enqueueUpload(getApplication(), input)
+            val finalInfo = WorkManager.getInstance(getApplication())
+                .getWorkInfoByIdFlow(request.id)
+                .onEach { info ->
+                    if (info != null && !info.state.isFinished) {
+                        val msg = info.progress.getString(BuildUploadWorker.KEY_PROGRESS)
+                        if (!msg.isNullOrBlank()) {
+                            _newProjectUploadState.update { it.copy(progressMessage = msg) }
+                        }
+                    }
+                }
+                .firstOrNull { it != null && it.state.isFinished }
+            if (finalInfo?.state == WorkInfo.State.SUCCEEDED) {
+                val runId = finalInfo.outputData.getString(BuildUploadWorker.KEY_RESULT_RUN_ID).orEmpty()
+                val run = if (runId.isNotBlank()) repository.getBuildRunById(runId) else null
+                _newProjectUploadState.update { it.copy(isUploading = false, progressMessage = null) }
+                if (run != null) {
                     _selectedProjectId.value = run.projectId
                     _activeBuildRunId.value = run.id
                     onStarted(run)
-                },
-                onFailure = { err ->
-                    _newProjectUploadState.update {
-                        it.copy(
-                            isUploading = false,
-                            progressMessage = null,
-                            errorMessage = err.message ?: "فشل إنشاء المستودع وبدء البناء."
-                        )
-                    }
                 }
-            )
+            } else {
+                val errMsg = finalInfo?.outputData?.getString(BuildUploadWorker.KEY_ERROR)
+                    ?: "فشل إنشاء المستودع وبدء البناء."
+                _newProjectUploadState.update {
+                    it.copy(isUploading = false, progressMessage = null, errorMessage = errMsg)
+                }
+            }
         }
     }
 
@@ -716,6 +746,18 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
                     _actionError.value = err.message ?: "فشل تشغيل البناء."
                 }
             )
+        }
+    }
+
+    fun refreshFailedRunLogs(buildRun: BuildRunEntity) {
+        if (_isRefreshingLogs.value) return
+        viewModelScope.launch {
+            _isRefreshingLogs.value = true
+            val result = repository.refreshFailedRunLogs(buildRun)
+            result.onFailure { err ->
+                _actionError.value = err.message ?: "تعذّر جلب سجل البناء من GitHub."
+            }
+            _isRefreshingLogs.value = false
         }
     }
 
@@ -963,43 +1005,61 @@ class BuildBoxViewModel(application: Application) : AndroidViewModel(application
             _repoFilesState.update {
                 it.copy(
                     isUpdatingZip = true,
-                    zipProgress = if (pushCodeOnly) "جاري رفع الكود فقط..." else "جاري تحضير التحديث...",
+                    zipProgress = if (pushCodeOnly) "جاري تجهيز رفع الكود في الخلفية..." else "جاري تجهيز التحديث في الخلفية...",
                     infoMessage = null,
                     error = null
                 )
             }
-            val res = repository.updateExistingRepoFromZip(
-                project = project,
-                zipUri = zipUri,
-                buildType = buildType,
-                enableGitHubReleases = enableGitHubReleases,
-                autoBumpVersion = autoBumpVersion,
-                pushCodeOnly = pushCodeOnly,
-                releaseNotes = releaseNotes
-            ) { msg ->
-                _repoFilesState.update { it.copy(zipProgress = msg) }
+            val stagedFile = repository.stageZipToCache(zipUri).getOrElse { err ->
+                _repoFilesState.update {
+                    it.copy(isUpdatingZip = false, zipProgress = null, error = err.message ?: "تعذّر تجهيز ملف الـ ZIP.")
+                }
+                return@launch
             }
-            res.fold(
-                onSuccess = { run ->
-                    _repoFilesState.update {
-                        it.copy(
-                            isUpdatingZip = false,
-                            zipProgress = null,
-                            infoMessage = if (run == null) "تم رفع الكود إلى المستودع بنجاح (بدون تشغيل بناء أو Release)." else null
-                        )
-                    }
-                    if (run != null) {
-                        _activeBuildRunId.value = run.id
-                    }
-                    loadProjectFiles(project)
-                    onStarted(run)
-                },
-                onFailure = { err ->
-                    _repoFilesState.update {
-                        it.copy(isUpdatingZip = false, zipProgress = null, error = err.message ?: "فشل رفع التحديث")
+            val input = workDataOf(
+                BuildUploadWorker.KEY_MODE to BuildUploadWorker.MODE_UPDATE_REPO,
+                BuildUploadWorker.KEY_STAGED_ZIP_PATH to stagedFile.absolutePath,
+                BuildUploadWorker.KEY_ZIP_URI to zipUri.toString(),
+                BuildUploadWorker.KEY_PROJECT_ID to project.id,
+                BuildUploadWorker.KEY_BUILD_TYPE to buildType.name,
+                BuildUploadWorker.KEY_ENABLE_RELEASES to enableGitHubReleases,
+                BuildUploadWorker.KEY_AUTO_BUMP to autoBumpVersion,
+                BuildUploadWorker.KEY_PUSH_CODE_ONLY to pushCodeOnly,
+                BuildUploadWorker.KEY_RELEASE_NOTES to releaseNotes
+            )
+            val request = BuildUploadScheduler.enqueueUpload(getApplication(), input)
+            val finalInfo = WorkManager.getInstance(getApplication())
+                .getWorkInfoByIdFlow(request.id)
+                .onEach { info ->
+                    if (info != null && !info.state.isFinished) {
+                        val msg = info.progress.getString(BuildUploadWorker.KEY_PROGRESS)
+                        if (!msg.isNullOrBlank()) {
+                            _repoFilesState.update { it.copy(zipProgress = msg) }
+                        }
                     }
                 }
-            )
+                .firstOrNull { it != null && it.state.isFinished }
+            if (finalInfo?.state == WorkInfo.State.SUCCEEDED) {
+                val runId = finalInfo.outputData.getString(BuildUploadWorker.KEY_RESULT_RUN_ID).orEmpty()
+                val run = if (runId.isNotBlank()) repository.getBuildRunById(runId) else null
+                _repoFilesState.update {
+                    it.copy(
+                        isUpdatingZip = false,
+                        zipProgress = null,
+                        infoMessage = if (run == null) "تم رفع الكود إلى المستودع بنجاح (بدون تشغيل بناء أو Release)." else null
+                    )
+                }
+                if (run != null) {
+                    _activeBuildRunId.value = run.id
+                }
+                loadProjectFiles(project)
+                onStarted(run)
+            } else {
+                val errMsg = finalInfo?.outputData?.getString(BuildUploadWorker.KEY_ERROR) ?: "فشل رفع التحديث"
+                _repoFilesState.update {
+                    it.copy(isUpdatingZip = false, zipProgress = null, error = errMsg)
+                }
+            }
         }
     }
 

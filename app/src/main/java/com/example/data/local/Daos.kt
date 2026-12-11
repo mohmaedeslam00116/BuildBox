@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.example.data.model.BuildStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -44,6 +45,9 @@ interface BuildRunDao {
 
     @Query("SELECT * FROM build_runs WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): BuildRunEntity?
+
+    @Query("SELECT * FROM build_runs WHERE status = :status ORDER BY startedAtMillis DESC")
+    suspend fun getByStatus(status: BuildStatus): List<BuildRunEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(run: BuildRunEntity)

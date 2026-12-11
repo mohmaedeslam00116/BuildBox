@@ -13,8 +13,8 @@ android {
     minSdk = 24
     targetSdk = 36
     val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.trim()?.toIntOrNull()
-    versionCode = if (ciRunNumber != null) 2 + ciRunNumber else 3
-    versionName = if (ciRunNumber != null) "2.0.$ciRunNumber" else "2.0.1"
+    versionCode = if (ciRunNumber != null) 3 + ciRunNumber else 4
+    versionName = if (ciRunNumber != null) "2.4.$ciRunNumber" else "2.4.1"
 
     val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID")?.trim()?.takeIf { it.isNotBlank() } ?: ""
     buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
@@ -77,6 +77,7 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
   implementation(libs.kotlinx.coroutines.android)

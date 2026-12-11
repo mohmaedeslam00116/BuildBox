@@ -162,6 +162,7 @@ fun BuildBoxApp(
     val wizardDraft by viewModel.wizardDraft.collectAsStateWithLifecycle()
     val selectedProject by viewModel.selectedProject.collectAsStateWithLifecycle()
     val activeBuildRun by viewModel.activeBuildRun.collectAsStateWithLifecycle()
+    val isRefreshingLogs by viewModel.isRefreshingLogs.collectAsStateWithLifecycle()
     val apkInstallState by viewModel.apkInstallState.collectAsStateWithLifecycle()
     val pagesState by viewModel.pagesState.collectAsStateWithLifecycle()
     val selfUpdateState by viewModel.selfUpdateState.collectAsStateWithLifecycle()
@@ -553,6 +554,8 @@ fun BuildBoxApp(
             composable(BuildBoxRoutes.BUILD_FAILED) {
                 BuildFailedScreen(
                     buildRun = activeBuildRun,
+                    isRefreshingLogs = isRefreshingLogs,
+                    onRefreshLogs = { run -> viewModel.refreshFailedRunLogs(run) },
                     onRetryBuild = { run ->
                         viewModel.rerunBuild(run) {
                             navController.navigate(BuildBoxRoutes.BUILD_IN_PROGRESS) {

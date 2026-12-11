@@ -27,6 +27,7 @@ import com.example.data.remote.CreateTreeRequestDto
 import com.example.data.remote.DeleteFileRequestDto
 import com.example.data.remote.GitTreeItemDto
 import com.example.data.remote.GitHubApiService
+import com.example.worker.BuildMonitorScheduler
 import com.example.data.remote.GitHubOAuthService
 import com.example.data.remote.GitTreeEntryDto
 import com.example.data.remote.PutFileRequestDto
@@ -63,6 +64,12 @@ data class AppUpdateInfo(
     val assetApiUrl: String,
     val isNewerAvailable: Boolean
 )
+
+enum class BackgroundReconcileOutcome {
+    IDLE,
+    STILL_RUNNING,
+    COMPLETED_ALL
+}
 
 class BuildBoxRepository(
     private val context: Context,
@@ -687,7 +694,7 @@ class BuildBoxRepository(
                     "[$tag] ${step.name}"
                 }
                 val logs = if (status == BuildStatus.FAILED) {
-                    val failedJobId = jobsResp?.body()?.jobs?.firstOrNull()?.id
+                    val failedJobId = jobsResp?.body()?.jobs?.let { jobs -> jobs.firstOrNull { it.conclusion == "failure" } ?: jobs.firstOrNull() }?.id
                     val full = if (failedJobId != null) fetchFullJobLogs(auth, owner, repo, failedJobId) else null
                     if (!full.isNullOrBlank()) stepLines + "\n--- سجل البناء الكامل ---\n" + full else stepLines
                 } else {
@@ -1308,6 +1315,7 @@ class BuildBoxRepository(
         owner: String,
         repo: String
     ) {
+        runCatching { BuildMonitorScheduler.scheduleActiveBuildsCheck(context) }
         activeMonitorJobs[initialRun.id]?.cancel()
         activeMonitorJobs[initialRun.id] = repoScope.launch {
             var current = initialRun
@@ -1362,7 +1370,7 @@ class BuildBoxRepository(
                     var artifactSize = current.artifactSizeMb
                     var detailedLogs = logLines
                     if (mappedStatus == BuildStatus.FAILED) {
-                        val failedJobId = jobsResp?.body()?.jobs?.firstOrNull()?.id
+                        val failedJobId = jobsResp?.body()?.jobs?.let { jobs -> jobs.firstOrNull { it.conclusion == "failure" } ?: jobs.firstOrNull() }?.id
                         if (failedJobId != null) {
                             val fullLogs = fetchFullJobLogs(auth, owner, repo, failedJobId)
                             if (!fullLogs.isNullOrBlank()) {
@@ -2126,6 +2134,153 @@ class BuildBoxRepository(
         }.getOrNull()
     }
 
+    suspend fun getBuildRunById(id: String): BuildRunEntity? = withContext(Dispatchers.IO) {
+        buildRunDao.getById(id)
+    }
+
+    suspend fun stageZipToCache(zipUri: Uri): Result<java.io.File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val dir = java.io.File(context.cacheDir, "pending_uploads").apply { mkdirs() }
+            val target = java.io.File(dir, "upload_${java.util.UUID.randomUUID()}.zip")
+            context.contentResolver.openInputStream(zipUri)?.use { input ->
+                target.outputStream().use { output ->
+                    input.copyTo(output, bufferSize = 32 * 1024)
+                }
+            } ?: error("تعذّر فتح ملف الـ ZIP المحدد.")
+            if (target.length() <= 0L) {
+                target.delete()
+                error("ملف الـ ZIP فارغ.")
+            }
+            target
+        }
+    }
+
+    suspend fun reconcileRunningBuildsInBackground(): BackgroundReconcileOutcome = withContext(Dispatchers.IO) {
+        val runningRuns = buildRunDao.getByStatus(BuildStatus.RUNNING).take(5)
+        if (runningRuns.isEmpty()) {
+            runCatching { BuildMonitorScheduler.cancel(context) }
+            return@withContext BackgroundReconcileOutcome.IDLE
+        }
+
+        val auth = requireAuthHeader() ?: return@withContext BackgroundReconcileOutcome.STILL_RUNNING
+        var anyStillRunning = false
+
+        for (current in runningRuns) {
+            val parts = current.repoFullName.split("/")
+            if (parts.size != 2) continue
+            val (owner, repoName) = parts[0] to parts[1]
+
+            val runsResp = runCatching { gitHubApi.listWorkflowRuns(auth, owner, repoName, 10) }.getOrNull()
+            if (runsResp == null) {
+                anyStillRunning = true
+                continue
+            }
+            if (runsResp.code() == 401) {
+                return@withContext BackgroundReconcileOutcome.IDLE
+            }
+            if (runsResp.code() == 403 || runsResp.code() == 429) {
+                anyStillRunning = true
+                continue
+            }
+
+            val ghRun = selectCorrelatedRun(current, runsResp.body()?.workflowRuns.orEmpty())
+            if (ghRun == null) {
+                anyStillRunning = true
+                continue
+            }
+
+            val jobsResp = runCatching {
+                gitHubApi.listWorkflowRunJobs(auth, owner, repoName, ghRun.id)
+            }.getOrNull()
+            val jobs = jobsResp?.body()?.jobs.orEmpty()
+            val targetJob = jobs.firstOrNull { it.conclusion == "failure" } ?: jobs.firstOrNull()
+            val steps = targetJob?.steps.orEmpty()
+            val completedSteps = steps.count { it.status == "completed" }
+            val totalSteps = steps.size.coerceAtLeast(6)
+            val pct = if (ghRun.status == "completed") 100 else ((completedSteps.toFloat() / totalSteps) * 95f).toInt().coerceIn(10, 95)
+
+            val mappedStatus = when {
+                ghRun.status != "completed" -> BuildStatus.RUNNING
+                ghRun.conclusion == "success" -> BuildStatus.SUCCESS
+                ghRun.conclusion == "cancelled" -> BuildStatus.CANCELLED
+                else -> BuildStatus.FAILED
+            }
+
+            if (mappedStatus == BuildStatus.RUNNING) {
+                anyStillRunning = true
+                buildRunDao.upsert(
+                    current.copy(
+                        githubRunId = ghRun.id,
+                        runNumber = ghRun.runNumber,
+                        commitSha = ghRun.headSha.take(7).ifEmpty { current.commitSha },
+                        progressPercent = pct,
+                        currentStepIndex = completedSteps.coerceIn(0, 5)
+                    )
+                )
+                continue
+            }
+
+            val stepLines = steps.joinToString("\n") { step ->
+                val tag = when (step.conclusion) {
+                    "success" -> "تم"
+                    "failure" -> "خطأ"
+                    else -> if (step.status == "in_progress") "جاري" else "انتظار"
+                }
+                "[$tag] ${step.name}"
+            }.ifBlank { current.logsText }
+
+            var detailedLogs = stepLines
+            if (mappedStatus == BuildStatus.FAILED && targetJob != null) {
+                val fullLogs = fetchFullJobLogs(auth, owner, repoName, targetJob.id)
+                if (!fullLogs.isNullOrBlank()) {
+                    detailedLogs = stepLines + "\n--- سجل البناء الكامل ---\n" + fullLogs
+                }
+            }
+
+            var downloadUrl = current.artifactDownloadUrl
+            var artifactSize = current.artifactSizeMb
+            if (mappedStatus == BuildStatus.SUCCESS) {
+                val artResp = runCatching { gitHubApi.listRunArtifacts(auth, owner, repoName, ghRun.id) }.getOrNull()
+                val firstArt = artResp?.body()?.artifacts?.firstOrNull()
+                if (firstArt != null) {
+                    downloadUrl = firstArt.archiveDownloadUrl
+                    val mb = firstArt.sizeInBytes / (1024.0 * 1024.0)
+                    artifactSize = String.format(java.util.Locale.US, "%.1f MB", mb.coerceAtLeast(0.1))
+                }
+            }
+
+            val updated = current.copy(
+                githubRunId = ghRun.id,
+                runNumber = ghRun.runNumber,
+                commitSha = ghRun.headSha.take(7).ifEmpty { current.commitSha },
+                status = mappedStatus,
+                progressPercent = 100,
+                currentStepIndex = completedSteps.coerceIn(0, 5),
+                artifactDownloadUrl = downloadUrl,
+                artifactSizeMb = artifactSize,
+                logsText = detailedLogs,
+                finishedAtMillis = System.currentTimeMillis(),
+                errorHeadline = if (mappedStatus == BuildStatus.FAILED) "فشل البناء على GitHub Actions" else null,
+                errorDetail = if (mappedStatus == BuildStatus.FAILED) "انتهت المحاولة رقم #${ghRun.runNumber} بالحالة '${ghRun.conclusion}'." else null,
+                errorSuggestion = if (mappedStatus == BuildStatus.FAILED) "افحص سجل الخطوات أو تأكد من توافق إعدادات Gradle/Flutter في المشروع." else null
+            )
+            buildRunDao.upsert(updated)
+
+            if (mappedStatus == BuildStatus.SUCCESS && preferences.notifyBuildFinished.first()) {
+                showBuildResultNotification(context, updated.projectName, success = true, runNumber = updated.runNumber)
+            } else if (mappedStatus == BuildStatus.FAILED && preferences.notifyBuildFailed.first()) {
+                showBuildResultNotification(context, updated.projectName, success = false, runNumber = updated.runNumber)
+            }
+        }
+
+        if (anyStillRunning) {
+            BackgroundReconcileOutcome.STILL_RUNNING
+        } else {
+            runCatching { BuildMonitorScheduler.cancel(context) }
+            BackgroundReconcileOutcome.COMPLETED_ALL
+        }
+    }
+
     private fun fetchFullJobLogs(auth: String, owner: String, repo: String, jobId: Long): String? {
         return runCatching {
             val req = Request.Builder()
@@ -2135,10 +2290,74 @@ class BuildBoxRepository(
                 .build()
             downloadClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@runCatching null
-                val text = resp.body?.string().orEmpty()
+                val body = resp.body ?: return@runCatching null
+                val maxKeepBytes = 256 * 1024
+                val maxReadBytes = 2 * 1024 * 1024
+                val buffer = ByteArray(8192)
+                var totalRead = 0
+                val ring = java.io.ByteArrayOutputStream()
+                body.byteStream().use { input ->
+                    while (totalRead < maxReadBytes) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        totalRead += read
+                        ring.write(buffer, 0, read)
+                        if (ring.size() > maxKeepBytes * 2) {
+                            val current = ring.toByteArray()
+                            ring.reset()
+                            ring.write(current, current.size - maxKeepBytes, maxKeepBytes)
+                        }
+                    }
+                }
+                val rawBytes = ring.toByteArray()
+                val text = if (rawBytes.size > maxKeepBytes) {
+                    String(rawBytes, rawBytes.size - maxKeepBytes, maxKeepBytes, Charsets.UTF_8)
+                } else {
+                    String(rawBytes, Charsets.UTF_8)
+                }
                 if (text.length > 120_000) text.takeLast(120_000) else text
             }
         }.getOrNull()
+    }
+
+    suspend fun refreshFailedRunLogs(run: BuildRunEntity): Result<BuildRunEntity> = withContext(Dispatchers.IO) {
+        val runId = run.githubRunId
+            ?: return@withContext Result.failure(IllegalStateException("لا يوجد معرف تشغيل GitHub لهذه المحاولة."))
+        val parts = run.repoFullName.split("/")
+        if (parts.size != 2) {
+            return@withContext Result.failure(IllegalStateException("اسم المستودع غير صالح."))
+        }
+        val auth = requireAuthHeader()
+            ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
+
+        val (owner, repoName) = parts[0] to parts[1]
+        val jobsResp = runCatching { gitHubApi.listWorkflowRunJobs(auth, owner, repoName, runId) }.getOrNull()
+        val jobs = jobsResp?.body()?.jobs.orEmpty()
+        val failedJob = jobs.firstOrNull { it.conclusion == "failure" } ?: jobs.firstOrNull()
+            ?: return@withContext Result.failure(IllegalStateException("تعذّر العثور على سجل الوظيفة في GitHub Actions."))
+
+        val stepLines = failedJob.steps.joinToString("\n") { step ->
+            val tag = when (step.conclusion) {
+                "success" -> "تم"
+                "failure" -> "خطأ"
+                "skipped" -> "تخطي"
+                else -> if (step.status == "in_progress") "جاري" else "انتظار"
+            }
+            "[$tag] ${step.name}"
+        }
+
+        val fullLogs = fetchFullJobLogs(auth, owner, repoName, failedJob.id)
+            ?: return@withContext Result.failure(IllegalStateException("السجل الكامل غير متاح أو انتهت صلاحيته على GitHub."))
+
+        val mergedLogs = if (stepLines.isNotBlank()) {
+            "$stepLines\n--- سجل البناء الكامل ---\n$fullLogs"
+        } else {
+            fullLogs
+        }
+
+        val updated = run.copy(logsText = mergedLogs)
+        buildRunDao.upsert(updated)
+        Result.success(updated)
     }
 
     private fun showBuildResultNotification(
