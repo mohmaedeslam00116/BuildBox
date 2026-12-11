@@ -2162,7 +2162,7 @@ class BuildBoxRepository(
             return@withContext BackgroundReconcileOutcome.IDLE
         }
 
-        val auth = requireAuthHeader() ?: return@withContext BackgroundReconcileOutcome.STILL_RUNNING
+        val auth = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" } ?: return@withContext BackgroundReconcileOutcome.STILL_RUNNING
         var anyStillRunning = false
 
         for (current in runningRuns) {
@@ -2327,7 +2327,7 @@ class BuildBoxRepository(
         if (parts.size != 2) {
             return@withContext Result.failure(IllegalStateException("اسم المستودع غير صالح."))
         }
-        val auth = requireAuthHeader()
+        val auth = preferences.tokenFlow.first()?.takeIf { it.isNotBlank() }?.let { "Bearer $it" }
             ?: return@withContext Result.failure(IllegalStateException("يرجى تسجيل الدخول إلى GitHub أولاً."))
 
         val (owner, repoName) = parts[0] to parts[1]

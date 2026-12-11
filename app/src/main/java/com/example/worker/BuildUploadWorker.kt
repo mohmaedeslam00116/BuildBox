@@ -75,8 +75,8 @@ class BuildUploadWorker(
                 val description = inputData.getString(KEY_DESCRIPTION).orEmpty()
                 val isPrivate = inputData.getBoolean(KEY_IS_PRIVATE, true)
                 val framework = runCatching {
-                    ProjectFramework.valueOf(inputData.getString(KEY_FRAMEWORK) ?: ProjectFramework.ANDROID_KOTLIN.name)
-                }.getOrDefault(ProjectFramework.ANDROID_KOTLIN)
+                    ProjectFramework.valueOf(inputData.getString(KEY_FRAMEWORK) ?: ProjectFramework.KOTLIN_NATIVE.name)
+                }.getOrDefault(ProjectFramework.KOTLIN_NATIVE)
                 val useExistingWorkflow = inputData.getBoolean(KEY_USE_EXISTING_WORKFLOW, true)
 
                 val res = repository.createRepoUploadAndBuild(

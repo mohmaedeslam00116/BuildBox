@@ -549,9 +549,11 @@ fun BuildFailedScreen(
                 }
 
                 BuildBoxSearchField(
-                    query = logSearchQuery,
-                    onQueryChange = { logSearchQuery = it },
+                    value = logSearchQuery,
+                    onValueChange = { logSearchQuery = it },
                     placeholder = "ابحث في السجل (مثل: Gradle, Unresolved)...",
+                    searchContentDescription = "بحث في السجل",
+                    clearContentDescription = "مسح البحث",
                     modifier = Modifier.fillMaxWidth()
                 )
 
