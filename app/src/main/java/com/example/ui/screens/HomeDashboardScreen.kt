@@ -121,7 +121,9 @@ private const val HOME_AI_PROMPT_AR = """أنت مطوّر تطبيقات أند
 - في Flutter: لا تكتب ملفات المنصة التي يمكن توليدها. اجعل الـ workflow ينشئها بالأمر flutter create --platforms=android . ثم يحذف مجلد test، ويطبق تلقائيًا الصلاحيات وإعدادات أندرويد المطلوبة (ومنها INTERNET عند الحاجة) قبل البناء. وأي كود Kotlin أو ملف أصلي مخصص يجب أن يُحفظ في السورس ويُنسخ إلى مكانه بعد التوليد.
 - في Kotlin الأصلي: أرسل كل ملفات Gradle، ولا تعتمد على gradlew أو gradle-wrapper.jar، بل جهّز إصدار Gradle محددًا داخل الـ workflow.
 - استخدم إصدارات مستقرة ومتوافقة مع بعضها (Flutter و Java و Gradle و SDK والمكتبات).
-- لا تعتمد على ملفات غير موجودة (صور، خطوط، أيقونات، مفاتيح توقيع). وإذا احتاج التطبيق ملفًا مني أو مفتاح API فأخبرني باختصار، ولا تخترع مفاتيح أو روابط وهمية.
+- أضف في الـ workflow خطوة "Setup Unified Signing Key" قبل البناء لفك تشفير سر `${'$'}{{ secrets.SIGNING_KEY_BASE64 }}` (إذا وُجد) عبر `base64 -d` إلى `~/.android/debug.keystore` وتمرير `KEYSTORE_PATH` و`STORE_PASSWORD=android` و`KEY_ALIAS=androiddebugkey` و`KEY_PASSWORD=android` في `GITHUB_ENV`. واجعل `signingConfigs.release` يقرأ هذه المتغيرات تلقائياً (وإلا يستخدم `debug`)، واعتمد `GITHUB_RUN_NUMBER` لـ `versionCode` حتى تتثبت التحديثات فوق النسخ السابقة دون تعارض.
+- لا تطلب مني ملف keystore أو كلمات المرور يدوياً؛ لأن BuildBox يرسل `SIGNING_KEY_BASE64` مباشرة إلى GitHub Secrets بضغطة زر.
+- لا تعتمد على ملفات غير موجودة (صور، خطوط، أيقونات). وإذا احتاج التطبيق ملفًا مني أو مفتاح API فأخبرني باختصار، ولا تخترع مفاتيح أو روابط وهمية.
 
 الجودة:
 - كل الوظائف تعمل فعليًا: لا أزرار شكلية، ولا بيانات وهمية على أنها حقيقية، ولا TODO.
@@ -155,7 +157,9 @@ Build (Most Important):
 - In Flutter: do not write platform files that can be generated. Have the workflow generate them using `flutter create --platforms=android .`, then delete the `test` folder, and automatically apply required Android permissions and settings (including INTERNET when needed) before building. Any custom Kotlin or native file must be kept in the source and copied into place after generation.
 - In native Kotlin: include all Gradle files, do NOT rely on `gradlew` or `gradle-wrapper.jar`; instead set up a specific Gradle version inside the workflow.
 - Use stable, mutually compatible versions (Flutter, Java, Gradle, SDK, and libraries).
-- Do not rely on missing files (images, fonts, icons, signing keys). If the app needs a file or API key from me, tell me briefly, and never invent fake keys or URLs.
+- In the workflow, add a "Setup Unified Signing Key" step before building that decodes `${'$'}{{ secrets.SIGNING_KEY_BASE64 }}` (when present) via `base64 -d` into `~/.android/debug.keystore` and exports `KEYSTORE_PATH`, `STORE_PASSWORD=android`, `KEY_ALIAS=androiddebugkey`, and `KEY_PASSWORD=android` to `GITHUB_ENV`. Configure `signingConfigs.release` to read these env vars automatically (falling back to `debug`), and derive `versionCode` from `GITHUB_RUN_NUMBER` so updates install cleanly over previous builds.
+- Never ask me for raw keystore files or passwords manually; BuildBox pushes `SIGNING_KEY_BASE64` directly to GitHub Secrets in one tap.
+- Do not rely on missing files (images, fonts, icons). If the app needs a file or API key from me, tell me briefly, and never invent fake keys or URLs.
 
 Quality:
 - Every feature must actually work: no dummy buttons, no fake data presented as real, and no TODOs.
