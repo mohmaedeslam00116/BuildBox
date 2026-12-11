@@ -2149,7 +2149,7 @@ class BuildBoxRepository(
                 }
                 val resp = gitHubApi.getUserRepos(authHeader = authHeader, perPage = 60)
                 if (!resp.isSuccessful) {
-                    error(GitHubErrorMapper.mapHttpFailure(resp.code(), "جلب مستودعاتك", resp.headers()).arabicMessage)
+                    error(GitHubErrorMapper.mapHttpFailure(resp.code(), "جلب مستودعاتك", resp.headers()).userMessage)
                 }
                 val q = query.trim()
                 val items = resp.body().orEmpty()
@@ -2201,7 +2201,7 @@ class BuildBoxRepository(
                 perPage = 30
             )
             if (!resp.isSuccessful) {
-                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "البحث في GitHub", resp.headers()).arabicMessage)
+                error(GitHubErrorMapper.mapHttpFailure(resp.code(), "البحث في GitHub", resp.headers()).userMessage)
             }
             resp.body()?.items.orEmpty().map { dto ->
                 GitHubRepoItem(
@@ -2250,7 +2250,7 @@ class BuildBoxRepository(
                     val tempBytes = resp.body?.bytes() ?: error("ملف التنزيل فارغ.")
                     return@runCatching saveZipBytesToDownloads(fileName, tempBytes)
                 } else {
-                    error(GitHubErrorMapper.mapHttpFailure(resp.code, "تنزيل المشروع", resp.headers()).arabicMessage)
+                    error(GitHubErrorMapper.mapHttpFailure(resp.code, "تنزيل المشروع", resp.headers).userMessage)
                 }
             }
 

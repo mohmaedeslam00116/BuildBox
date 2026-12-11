@@ -993,7 +993,7 @@ private fun WhatsNewAndroidDialog(
 private fun BuildBoxSidebarDrawer(
     currentRoute: String?,
     userLogin: String?,
-    projects: List<com.example.data.model.ProjectSummary>,
+    projects: List<com.example.data.local.ProjectEntity>,
     onNavigateRoute: (String) -> Unit,
     onOpenProject: (String) -> Unit
 ) {

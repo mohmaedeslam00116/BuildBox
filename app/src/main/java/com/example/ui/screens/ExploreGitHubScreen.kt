@@ -230,7 +230,7 @@ fun ExploreGitHubScreen(
                         onClick = { onSelectSort("stars") },
                         label = { Text("الأكثر نجوماً") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = extended.surfaceElevated,
+                            selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                             selectedLabelColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
@@ -239,7 +239,7 @@ fun ExploreGitHubScreen(
                         onClick = { onSelectSort("updated") },
                         label = { Text("الأحدث تحديثاً") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = extended.surfaceElevated,
+                            selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                             selectedLabelColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
@@ -324,7 +324,7 @@ fun ExploreGitHubScreen(
                     ) {
                         BuildBoxTonalIcon(
                             icon = Icons.Rounded.Explore,
-                            tint = MaterialTheme.colorScheme.primary
+                            iconColor = MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = "لا توجد مستودعات مطابقة",
@@ -411,7 +411,7 @@ fun ExploreGitHubScreen(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = extended.surfaceElevated
+                                        color = MaterialTheme.colorScheme.surfaceVariant
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
