@@ -11,6 +11,7 @@ Thank you for considering a contribution to BuildBox.
 ## Development setup
 
 - JDK 21
+- Gradle 9.3.1 installed and available on PATH
 - Android Studio and a compatible Android SDK for the Android module
 - Git
 - Windows for validating the Windows desktop package
@@ -27,13 +28,13 @@ cd BuildBox
 Run the Android unit tests:
 
 ```bash
-./gradlew :app:testDebugUnitTest
+gradle :app:testDebugUnitTest
 ```
 
 Build the Android debug APK:
 
 ```bash
-./gradlew :app:assembleDebug
+gradle :app:assembleDebug
 ```
 
 Run the website checks/build:
@@ -43,7 +44,7 @@ npm install
 npm run build
 ```
 
-For Windows, use `gradlew.bat` instead of `./gradlew`.
+Use the same `gradle` commands in PowerShell; this repository does not currently include the Gradle Wrapper.
 
 If you cannot run a check locally, say so clearly in your pull request.
 
