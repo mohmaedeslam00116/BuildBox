@@ -90,7 +90,7 @@ cd BuildBox
 Build the Android app:
 
 ```bash
-./gradlew :app:assembleDebug
+gradle :app:assembleDebug
 ```
 
 On Windows PowerShell:
@@ -110,13 +110,13 @@ app/build/outputs/apk/debug/
 The desktop client is a separate Gradle module:
 
 ```bash
-./gradlew :desktop:run
+gradle :desktop:run
 ```
 
 To create a distributable package:
 
 ```bash
-./gradlew :desktop:createDistributable
+gradle :desktop:createDistributable
 ```
 
 On Windows, use `gradlew.bat` instead of `./gradlew`.
