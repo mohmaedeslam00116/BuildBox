@@ -422,6 +422,12 @@ fun ConnectGitHubScreen(
                     )
                 )
 
+                Text(
+                    text = "الصلاحيات المطلوبة: Classic PAT (repo, workflow, user) أو Fine-grained PAT (Contents, Actions, Secrets, Pages: Read & write).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 PrimaryPillButton(
                     text = "الاتصال بالرمز",
                     onClick = {

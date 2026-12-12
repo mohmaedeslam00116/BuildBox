@@ -246,7 +246,7 @@ class BuildBoxRepository(
                 throw IllegalStateException(msg)
             }
             val dto = response.body() ?: throw IllegalStateException("استجابة فارغة من GitHub")
-            val scopesHeader = response.headers()["X-OAuth-Scopes"] ?: "repo, workflow, user"
+            val scopesHeader = response.headers()["X-OAuth-Scopes"] ?: if (token.startsWith("github_pat_")) "fine-grained-pat" else "repo, workflow, user"
             val profile = GitHubUserProfile(
                 login = dto.login,
                 name = dto.name?.takeIf { it.isNotBlank() } ?: dto.login,
@@ -439,8 +439,12 @@ class BuildBoxRepository(
             projectDao.upsert(project)
 
             val filesToUpload = rawFiles.toMutableMap()
-            if (enableGitHubReleases && releaseNotes.isNotBlank()) {
-                filesToUpload[".github/RELEASE_NOTES.md"] = releaseNotes.trim().toByteArray(Charsets.UTF_8)
+            if (enableGitHubReleases) {
+                if (releaseNotes.isNotBlank()) {
+                    filesToUpload[".github/RELEASE_NOTES.md"] = releaseNotes.trim().toByteArray(Charsets.UTF_8)
+                } else {
+                    filesToUpload.remove(".github/RELEASE_NOTES.md")
+                }
             }
             var existingWorkflowKey = selectWorkflowKey(filesToUpload.keys, buildType)
             if (existingWorkflowKey == null && buildType == BuildOutputType.WINDOWS_APP) {
@@ -1014,8 +1018,12 @@ class BuildBoxRepository(
             val baseTreeSha = gitHubApi.getGitCommit(auth, owner, repo, headCommitSha).body()?.tree?.sha
 
             val filesToUpload = rawFiles.toMutableMap()
-            if (!pushCodeOnly && enableGitHubReleases && releaseNotes.isNotBlank()) {
-                filesToUpload[".github/RELEASE_NOTES.md"] = releaseNotes.trim().toByteArray(Charsets.UTF_8)
+            if (!pushCodeOnly && enableGitHubReleases) {
+                if (releaseNotes.isNotBlank()) {
+                    filesToUpload[".github/RELEASE_NOTES.md"] = releaseNotes.trim().toByteArray(Charsets.UTF_8)
+                } else {
+                    filesToUpload.remove(".github/RELEASE_NOTES.md")
+                }
             }
             val isRepoPrivate = if (pushCodeOnly) false else runCatching {
                 gitHubApi.getRepository(auth, owner, repo).body()?.private == true
@@ -1948,15 +1956,7 @@ class BuildBoxRepository(
         if (yamlText.contains("Auto Bump Version (+0.0.1)")) return yamlText
         val lines = yamlText.lines().toMutableList()
 
-        if (lines.none { it.trimStart().startsWith("permissions:") }) {
-            val jobsIdx = lines.indexOfFirst { it.trim() == "jobs:" }
-            val permLines = listOf("permissions:", "  contents: write", "")
-            if (jobsIdx != -1) {
-                lines.addAll(jobsIdx, permLines)
-            } else {
-                lines.addAll(0, permLines)
-            }
-        }
+        ensureContentsWritePermission(lines)
 
         val stepsIdx = lines.indexOfFirst { it.trim() == "steps:" }
         if (stepsIdx == -1) return lines.joinToString("\n")
@@ -2018,17 +2018,9 @@ class BuildBoxRepository(
         return lines.joinToString("\n")
     }
 
-    private fun injectGitHubReleaseStep(yamlText: String): String {
-        if (yamlText.contains("Publish APK to GitHub Releases")) {
-            return yamlText.replace(
-                "gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes \"تم النشر تلقائياً عبر BuildBox\" || true",
-                "if [ -f .github/RELEASE_NOTES.md ]; then gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes-file .github/RELEASE_NOTES.md || true; else gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes \"تم النشر تلقائياً عبر BuildBox\" || true; fi"
-            )
-        }
-        val lines = yamlText.lines().toMutableList()
-
-        // Ensure contents: write permission if no permissions block exists
-        if (lines.none { it.trimStart().startsWith("permissions:") }) {
+    private fun ensureContentsWritePermission(lines: MutableList<String>) {
+        val permIdx = lines.indexOfFirst { it.trimStart().startsWith("permissions:") }
+        if (permIdx == -1) {
             val jobsIdx = lines.indexOfFirst { it.trim() == "jobs:" }
             val permLines = listOf("permissions:", "  contents: write", "")
             if (jobsIdx != -1) {
@@ -2036,6 +2028,29 @@ class BuildBoxRepository(
             } else {
                 lines.addAll(0, permLines)
             }
+            return
+        }
+        val contentsReadIdx = lines.indexOfFirst {
+            it.trim().matches(Regex("^contents:\s*read$"))
+        }
+        if (contentsReadIdx != -1) {
+            lines[contentsReadIdx] = lines[contentsReadIdx].replace(Regex("contents:\s*read"), "contents: write")
+        } else if (lines.none { it.trim().startsWith("contents:") }) {
+            val indent = lines[permIdx].takeWhile { it == ' ' || it == '	' } + "  "
+            lines.add(permIdx + 1, "${indent}contents: write")
+        }
+    }
+
+    private fun injectGitHubReleaseStep(yamlText: String): String {
+        val lines = yamlText.lines().toMutableList()
+        ensureContentsWritePermission(lines)
+        val normalizedYaml = lines.joinToString("
+")
+        if (normalizedYaml.contains("Publish APK to GitHub Releases")) {
+            return normalizedYaml.replace(
+                "gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes \"تم النشر تلقائياً عبر BuildBox\" || true",
+                "if [ -s .github/RELEASE_NOTES.md ]; then gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes-file .github/RELEASE_NOTES.md || true; else gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --generate-notes || gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes \"تم النشر تلقائياً عبر BuildBox\" || true; fi"
+            )
         }
 
         val stepsIdx = lines.indexOfFirst { it.trim() == "steps:" }
@@ -2060,10 +2075,10 @@ class BuildBoxRepository(
             "${stepIndent}    APK_FILE=\$(find . -type f -name '*.apk' \\( -path '*/outputs/apk/*' -o -path '*/outputs/flutter-apk/*' \\) | head -n 1)",
             "${stepIndent}    if [ -n ${q}\$APK_FILE${q} ]; then",
             "${stepIndent}      TAG=${q}v1.0.\${{ github.run_number }}${q}",
-            "${stepIndent}      if [ -f .github/RELEASE_NOTES.md ]; then",
+            "${stepIndent}      if [ -s .github/RELEASE_NOTES.md ]; then",
             "${stepIndent}        gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --notes-file .github/RELEASE_NOTES.md || true",
             "${stepIndent}      else",
-            "${stepIndent}        gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --notes ${q}تم النشر تلقائياً عبر BuildBox${q} || true",
+            "${stepIndent}        gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --generate-notes || gh release create ${q}\$TAG${q} ${q}\$APK_FILE${q} --title ${q}BuildBox \$TAG${q} --notes ${q}تم النشر تلقائياً عبر BuildBox${q} || true",
             "${stepIndent}      fi",
             "${stepIndent}    fi"
         )
