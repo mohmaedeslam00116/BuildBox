@@ -1,13 +1,9 @@
-<!DOCTYPE html><html lang="ar" dir="rtl" class="scroll-smooth"><head>
+<!DOCTYPE html><html lang="en" class="dark scroll-smooth"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BuildBox — نظام البناء السحابي من الهاتف</title>
-    <meta name="theme-color" content="#0B0C0E" />
-    <meta name="description" content="BuildBox — تطبيق أندرويد مفتوح المصدر لرفع مشاريعك المضغوطة وبناء ملفات APK الموقّعة ونشر مواقع GitHub Pages مباشرة من الهاتف عبر GitHub Actions." />
-    <meta property="og:title" content="BuildBox — نظام البناء السحابي من الهاتف" />
-    <meta property="og:description" content="برمج، وقّع، وانشر تطبيقات أندرويد ومواقع GitHub Pages مباشرة من جيبك دون الحاجة لحاسوب." />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230B0C0E'/%3E%3Cpath d='M32 14L48 23V41L32 50L16 41V23L32 14Z' stroke='%233DDC97' stroke-width='3.5' fill='none' stroke-linejoin='round'/%3E%3Cpath d='M32 32L48 23M32 32V50M32 32L16 23' stroke='%233DDC97' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <title>BuildBox — Build Android APKs From Your Pocket</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {
@@ -15,91 +11,92 @@ globalThis.tailwind.config = {
   theme: {
     extend: {
       colors: {
-        'primary': '#3DDC97',
-        'on-primary': '#06281A',
-        'primary-container': '#2BC483',
-        'on-primary-container': '#041E13',
-        'secondary': '#60A5FA',
-        'on-secondary': '#08203E',
-        'warning': '#FBBF24',
-        'on-warning': '#2D1B00',
-        'error': '#F87171',
-        'on-error': '#3B0A0A',
-        'surface': '#0B0C0E',
-        'surface-container-lowest': '#111317',
-        'surface-container-low': '#16181D',
-        'surface-container': '#1D2027',
-        'surface-container-high': '#252932',
-        'on-surface': '#F1F5F9',
-        'on-surface-variant': '#94A3B8',
-        'outline': '#94A3B8',
-        'outline-variant': '#2A2F3A',
+        'void-black': '#07050D',
+        'electric-purple': '#8B5CF6',
+        'neon-violet': '#A855F7',
+        'deep-purple': '#4C1D95',
+        'soft-lavender': '#C4B5FD',
+        'build-success': '#22C55E',
+        'primary': '#6D3BD7',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#4C1D95',
+        'on-primary-container': '#F5F3FF',
+        'secondary': '#2E1E59',
+        'on-secondary': '#E9DDFF',
+        'background': '#07050D',
+        'on-background': '#FFFFFF',
+        'surface': '#07050D',
+        'surface-container-lowest': '#07050D',
+        'surface-container-low': '#0E0A1A',
+        'surface-container': '#140F24',
+        'surface-container-high': '#1D1633',
+        'on-surface': '#FFFFFF',
+        'on-surface-variant': '#C4B5FD',
+        'outline': '#8B5CF6',
+        'outline-variant': '#31205E',
       },
       borderRadius: {
         'sm': '8px',
-        'DEFAULT': '12px',
-        'md': '12px',
-        'lg': '16px',
-        'xl': '20px',
+        'DEFAULT': '16px',
+        'md': '20px',
+        'lg': '24px',
+        'xl': '28px',
         'full': '9999px',
       },
       spacing: {
         'gutter-xs': '4px',
         'gutter-sm': '8px',
         'gutter-md': '16px',
-        'gutter-lg': '24px',
-        'gutter-xl': '32px',
-        'section': '72px',
-        'page-margin': '24px',
+        'gutter-lg': '20px',
+        'gutter-xl': '28px',
+        'section-sm': '48px',
+        'section-lg': '80px',
       },
       fontFamily: {
-        'display': ['"Cairo"', 'sans-serif'],
-        'headline': ['"Cairo"', 'sans-serif'],
-        'title': ['"Cairo"', 'sans-serif'],
-        'body': ['"IBM Plex Sans Arabic"', 'sans-serif'],
-        'label': ['"IBM Plex Sans Arabic"', 'sans-serif'],
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Space Grotesk"', 'sans-serif'],
+        'label': ['"Space Grotesk"', 'sans-serif'],
         'mono': ['"JetBrains Mono"', 'monospace'],
       },
       fontSize: {
-        'display-lg': ['48px', { lineHeight: '60px', letterSpacing: '0px', fontWeight: '800' }],
-        'display-lg-mobile': ['32px', { lineHeight: '42px', letterSpacing: '0px', fontWeight: '800' }],
-        'headline-lg': ['34px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '700' }],
-        'headline-lg-mobile': ['26px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '700' }],
-        'headline-md': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
-        'title-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
-        'title-md': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
-        'body-lg': ['17px', { lineHeight: '29px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-md': ['15px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
-        'label-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
-        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
-        'mono-md': ['13px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
-        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'display-lg': ['52px', { lineHeight: '58px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
       },
       transitionDuration: {
         'state-change': '150ms',
-        'surface-enter': '240ms',
+        'surface-enter': '450ms',
+        'shimmer-sweep': '2800ms',
       },
       transitionDelay: {
         'state-change': '0ms',
         'surface-enter': '0ms',
+        'shimmer-sweep': '0ms',
       },
       transitionTimingFunction: {
-        'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'shimmer-sweep': 'linear',
       },
     },
   },
 };
 if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
   <style>
-      html { scroll-behavior: smooth; scroll-padding-top: 80px; }
-
-    .material-symbols-outlined {
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
       display: inline-block;
       width: 1em;
       height: 1em;
@@ -110,203 +107,587 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       direction: ltr;
       vertical-align: middle;
     }
-    .hero-glow {
-      background: radial-gradient(circle at 50% 50%, rgba(61, 220, 151, 0.16) 0%, rgba(61, 220, 151, 0) 68%);
+    [hidden] { display: none !important; }
+
+    /* Developer grid background texture */
+    .dev-grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(139, 92, 246, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(139, 92, 246, 0.07) 1px, transparent 1px);
+      background-size: 36px 36px;
     }
-    .grid-bg {
-      background-image: linear-gradient(to right, rgba(42, 47, 58, 0.25) 1px, transparent 1px),
-                        linear-gradient(to bottom, rgba(42, 47, 58, 0.25) 1px, transparent 1px);
-      background-size: 40px 40px;
+
+    /* Hide scrollbars on horizontal carousels while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Shimmer sweep on primary CTA */
+    @keyframes shimmerSweep {
+      0% { transform: translateX(-140%) skewX(-20deg); }
+      100% { transform: translateX(240%) skewX(-20deg); }
     }
-    .fade-up {
-      opacity: 0;
-      transform: translateY(14px);
-      transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1), transform 240ms cubic-bezier(0.2, 0, 0, 1);
+    .btn-shimmer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      animation: shimmerSweep 3.2s infinite;
+      pointer-events: none;
     }
-    .fade-up.is-visible {
+
+    /* Gentle floating motion for hero phone & orbs */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-10px) rotate(1deg); }
+    }
+    .phone-float {
+      animation: floatSlow 6s ease-in-out infinite;
+    }
+
+    @keyframes orbPulse {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50% { opacity: 0.72; transform: scale(1.06); }
+    }
+    .orb-animate {
+      animation: orbPulse 8s ease-in-out infinite;
+    }
+
+    /* Scroll reveal */
+    .reveal-item {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 450ms cubic-bezier(0.16, 1, 0.3, 1), transform 450ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal-item.is-visible {
       opacity: 1;
       transform: translateY(0);
     }
-    @keyframes stepperPulse {
-      to { stroke-dashoffset: -24; }
+
+    /* Terminal line reveal */
+    .term-line {
+      opacity: 0;
+      transform: translateX(-6px);
+      transition: opacity 240ms ease-out, transform 240ms ease-out;
     }
-    .animate-stepper {
-      animation: stepperPulse 1.5s linear infinite;
+    .term-line.is-shown {
+      opacity: 1;
+      transform: translateX(0);
     }
+
     @media (prefers-reduced-motion: reduce) {
-      .fade-up { opacity: 1; transform: none; transition: none; }
-      .animate-stepper { animation: none; }
+      .phone-float, .orb-animate, .btn-shimmer::after { animation: none !important; }
+      .reveal-item, .term-line { opacity: 1 !important; transform: none !important; transition: none !important; }
     }
   </style>
 </head>
-<body class="bg-surface text-on-surface font-body antialiased overflow-x-hidden selection:bg-primary selection:text-on-primary">
-  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
-    <!-- 1. Sticky Header with Blur -->
-    <header class="sticky top-0 z-40 bg-surface/85 backdrop-blur-md border-b border-outline-variant">
-      <div class="max-w-7xl mx-auto px-page-margin h-16 flex items-center justify-between gap-4">
-        <a href="#" class="flex items-center gap-3 min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md">
-          <div class="w-9 h-9 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">deployed_code</span>
-          </div>
-          <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">BuildBox</span>
-          <span id="nav-version-badge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-outline tabular-nums" data-design-text-token="mono-sm">
-            <span class="w-2 h-2 rounded-full bg-primary"></span>
-            <span id="nav-version-text">v2.0.24</span>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-electric-purple/30 selection:text-on-surface overflow-x-hidden">
+  <div class="relative min-h-[884px] flex flex-col bg-void-black" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Ambient Background Orbs & Grid Texture -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
+      <div class="absolute inset-0 dev-grid-bg opacity-80"></div>
+      <div class="orb-animate absolute -top-28 -left-24 w-80 h-80 md:w-[480px] md:h-[480px] rounded-full bg-deep-purple/40 blur-[110px]"></div>
+      <div class="orb-animate absolute top-[32%] -right-28 w-72 h-72 md:w-[420px] md:h-[420px] rounded-full bg-electric-purple/20 blur-[120px]" style="animation-delay: 2.5s;"></div>
+      <div class="orb-animate absolute bottom-[10%] left-[15%] w-72 h-72 md:w-[380px] md:h-[380px] rounded-full bg-neon-violet/15 blur-[120px]" style="animation-delay: 4.5s;"></div>
+    </div>
+
+    <!-- Compact Top Bar -->
+    <header class="sticky top-0 z-40 border-b border-outline-variant/60 bg-void-black/80 backdrop-blur-xl">
+      <div class="max-w-6xl mx-auto px-5 md:px-8 h-16 flex items-center justify-between gap-4">
+        <a href="#top" class="inline-flex items-center gap-3 min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline rounded-md">
+          <span class="w-9 h-9 rounded-DEFAULT bg-primary-container border border-outline/40 shadow-[0_0_18px_rgba(139,92,246,0.4)] flex items-center justify-center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"></path>
+              <path d="M12 22V12M12 12L20 6.5M12 12L4 6.5" stroke="#C4B5FD" stroke-width="1.6" stroke-linejoin="round"></path>
+              <circle cx="12" cy="12" r="2.2" fill="#A855F7"></circle>
+            </svg>
+          </span>
+          <span class="flex items-center gap-2">
+            <span class="font-headline text-title-md text-on-surface tracking-tight">BuildBox</span>
+            <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant tabular-nums">v2.4.1</span>
           </span>
         </a>
 
-        <nav class="hidden md:flex items-center gap-7" aria-label="Main navigation">
-          <a href="#runner" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navStudio" data-design-text-token="label-lg">الاستوديو</a>
-          <a href="#pipeline" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navPipeline" data-design-text-token="label-lg">المسار</a>
-          <a href="#stacks" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navStacks" data-design-text-token="label-lg">البيئات</a>
-          <a href="#prompt" class="font-label text-label-lg text-outline hover:text-on-surface transition-colors duration-state-change py-2" data-i18n="navPrompt" data-design-text-token="label-lg">البرومبت</a>
+        <!-- Desktop Navigation -->
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-7">
+          <a href="#how-it-works" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">How It Works</a>
+          <a href="#features" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">Features</a>
+          <a href="#security" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">Security</a>
+          <a href="#faq" class="font-label text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">FAQ</a>
         </nav>
 
-        <div class="flex items-center gap-2.5">
-          <button id="lang-toggle" type="button" aria-label="Switch language" class="inline-flex items-center justify-center min-h-[44px] px-4 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-            <span id="lang-toggle-label" class="font-mono text-mono-sm" data-design-text-token="mono-sm">EN</span>
-          </button>
-
-          <a id="header-download-btn" href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noreferrer" class="hidden sm:inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
-            <span class="font-label text-label-md" data-i18n="btnDownloadShort" data-design-text-token="label-md">تنزيل APK</span>
+        <div class="flex items-center gap-2">
+          <a href="https://github.com/mohmaedeslam00116/Buildbox/releases/latest" target="_blank" rel="noopener noreferrer" class="hidden md:inline-flex min-h-[48px] items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-on-primary border border-outline/50 shadow-[0_0_20px_rgba(139,92,246,0.4)] hover:bg-electric-purple transition-[background-color,box-shadow] duration-state-change">
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg"><span class="whitespace-nowrap">Download APK</span></span>
           </a>
 
-          <button id="mobile-menu-btn" type="button" aria-label="فتح القائمة" aria-expanded="false" class="md:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors">
-            <span id="mobile-menu-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          <!-- Mobile Hamburger Button -->
+          <button id="menu-toggle-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer" class="md:hidden w-12 h-12 inline-flex items-center justify-center rounded-full bg-surface-container/90 text-on-surface border border-outline-variant hover:border-outline transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline">
+            <svg id="menu-icon" class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
         </div>
       </div>
-      <div id="mobile-drawer" class="hidden md:hidden border-t border-outline-variant bg-surface-container-lowest/95 backdrop-blur-md">
-        <nav class="max-w-7xl mx-auto px-page-margin py-4 flex flex-col gap-2" aria-label="Mobile navigation">
-          <a href="#runner" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navStudio">الاستوديو</a>
-          <a href="#pipeline" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navPipeline">المسار</a>
-          <a href="#stacks" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navStacks">البيئات</a>
-          <a href="#prompt" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-2.5 px-3 rounded-lg hover:bg-surface-container transition-colors" data-i18n="navPrompt">البرومبت</a>
-          <a href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noopener noreferrer" class="mobile-nav-link mt-2 inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
-            <span class="font-label text-label-md" data-i18n="btnDownloadShort">تنزيل APK</span>
+
+      <!-- Mobile Dropdown Navigation Drawer -->
+      <nav id="mobile-nav-drawer" aria-label="Mobile navigation" hidden class="md:hidden border-t border-outline-variant/60 bg-surface-container-low/95 backdrop-blur-xl px-5 py-4">
+        <div class="flex flex-col gap-1">
+          <a href="#how-it-works" class="mobile-nav-link min-h-[48px] px-4 rounded-DEFAULT flex items-center justify-between text-on-surface hover:bg-surface-container-high font-label text-label-lg">
+            <span>How It Works</span>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
           </a>
-        </nav>
-      </div>
+          <a href="#features" class="mobile-nav-link min-h-[48px] px-4 rounded-DEFAULT flex items-center justify-between text-on-surface hover:bg-surface-container-high font-label text-label-lg">
+            <span>Features</span>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </a>
+          <a href="#security" class="mobile-nav-link min-h-[48px] px-4 rounded-DEFAULT flex items-center justify-between text-on-surface hover:bg-surface-container-high font-label text-label-lg">
+            <span>Security &amp; Privacy</span>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </a>
+          <a href="#releases" class="mobile-nav-link min-h-[48px] px-4 rounded-DEFAULT flex items-center justify-between text-on-surface hover:bg-surface-container-high font-label text-label-lg">
+            <span>Release Notes</span>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </a>
+          <a href="#faq" class="mobile-nav-link min-h-[48px] px-4 rounded-DEFAULT flex items-center justify-between text-on-surface hover:bg-surface-container-high font-label text-label-lg">
+            <span>FAQ</span>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-on-surface-variant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </a>
+          <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noopener noreferrer" class="mobile-nav-link min-h-[48px] px-4 rounded-DEFAULT flex items-center justify-between text-on-surface-variant hover:bg-surface-container-high font-label text-label-lg">
+            <span>GitHub Repository</span>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+          </a>
+        </div>
+      </nav>
     </header>
 
-    <main class="flex-1">
-      <!-- 2. HERO (Above the fold shows the product) -->
-      <section class="relative overflow-hidden border-b border-outline-variant grid-bg">
-        <div class="max-w-7xl mx-auto px-page-margin py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <!-- Right side (RTL start): Copy & CTAs -->
-          <div class="lg:col-span-6 flex flex-col gap-6 z-10">
-            <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance" data-i18n="heroTitle" data-design-text-token="display-lg">
-              برمج، وقّع، وانشر تطبيقاتك من جيبك.
-            </h1>
+    <main id="top" class="relative z-10 flex-1">
 
-            <p class="font-body text-body-lg text-outline text-pretty max-w-xl" data-i18n="heroSub" data-design-text-token="body-lg">
-              ارفع ملف ZIP لمشروعك من الهاتف مباشرةً إلى GitHub، دَع خوادم GitHub Actions تبني ملف APK موقّع أو تنشر موقعك على GitHub Pages—دون الحاجة إلى حاسوب.
-            </p>
+      <!-- 1. HERO SECTION -->
+      <section class="max-w-6xl mx-auto px-5 md:px-8 pt-10 pb-12 md:pt-20 md:pb-20">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
 
-            <div class="flex flex-wrap items-center gap-3.5 pt-1">
-              <a id="hero-download-btn" href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
-                <span class="font-label text-label-lg" data-i18n="btnDownloadHero" data-design-text-token="label-lg">تنزيل أحدث إصدار APK</span>
+          <!-- Hero Copy & Actions -->
+          <div class="lg:col-span-7 flex flex-col gap-6">
+            <div class="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-surface-container/90 border border-outline/30">
+              <span class="w-2 h-2 rounded-full bg-build-success shadow-[0_0_8px_#22C55E]" aria-hidden="true"></span>
+              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">com.buildbox.app · Kotlin &amp; Flutter CI</span>
+            </div>
+
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance">Build Android apps from your pocket.</h1>
+
+            <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant text-pretty max-w-prose">Zip it. Push it. Sign it. Ship it. No laptop. No Android Studio.</p>
+
+            <!-- Hero CTAs -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
+              <a href="https://github.com/mohmaedeslam00116/Buildbox/releases/latest" target="_blank" rel="noopener noreferrer" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="btn-shimmer relative overflow-hidden min-h-14 inline-flex items-center justify-center gap-3 px-7 py-3.5 rounded-full bg-primary text-on-primary border border-outline/60 shadow-[0_0_32px_rgba(139,92,246,0.5)] hover:bg-electric-purple hover:shadow-[0_0_40px_rgba(168,85,247,0.7)] active:scale-[0.98] transition-[transform,background-color,box-shadow] duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg"><span class="whitespace-nowrap">Download APK</span></span>
+                <span class="js-live-version-badge px-2.5 py-0.5 rounded-full bg-void-black/40 border border-outline/40 font-mono text-mono-sm text-on-primary tabular-nums"><span class="whitespace-nowrap">v2.4.1 · 18 MB</span></span>
               </a>
 
-              <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">code</span>
-                <span class="font-label text-label-lg" data-i18n="btnSource" data-design-text-token="label-lg">المصدر على GitHub</span>
+              <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noopener noreferrer" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-14 inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-surface-container/80 backdrop-blur-md text-on-surface border border-outline/35 hover:bg-surface-container-high hover:border-outline/70 active:scale-[0.98] transition-[transform,background-color,border-color] duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"></path>
+                </svg>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg"><span class="whitespace-nowrap">View on GitHub</span></span>
+                <span class="js-github-stars px-2 py-0.5 rounded-full bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant tabular-nums"><span class="whitespace-nowrap">1.4k ★</span></span>
               </a>
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 font-mono text-mono-sm text-outline tabular-nums">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-primary"></span>
-                <span id="hero-release-meta">v2.0.24 · APK</span>
+            <!-- Trust Chips Row -->
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <span data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container/90 border border-outline-variant text-on-surface-variant whitespace-nowrap">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4m8-8 4 4-4 4m-5 2 2-12"/></svg>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Open Source</span>
               </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-title-md text-warning" aria-hidden="true">star</span>
-                <span id="hero-stars-meta">GitHub Stars: —</span>
+              <span data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container/90 border border-outline-variant text-on-surface-variant whitespace-nowrap">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6 18.4 18.4"/></svg>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Zero Ads</span>
               </span>
-              <span>License: GPL v3</span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3 pt-4 border-t border-outline-variant font-mono text-mono-sm text-outline tabular-nums">
-              <span class="text-on-surface" data-design-text-token="mono-sm">v2.0.24</span>
-              <span>·</span>
-              <span data-design-text-token="mono-sm">14.2 MB</span>
-              <span>·</span>
-              <span data-design-text-token="mono-sm">MIT</span>
-              <span>·</span>
-              <span data-design-text-token="mono-sm">Ubuntu</span>
-              <span>·</span>
-              <span data-design-text-token="mono-sm">Java 21</span>
+              <span data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container/90 border border-outline-variant text-on-surface-variant whitespace-nowrap">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.58 10.58a2 2 0 0 0 2.83 2.83M9.88 4.24A10.9 10.9 0 0 1 12 4c5 0 9.27 3.11 11 7.5a11.7 11.7 0 0 1-2.16 3.19M6.61 6.61A11.7 11.7 0 0 0 1 11.5C2.73 15.89 7 19 12 19a10.9 10.9 0 0 0 5.39-1.39"/></svg>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Zero Analytics</span>
+              </span>
+              <span data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-container/90 border border-outline-variant text-on-surface-variant whitespace-nowrap">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1" fill="currentColor"/><circle cx="7" cy="17" r="1" fill="currentColor"/></svg>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Zero Backend</span>
+              </span>
             </div>
           </div>
 
-          <!-- Left side (RTL end): Phone Mockup overlapping Floating Terminal Card -->
-          <div class="lg:col-span-6 relative flex items-center justify-center py-6">
-            <div class="absolute inset-0 hero-glow pointer-events-none"></div>
+          <!-- Glowing 3D Phone Mockup (Live Build Screen) -->
+          <div class="lg:col-span-5 flex justify-center">
+            <div class="relative w-full max-w-[310px] phone-float">
+              <!-- Outer Violet Glow -->
+              <div class="absolute -inset-4 rounded-xl bg-gradient-to-br from-electric-purple/35 via-deep-purple/25 to-neon-violet/30 blur-2xl pointer-events-none" aria-hidden="true"></div>
 
-            <div class="relative w-full max-w-lg flex flex-col sm:flex-row items-center justify-center">
-              <!-- Realistic Phone Mockup -->
-              <div class="relative z-20 w-72 rounded-xl bg-surface-container-lowest border border-outline-variant p-4 flex flex-col gap-4">
-                <div class="flex items-center justify-between border-b border-outline-variant pb-3">
-                  <div class="flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-title-md" aria-hidden="true">deployed_code</span>
-                    <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">BuildBox</span>
+              <!-- Phone Bezel -->
+              <div class="relative rounded-xl bg-surface-container-low/95 backdrop-blur-xl border border-outline/45 p-3.5 shadow-[0_24px_64px_rgba(76,29,149,0.55)]">
+                <!-- Top Speaker / Camera Notch -->
+                <div class="flex items-center justify-between px-2 pb-3">
+                  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">09:48</span>
+                  <div class="w-16 h-1.5 rounded-full bg-surface-container-high"></div>
+                  <div class="flex items-center gap-1 text-on-surface-variant">
+                    <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[14px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>
+                    <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[14px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><rect x="5" y="10" width="12" height="4" fill="currentColor" stroke="none"/></svg>
                   </div>
-                  <span id="phone-version-text" class="px-2.5 py-0.5 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">v2.0.24</span>
                 </div>
 
-                <!-- ZIP Selected -->
-                <div class="p-3 rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">folder_zip</span>
-                    <div class="flex flex-col min-w-0">
-                      <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">compose-app.zip</span>
-                      <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">765 KB · Kotlin</span>
-                    </div>
-                  </div>
-                  <span class="material-symbols-outlined text-primary text-title-md shrink-0" aria-hidden="true">check_circle</span>
-                </div>
-
-                <!-- Build Progress -->
-                <div class="p-3 rounded-md bg-surface-container-low border border-outline-variant flex flex-col gap-2">
+                <!-- App Inner Screen -->
+                <div class="rounded-md bg-void-black border border-outline-variant/80 p-4 flex flex-col gap-3.5">
                   <div class="flex items-center justify-between">
-                    <span class="font-label text-label-md text-on-surface" data-i18n="phoneBuilding" data-design-text-token="label-md">اكتمال البناء والتوقيع</span>
-                    <span class="font-mono text-mono-sm text-primary tabular-nums" data-design-text-token="mono-sm">100%</span>
+                    <div>
+                      <p class="font-mono text-mono-sm text-on-surface-variant">Build #142</p>
+                      <p class="font-title text-title-md text-on-surface">pocket-notes-apk</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container border border-outline/30">
+                      <span class="w-2 h-2 rounded-full bg-build-success shadow-[0_0_8px_#22C55E]" aria-hidden="true"></span>
+                      <span class="font-mono text-mono-sm text-on-surface">Ready</span>
+                    </span>
                   </div>
-                  <div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
-                    <div class="h-full bg-primary rounded-full" style="width: 100%;"></div>
-                  </div>
-                </div>
 
-                <!-- Signed APK Ready -->
-                <div class="p-3.5 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">verified</span>
-                    <div class="flex flex-col min-w-0">
-                      <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">app-release.apk</span>
-                      <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Signed · 14.2 MB</span>
+                  <!-- Progress Bar -->
+                  <div class="flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                      <span>release-signed.apk</span>
+                      <span>100%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-surface-container-high overflow-hidden">
+                      <div class="h-full w-full rounded-full bg-gradient-to-r from-deep-purple via-electric-purple to-neon-violet"></div>
                     </div>
                   </div>
-                  <span class="px-2.5 py-1 rounded-full bg-primary text-on-primary font-label text-label-md shrink-0" data-i18n="phoneInstall" data-design-text-token="label-md">تثبيت</span>
+
+                  <!-- Live Build Steps inside Phone -->
+                  <div class="rounded-DEFAULT bg-surface-container/80 border border-outline-variant/70 p-3 flex flex-col gap-2 font-mono text-mono-sm">
+                    <div class="flex items-center justify-between text-on-surface-variant">
+                      <span class="flex items-center gap-2">
+                        <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                        <span>Flatten ZIP &amp; push</span>
+                      </span>
+                      <span class="tabular-nums">2s</span>
+                    </div>
+                    <div class="flex items-center justify-between text-on-surface-variant">
+                      <span class="flex items-center gap-2">
+                        <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                        <span>Seal keystore</span>
+                      </span>
+                      <span class="tabular-nums">1s</span>
+                    </div>
+                    <div class="flex items-center justify-between text-on-surface-variant">
+                      <span class="flex items-center gap-2">
+                        <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                        <span>Gradle assembleRelease</span>
+                      </span>
+                      <span class="tabular-nums whitespace-nowrap shrink-0">1m 14s</span>
+                    </div>
+                    <div class="flex items-center justify-between text-on-surface">
+                      <span class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-build-success ml-1 mr-0.5" aria-hidden="true"></span>
+                        <span>Signed APK ready</span>
+                      </span>
+                      <span class="tabular-nums">18.2 MB</span>
+                    </div>
+                  </div>
+
+                  <!-- Install Action inside Phone -->
+                  <div class="min-h-[44px] rounded-full bg-primary/90 border border-outline/50 flex items-center justify-center gap-2 text-on-primary">
+                    <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v7m0 0-2.5-2.5M12 14l2.5-2.5"/></svg>
+                    <span class="font-label text-label-sm">Install Signed APK</span>
+                  </div>
                 </div>
               </div>
+            </div>
+          </div>
 
-              <!-- Overlapping Floating Terminal Card -->
-              <div dir="ltr" class="relative z-10 sm:-ms-8 mt-4 sm:mt-20 w-72 p-4 rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-2 text-left">
-                <div class="flex items-center justify-between pb-2 border-b border-outline-variant">
-                  <span class="font-mono text-mono-sm text-outline" data-design-text-token="mono-sm">actions/runner</span>
-                  <span class="inline-flex items-center gap-1 font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span>
-                    <span>VERIFIED</span>
+        </div>
+      </section>
+
+      <!-- 2. LIVE STATS STRIP -->
+      <section aria-label="Live repository statistics" class="max-w-6xl mx-auto px-5 md:px-8 pb-12 md:pb-16">
+        <div class="no-scrollbar flex md:grid md:grid-cols-4 items-center gap-3 overflow-x-auto pb-2 md:pb-0">
+          <div data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="shrink-0 flex items-center gap-2.5 px-4 py-3 rounded-full bg-surface-container/85 backdrop-blur-md border border-outline/30">
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums js-github-stars-pill">1,420+ Stars</span>
+          </div>
+          <div data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="shrink-0 flex items-center gap-2.5 px-4 py-3 rounded-full bg-surface-container/85 backdrop-blur-md border border-outline/30">
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5m0 3h.01"/></svg>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums js-live-tag-pill">Latest: v2.4.1</span>
+          </div>
+          <div data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="shrink-0 flex items-center gap-2.5 px-4 py-3 rounded-full bg-surface-container/85 backdrop-blur-md border border-outline/30">
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16V9a7 7 0 0 1 14 0v7"/><rect x="3" y="10" width="2" height="6" rx="1"/><rect x="19" y="10" width="2" height="6" rx="1"/><path d="M8 20v-4m8 4v-4M9 4l-1.5-2m7.5 2 1.5-2"/></svg>
+            <span class="font-mono text-mono-sm text-on-surface tabular-nums js-live-size-pill">APK Size: 18 MB</span>
+          </div>
+          <div data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="shrink-0 flex items-center gap-2.5 px-4 py-3 rounded-full bg-surface-container/85 backdrop-blur-md border border-outline/30">
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>
+            <span class="font-mono text-mono-sm text-on-surface">Kotlin + Flutter</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. HOW IT WORKS (6-Step Animated Vertical Timeline) -->
+      <section id="how-it-works" class="max-w-6xl mx-auto px-5 md:px-8 py-section-sm md:py-section-lg reveal-item">
+        <div class="flex flex-col gap-3 mb-10 md:mb-12 max-w-2xl">
+          <span class="font-mono text-mono-sm text-electric-purple uppercase tracking-wider">6-Step Pipeline</span>
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">From ZIP archive to signed APK on your phone</h2>
+          <p class="font-body text-body-md text-on-surface-variant text-pretty">No local SDKs, no terminal setup on a laptop. BuildBox automates the entire GitHub Actions release pipeline.</p>
+        </div>
+
+        <div id="timeline-container" class="relative pl-12 md:pl-16 flex flex-col gap-5 max-w-3xl">
+          <!-- Track Background -->
+          <div class="absolute left-5 md:left-6 top-4 bottom-4 w-0.5 bg-outline-variant/60 rounded-full" aria-hidden="true"></div>
+          <!-- Animated Filling Spine -->
+          <div id="timeline-progress" class="absolute left-5 md:left-6 top-4 w-0.5 h-0 bg-gradient-to-b from-electric-purple via-neon-violet to-electric-purple shadow-[0_0_14px_#8B5CF6] rounded-full transition-[height] duration-150" aria-hidden="true"></div>
+
+          <!-- Step 1 -->
+          <div class="timeline-step relative rounded-md bg-surface-container/75 backdrop-blur-xl border border-outline/25 p-5 flex items-center gap-4">
+            <div class="absolute -left-12 md:-left-16 w-10 h-10 md:w-12 md:h-12 rounded-full bg-primary-container border border-outline/60 shadow-[0_0_20px_rgba(139,92,246,0.45)] flex items-center justify-center font-mono text-mono-md text-on-surface tabular-nums">1</div>
+            <div class="w-11 h-11 shrink-0 rounded-DEFAULT bg-surface-container-high border border-outline-variant flex items-center justify-center text-electric-purple">
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 9v8"/></svg>
+            </div>
+            <div>
+              <h3 class="font-title text-title-md text-on-surface">Pick project ZIP</h3>
+              <p class="font-body text-body-md text-on-surface-variant">Select any Kotlin or Flutter project archive directly from your phone storage.</p>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="timeline-step relative rounded-md bg-surface-container/75 backdrop-blur-xl border border-outline/25 p-5 flex items-center gap-4">
+            <div class="absolute -left-12 md:-left-16 w-10 h-10 md:w-12 md:h-12 rounded-full bg-primary-container border border-outline/60 shadow-[0_0_20px_rgba(139,92,246,0.45)] flex items-center justify-center font-mono text-mono-md text-on-surface tabular-nums">2</div>
+            <div class="w-11 h-11 shrink-0 rounded-DEFAULT bg-surface-container-high border border-outline-variant flex items-center justify-center text-electric-purple">
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 16v-5m0 0-2.5 2.5M12 11l2.5 2.5"/></svg>
+            </div>
+            <div>
+              <h3 class="font-title text-title-md text-on-surface">Auto-flatten and push to GitHub</h3>
+              <p class="font-body text-body-md text-on-surface-variant">Nested wrapper directories are stripped automatically before pushing a clean commit.</p>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="timeline-step relative rounded-md bg-surface-container/75 backdrop-blur-xl border border-outline/25 p-5 flex items-center gap-4">
+            <div class="absolute -left-12 md:-left-16 w-10 h-10 md:w-12 md:h-12 rounded-full bg-primary-container border border-outline/60 shadow-[0_0_20px_rgba(139,92,246,0.45)] flex items-center justify-center font-mono text-mono-md text-on-surface tabular-nums">3</div>
+            <div class="w-11 h-11 shrink-0 rounded-DEFAULT bg-surface-container-high border border-outline-variant flex items-center justify-center text-electric-purple">
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-2 2 2 2m-4-0 2 2"/></svg>
+            </div>
+            <div>
+              <h3 class="font-title text-title-md text-on-surface">Generate keystore on-device</h3>
+              <p class="font-body text-body-md text-on-surface-variant">Create your release signing keystore locally without ever leaving Android.</p>
+            </div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="timeline-step relative rounded-md bg-surface-container/75 backdrop-blur-xl border border-outline/25 p-5 flex items-center gap-4">
+            <div class="absolute -left-12 md:-left-16 w-10 h-10 md:w-12 md:h-12 rounded-full bg-primary-container border border-outline/60 shadow-[0_0_20px_rgba(139,92,246,0.45)] flex items-center justify-center font-mono text-mono-md text-on-surface tabular-nums">4</div>
+            <div class="w-11 h-11 shrink-0 rounded-DEFAULT bg-surface-container-high border border-outline-variant flex items-center justify-center text-electric-purple">
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 14v4m-2-2h4"/></svg>
+            </div>
+            <div>
+              <h3 class="font-title text-title-md text-on-surface">Seal secrets and upload</h3>
+              <p class="font-body text-body-md text-on-surface-variant">Encrypt signing credentials with LibSodium Sealed Box and upload to GitHub Secrets.</p>
+            </div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="timeline-step relative rounded-md bg-surface-container/75 backdrop-blur-xl border border-outline/25 p-5 flex items-center gap-4">
+            <div class="absolute -left-12 md:-left-16 w-10 h-10 md:w-12 md:h-12 rounded-full bg-primary-container border border-outline/60 shadow-[0_0_20px_rgba(139,92,246,0.45)] flex items-center justify-center font-mono text-mono-md text-on-surface tabular-nums">5</div>
+            <div class="w-11 h-11 shrink-0 rounded-DEFAULT bg-surface-container-high border border-outline-variant flex items-center justify-center text-electric-purple">
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5m8 11h8"/></svg>
+            </div>
+            <div>
+              <h3 class="font-title text-title-md text-on-surface">Trigger GitHub Actions and watch live logs</h3>
+              <p class="font-body text-body-md text-on-surface-variant">Dispatch the cloud workflow and stream step-by-step build output in real time.</p>
+            </div>
+          </div>
+
+          <!-- Step 6 -->
+          <div class="timeline-step relative rounded-md bg-surface-container/75 backdrop-blur-xl border border-outline/25 p-5 flex items-center gap-4">
+            <div class="absolute -left-12 md:-left-16 w-10 h-10 md:w-12 md:h-12 rounded-full bg-primary-container border border-outline/60 shadow-[0_0_20px_rgba(139,92,246,0.45)] flex items-center justify-center font-mono text-mono-md text-on-surface tabular-nums">6</div>
+            <div class="w-11 h-11 shrink-0 rounded-DEFAULT bg-surface-container-high border border-outline-variant flex items-center justify-center text-electric-purple">
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 7v7m0 0-2.5-2.5M12 14l2.5-2.5"/></svg>
+            </div>
+            <div>
+              <h3 class="font-title text-title-md text-on-surface">Download the signed APK and install</h3>
+              <p class="font-body text-body-md text-on-surface-variant">Pull the release artifact straight to your device and install in one tap.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. FEATURES (Swipeable Carousel on Mobile / Bento Grid on Desktop) -->
+      <section id="features" class="max-w-6xl mx-auto px-5 md:px-8 py-section-sm md:py-section-lg reveal-item">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 md:mb-12">
+          <div class="flex flex-col gap-3 max-w-xl">
+            <span class="font-mono text-mono-sm text-electric-purple uppercase tracking-wider">Built For Mobile Shipping</span>
+            <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">Everything you need to release from anywhere</h2>
+          </div>
+          <p class="md:hidden font-mono text-mono-sm text-on-surface-variant flex items-center gap-1.5">
+            <span>Swipe cards</span>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </p>
+        </div>
+
+        <div class="no-scrollbar flex md:grid md:grid-cols-2 lg:grid-cols-3 gap-5 overflow-x-auto snap-x snap-mandatory pb-4 md:pb-0 items-stretch">
+
+          <!-- Feature 1: ZIP Intake & Repo Sync -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="snap-center shrink-0 w-[85vw] max-w-[320px] md:w-auto md:max-w-none rounded-lg bg-surface-container/80 backdrop-blur-xl border border-outline/25 p-6 shadow-[0_8px_32px_rgba(76,29,149,0.25)] flex flex-col justify-between gap-5">
+            <div class="flex flex-col gap-3">
+              <div class="w-11 h-11 rounded-DEFAULT bg-primary-container/60 border border-outline/30 flex items-center justify-center text-on-surface">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 9v8"/></svg>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">ZIP Intake &amp; Repo Sync</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Flattens nested root folders automatically and pushes a clean commit to your branch.</p>
+            </div>
+            <div class="rounded-DEFAULT bg-void-black/80 border border-outline-variant p-3 font-mono text-mono-sm text-on-surface-variant flex flex-col gap-1.5">
+              <div class="flex items-center justify-between">
+                <span>app-v2/app-v2/src</span>
+                <span class="text-electric-purple">→ /src</span>
+              </div>
+              <div class="text-on-surface">✓ 42 files pushed to main</div>
+            </div>
+          </article>
+
+          <!-- Feature 2: On-Device Keystore & Secret Sealing -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="snap-center shrink-0 w-[85vw] max-w-[320px] md:w-auto md:max-w-none rounded-lg bg-surface-container/80 backdrop-blur-xl border border-outline/25 p-6 shadow-[0_8px_32px_rgba(76,29,149,0.25)] flex flex-col justify-between gap-5">
+            <div class="flex flex-col gap-3">
+              <div class="w-11 h-11 rounded-DEFAULT bg-primary-container/60 border border-outline/30 flex items-center justify-center text-on-surface">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">On-Device Keystore &amp; Secret Sealing</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty"><code class="font-mono text-mono-sm text-on-surface">SIGNING_KEY_BASE64</code> is encrypted locally with LibSodium Sealed Box before upload.</p>
+            </div>
+            <div class="rounded-DEFAULT bg-void-black/80 border border-outline-variant p-3 font-mono text-mono-sm flex flex-col gap-1.5">
+              <div class="text-on-surface-variant">SIGNING_KEY_BASE64</div>
+              <div class="flex items-center justify-between text-on-surface">
+                <span>SealedBox[256-bit]</span>
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[15px] text-electric-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6c0 5.5 3.4 10.3 8 11 4.6-.7 8-5.5 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Feature 3: Live Cloud Build Monitoring -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="snap-center shrink-0 w-[85vw] max-w-[320px] md:w-auto md:max-w-none rounded-lg bg-surface-container/80 backdrop-blur-xl border border-outline/25 p-6 shadow-[0_8px_32px_rgba(76,29,149,0.25)] flex flex-col justify-between gap-5">
+            <div class="flex flex-col gap-3">
+              <div class="w-11 h-11 rounded-DEFAULT bg-primary-container/60 border border-outline/30 flex items-center justify-center text-on-surface">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Live Cloud Build Monitoring</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Watch step logs, cancel or re-run jobs, and auto-increment <code class="font-mono text-mono-sm text-on-surface">versionCode</code> via <code class="font-mono text-mono-sm text-on-surface">GITHUB_RUN_NUMBER</code>.</p>
+            </div>
+            <div class="rounded-DEFAULT bg-void-black/80 border border-outline-variant p-3 font-mono text-mono-sm flex flex-col gap-2">
+              <div class="flex items-center justify-between text-on-surface">
+                <span>versionCode: 142</span>
+                <span class="text-on-surface-variant">Re-run</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                <div class="h-full w-4/5 rounded-full bg-electric-purple"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Feature 4: GitHub Releases & Changelogs -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="snap-center shrink-0 w-[85vw] max-w-[320px] md:w-auto md:max-w-none rounded-lg bg-surface-container/80 backdrop-blur-xl border border-outline/25 p-6 shadow-[0_8px_32px_rgba(76,29,149,0.25)] flex flex-col justify-between gap-5">
+            <div class="flex flex-col gap-3">
+              <div class="w-11 h-11 rounded-DEFAULT bg-primary-container/60 border border-outline/30 flex items-center justify-center text-on-surface">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/></svg>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">GitHub Releases &amp; Changelogs</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Publish tagged APKs with custom release notes or automatic <code class="font-mono text-mono-sm text-on-surface">--generate-notes</code>.</p>
+            </div>
+            <div class="rounded-DEFAULT bg-void-black/80 border border-outline-variant p-3 font-mono text-mono-sm flex items-center justify-between">
+              <span class="text-on-surface">tag: v2.4.1</span>
+              <span class="px-2 py-0.5 rounded-full bg-primary-container/70 text-on-surface">--generate-notes</span>
+            </div>
+          </article>
+
+          <!-- Feature 5: Isolated GitHub Pages -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="snap-center shrink-0 w-[85vw] max-w-[320px] md:w-auto md:max-w-none rounded-lg bg-surface-container/80 backdrop-blur-xl border border-outline/25 p-6 shadow-[0_8px_32px_rgba(76,29,149,0.25)] flex flex-col justify-between gap-5">
+            <div class="flex flex-col gap-3">
+              <div class="w-11 h-11 rounded-DEFAULT bg-primary-container/60 border border-outline/30 flex items-center justify-center text-on-surface">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Isolated GitHub Pages</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Deploy static sites and app landing pages cleanly, kept separate from Android CI commits.</p>
+            </div>
+            <div class="rounded-DEFAULT bg-void-black/80 border border-outline-variant p-3 font-mono text-mono-sm flex items-center justify-between">
+              <span class="text-on-surface-variant">branch: gh-pages</span>
+              <span class="text-on-surface">Isolated ✓</span>
+            </div>
+          </article>
+
+          <!-- Feature 6: Markdown Viewer & AI Prompt -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="snap-center shrink-0 w-[85vw] max-w-[320px] md:w-auto md:max-w-none rounded-lg bg-surface-container/80 backdrop-blur-xl border border-outline/25 p-6 shadow-[0_8px_32px_rgba(76,29,149,0.25)] flex flex-col justify-between gap-5">
+            <div class="flex flex-col gap-3">
+              <div class="w-11 h-11 rounded-DEFAULT bg-primary-container/60 border border-outline/30 flex items-center justify-center text-on-surface">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg>
+              </div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Markdown Viewer &amp; AI Prompt</h3>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Read repository READMEs on the go and copy a CI-ready AI prompt in one tap.</p>
+            </div>
+            <div class="rounded-DEFAULT bg-void-black/80 border border-outline-variant p-3 font-mono text-mono-sm flex items-center justify-between">
+              <span class="text-on-surface-variant">README.md</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-surface-container-high border border-outline/40 text-on-surface">Copy AI Prompt</span>
+            </div>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- 5. LIVE BUILD DEMO (Terminal Card) -->
+      <section class="max-w-6xl mx-auto px-5 md:px-8 py-section-sm md:py-section-lg reveal-item">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-5 flex flex-col gap-3">
+            <span class="font-mono text-mono-sm text-electric-purple uppercase tracking-wider">Real-Time Telemetry</span>
+            <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">Watch every CI step stream to your screen</h2>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty">From checkout to signing and release upload, BuildBox surfaces crisp logs directly from GitHub Actions.</p>
+            <div class="pt-2">
+              <button id="replay-terminal-btn" type="button" class="min-h-[48px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-container border border-outline/35 hover:border-outline text-on-surface font-label text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                <span>Replay Build Log</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <div class="rounded-lg bg-surface-container-low/95 backdrop-blur-xl border border-outline/35 shadow-[0_12px_48px_rgba(76,29,149,0.35)] overflow-hidden">
+              <!-- Terminal Chrome Header -->
+              <div class="px-5 py-3.5 bg-surface-container border-b border-outline-variant flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-outline-variant"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-outline/60"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-electric-purple"></span>
+                  <span class="ml-2 font-mono text-mono-sm text-on-surface-variant">github-actions · ubuntu-latest</span>
+                </div>
+                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">run #142</span>
+              </div>
+
+              <!-- Terminal Log Lines -->
+              <div id="terminal-logs" class="p-5 font-mono text-mono-sm flex flex-col gap-2.5 bg-void-black/80">
+                <div class="term-line is-shown flex items-start gap-2.5 text-on-surface-variant">
+                  <span class="text-electric-purple shrink-0">[00:02]</span>
+                  <span>▸ actions/checkout@v4 — flattened root &amp; synced 42 files</span>
+                </div>
+                <div class="term-line is-shown flex items-start gap-2.5 text-on-surface-variant">
+                  <span class="text-electric-purple shrink-0">[00:14]</span>
+                  <span>▸ setup-java@v4 · JDK 17 + Android SDK 35 cached</span>
+                </div>
+                <div class="term-line is-shown flex items-start gap-2.5 text-on-surface-variant">
+                  <span class="text-electric-purple shrink-0">[01:08]</span>
+                  <span>▸ ./gradlew assembleRelease -PversionCode=142</span>
+                </div>
+                <div class="term-line is-shown flex items-start gap-2.5 text-on-surface-variant">
+                  <span class="text-electric-purple shrink-0">[01:19]</span>
+                  <span>▸ apksigner sign --ks sealed-keystore.jks app-release.apk</span>
+                </div>
+                <div class="term-line is-shown flex items-start gap-2.5 text-on-surface-variant">
+                  <span class="text-electric-purple shrink-0">[01:24]</span>
+                  <span>▸ gh release upload v2.4.1 app-release-signed.apk</span>
+                </div>
+                <div class="term-line is-shown mt-2 pt-3 border-t border-outline-variant/60 flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-2 text-on-surface font-medium">
+                    <span class="w-2.5 h-2.5 rounded-full bg-build-success shadow-[0_0_10px_#22C55E]" aria-hidden="true"></span>
+                    <span>APK ready · 18.2 MB</span>
                   </span>
-                </div>
-                <div class="flex flex-col gap-1 font-mono text-mono-sm tabular-nums">
-                  <span class="text-outline" data-design-text-token="mono-sm">[00:04.18] Push 75 blobs</span>
-                  <span class="text-secondary" data-design-text-token="mono-sm">&gt; Task :app:compileKotlin</span>
-                  <span class="text-secondary" data-design-text-token="mono-sm">&gt; Task :app:packageRelease</span>
-                  <span class="text-primary" data-design-text-token="mono-sm">✓ SHA-256 verified</span>
+                  <span class="text-on-surface-variant tabular-nums">1m 24s</span>
                 </div>
               </div>
             </div>
@@ -314,708 +695,359 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
       </section>
 
-      <!-- 3. LIVE CLOUD RUNNER -->
-      <section id="runner" class="py-section px-page-margin fade-up">
-        <div class="max-w-7xl mx-auto flex flex-col gap-6">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div class="flex flex-col gap-2">
-              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="runnerTitle" data-design-text-token="headline-lg">
-                محاكي البناء السحابي المباشر
-              </h2>
-              <p class="font-body text-body-md text-outline" data-i18n="runnerSub" data-design-text-token="body-md">
-                شاهد كيف يرفع BuildBox ملفاتك ويشغّل خوادم GitHub Actions لحظة بلحظة.
-              </p>
+      <!-- 6. SECURITY & PRIVACY -->
+      <section id="security" class="max-w-6xl mx-auto px-5 md:px-8 py-section-sm md:py-section-lg reveal-item">
+        <div class="rounded-xl bg-surface-container/75 backdrop-blur-xl border border-outline/30 p-6 md:p-10 shadow-[0_12px_48px_rgba(76,29,149,0.3)]">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+            <!-- Glowing Shield & Lock Visual -->
+            <div class="lg:col-span-4 flex flex-col items-center lg:items-start text-center lg:text-left gap-4">
+              <div class="relative w-24 h-24 rounded-lg bg-primary-container/70 border border-outline/60 shadow-[0_0_40px_rgba(139,92,246,0.45)] flex items-center justify-center">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[48px] text-on-surface" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6c0 5.5 3.4 10.3 8 11 4.6-.7 8-5.5 8-11V5l-8-3z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/></svg>
+              </div>
+              <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">Zero-trust architecture by default</h2>
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">Your code, tokens, and signing keys never touch a third-party server.</p>
+              <a href="https://github.com/mohmaedeslam00116/Buildbox/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-surface-container-high text-on-surface border border-outline/40 hover:border-outline transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Read Privacy Policy</span>
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+              </a>
             </div>
 
+            <!-- Security Checklist Grid -->
+            <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="rounded-md bg-void-black/65 border border-outline-variant p-5 flex items-start gap-3.5">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-electric-purple shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></svg>
+                <div>
+                  <h3 class="font-title text-title-md text-on-surface mb-1">Zero Backend, Analytics, or Ads</h3>
+                  <p class="font-body text-body-md text-on-surface-variant">No telemetry SDKs, no tracking pixels, and no middleman servers.</p>
+                </div>
+              </div>
+
+              <div class="rounded-md bg-void-black/65 border border-outline-variant p-5 flex items-start gap-3.5">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-electric-purple shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 14v4m-2-2h4"/></svg>
+                <div>
+                  <h3 class="font-title text-title-md text-on-surface mb-1">Android Keystore AES/GCM</h3>
+                  <p class="font-body text-body-md text-on-surface-variant">OAuth and Personal Access Tokens (Classic &amp; Fine-grained) are encrypted in hardware-backed storage.</p>
+                </div>
+              </div>
+
+              <div class="rounded-md bg-void-black/65 border border-outline-variant p-5 flex items-start gap-3.5">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-electric-purple shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                <div>
+                  <h3 class="font-title text-title-md text-on-surface mb-1">Direct HTTPS to GitHub</h3>
+                  <p class="font-body text-body-md text-on-surface-variant">All network traffic goes strictly over HTTPS to <code class="font-mono text-mono-sm text-on-surface">github.com</code> and <code class="font-mono text-mono-sm text-on-surface">api.github.com</code>.</p>
+                </div>
+              </div>
+
+              <div class="rounded-md bg-void-black/65 border border-outline-variant p-5 flex items-start gap-3.5">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-electric-purple shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>
+                <div>
+                  <h3 class="font-title text-title-md text-on-surface mb-1">Local Room Build History</h3>
+                  <p class="font-body text-body-md text-on-surface-variant">Your build runs, logs, and APK metadata stay stored locally on-device in Room.</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. RELEASE NOTES VIEWER -->
+      <section id="releases" class="max-w-4xl mx-auto px-5 md:px-8 py-section-sm reveal-item">
+        <div class="flex flex-col gap-2 mb-6">
+          <span class="font-mono text-mono-sm text-electric-purple uppercase tracking-wider">Latest Release</span>
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface">Release Notes</h2>
+        </div>
+
+        <details open data-component-id="accordion-single" data-component-type="accordion" data-component-variant="single" class="group rounded-lg bg-surface-container/80 backdrop-blur-xl border border-outline/30 shadow-[0_8px_32px_rgba(76,29,149,0.25)] overflow-hidden">
+          <summary class="min-h-[64px] px-6 py-4 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-surface-container-high/60 transition-colors duration-state-change">
             <div class="flex flex-wrap items-center gap-3">
-              <div role="tablist" aria-label="Build simulation modes" class="inline-flex items-center gap-1 p-1 rounded-full bg-surface-container-lowest border border-outline-variant">
-                <button role="tab" data-sim-mode="debug" aria-selected="true" tabindex="0" class="sim-tab min-h-[44px] px-4 rounded-full bg-primary text-on-primary transition-colors duration-state-change">
-                  <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">Debug</span>
-                </button>
-                <button role="tab" data-sim-mode="release" aria-selected="false" tabindex="-1" class="sim-tab min-h-[44px] px-4 rounded-full text-outline hover:text-on-surface transition-colors duration-state-change">
-                  <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">Release</span>
-                </button>
-                <button role="tab" data-sim-mode="pages" aria-selected="false" tabindex="-1" class="sim-tab min-h-[44px] px-4 rounded-full text-outline hover:text-on-surface transition-colors duration-state-change">
-                  <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">Pages</span>
-                </button>
+              <span class="js-release-tag px-3 py-1 rounded-full bg-primary-container border border-outline/50 font-mono text-mono-sm text-on-surface tabular-nums">v2.4.1</span>
+              <span class="font-title text-title-md text-on-surface">Pocket CI Stability &amp; Sealed Box</span>
+              <span class="js-release-date font-mono text-mono-sm text-on-surface-variant tabular-nums">Dec 2026</span>
+            </div>
+            <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-on-surface-variant transition-transform duration-state-change group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+
+          <div class="px-6 pb-6 pt-4 border-t border-outline-variant/60 flex flex-col gap-5">
+            <div class="js-release-body flex flex-col gap-4">
+              <div>
+                <h3 class="font-title text-title-md text-on-surface mb-2">What&#39;s New</h3>
+                <ul class="list-disc pl-5 flex flex-col gap-2 font-body text-body-md text-on-surface-variant">
+                  <li>Hardened <code class="px-1.5 py-0.5 rounded-sm bg-void-black border border-outline-variant font-mono text-mono-sm text-on-surface">SIGNING_KEY_BASE64</code> sealing with LibSodium Sealed Box verification.</li>
+                  <li>Added automatic root-folder flattening for nested Flutter &amp; Kotlin ZIP exports.</li>
+                  <li>Faster live log streaming with <code class="px-1.5 py-0.5 rounded-sm bg-void-black border border-outline-variant font-mono text-mono-sm text-on-surface">GITHUB_RUN_NUMBER</code> versionCode auto-increment.</li>
+                </ul>
               </div>
+            </div>
 
-              <button id="sim-replay-btn" type="button" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">replay</span>
-                <span class="font-label text-label-md" data-i18n="simReplay" data-design-text-token="label-md">إعادة التشغيل</span>
-              </button>
+            <div class="pt-2 flex flex-wrap items-center gap-3">
+              <a href="https://github.com/mohmaedeslam00116/Buildbox/releases/latest" target="_blank" rel="noopener noreferrer" class="min-h-[48px] inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-full bg-primary text-on-primary border border-outline/50 shadow-[0_0_24px_rgba(139,92,246,0.4)] hover:bg-electric-purple transition-colors duration-state-change">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                <span data-design-text-token="label-lg" class="font-label text-label-lg"><span class="whitespace-nowrap">Download APK</span></span>
+              </a>
+              <a href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noopener noreferrer" class="min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-surface-container-high border border-outline-variant hover:border-outline text-on-surface font-label text-label-lg transition-colors duration-state-change">
+                <span>All Releases</span>
+              </a>
             </div>
           </div>
+        </details>
+      </section>
 
-          <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden">
-            <div dir="ltr" class="px-5 py-3.5 bg-surface-container-low border-b border-outline-variant flex items-center justify-between gap-3">
-              <span id="sim-cmd-line" class="font-mono text-mono-sm text-on-surface break-all" data-design-text-token="mono-sm">$ gradle :app:assembleDebug --no-daemon</span>
-              <span id="sim-status-chip" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-warning shrink-0" data-design-text-token="mono-sm">
-                <span id="sim-status-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">pending</span>
-                <span id="sim-status-text">RUNNING</span>
-              </span>
+      <!-- 8. FAQ ACCORDION -->
+      <section id="faq" class="max-w-4xl mx-auto px-5 md:px-8 py-section-sm md:py-section-lg reveal-item">
+        <div class="flex flex-col gap-2 mb-8">
+          <span class="font-mono text-mono-sm text-electric-purple uppercase tracking-wider">FAQ</span>
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface">Common questions</h2>
+        </div>
+
+        <div data-component-id="accordion-group" data-component-type="accordion" data-component-variant="group" class="flex flex-col gap-3">
+          <details class="group rounded-md bg-surface-container/80 backdrop-blur-xl border border-outline/25 overflow-hidden">
+            <summary class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-surface-container-high/60 transition-colors duration-state-change">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Can I really build without a laptop?</span>
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-on-surface-variant transition-transform duration-state-change group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="px-5 pb-5 pt-2 border-t border-outline-variant/40">
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">Yes. BuildBox pushes your project ZIP to GitHub and triggers GitHub Actions cloud runners to compile, sign, and package your APK while you monitor logs and install from your phone.</p>
             </div>
+          </details>
 
-            <div class="w-full h-1 bg-surface-container overflow-hidden">
-              <div id="sim-progress-bar" class="h-full bg-primary transition-all duration-surface-enter" style="width: 0%;"></div>
+          <details class="group rounded-md bg-surface-container/80 backdrop-blur-xl border border-outline/25 overflow-hidden">
+            <summary class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-surface-container-high/60 transition-colors duration-state-change">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Is it secure?</span>
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-on-surface-variant transition-transform duration-state-change group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="px-5 pb-5 pt-2 border-t border-outline-variant/40">
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">BuildBox is 100% open source with zero backend servers, zero analytics, and zero ads. All requests go directly over HTTPS to GitHub, and signing secrets are sealed on-device with LibSodium before upload.</p>
             </div>
+          </details>
 
-            <div id="sim-logs-container" dir="ltr" class="p-5 min-h-[260px] flex flex-col gap-2 font-mono text-mono-sm tabular-nums text-left"></div>
-          </div>
+          <details class="group rounded-md bg-surface-container/80 backdrop-blur-xl border border-outline/25 overflow-hidden">
+            <summary class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-surface-container-high/60 transition-colors duration-state-change">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Which GitHub permissions are required?</span>
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-on-surface-variant transition-transform duration-state-change group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="px-5 pb-5 pt-2 border-t border-outline-variant/40">
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">You can sign in with OAuth or a Classic / Fine-grained Personal Access Token scoped to <code class="font-mono text-mono-sm text-on-surface">repo</code>, <code class="font-mono text-mono-sm text-on-surface">workflow</code>, and repository secrets so BuildBox can push code, manage signing secrets, and trigger Actions.</p>
+            </div>
+          </details>
+
+          <details class="group rounded-md bg-surface-container/80 backdrop-blur-xl border border-outline/25 overflow-hidden">
+            <summary class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-surface-container-high/60 transition-colors duration-state-change">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Does it support Flutter and Kotlin?</span>
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-on-surface-variant transition-transform duration-state-change group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="px-5 pb-5 pt-2 border-t border-outline-variant/40">
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">Yes. BuildBox supports native Android (Kotlin / Gradle) and Flutter projects out of the box, including automatic <code class="font-mono text-mono-sm text-on-surface">versionCode</code> increments and release APK signing.</p>
+            </div>
+          </details>
+
+          <details class="group rounded-md bg-surface-container/80 backdrop-blur-xl border border-outline/25 overflow-hidden">
+            <summary class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-surface-container-high/60 transition-colors duration-state-change">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Is it free?</span>
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-on-surface-variant transition-transform duration-state-change group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="px-5 pb-5 pt-2 border-t border-outline-variant/40">
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">Yes. BuildBox is completely free and MIT-licensed. GitHub Actions also includes generous free cloud build minutes for public and private repositories.</p>
+            </div>
+          </details>
+
+          <details class="group rounded-md bg-surface-container/80 backdrop-blur-xl border border-outline/25 overflow-hidden">
+            <summary class="min-h-[56px] px-5 py-4 flex items-center justify-between gap-4 cursor-pointer list-none hover:bg-surface-container-high/60 transition-colors duration-state-change">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Where are my keys stored?</span>
+              <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[22px] text-on-surface-variant transition-transform duration-state-change group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="px-5 pb-5 pt-2 border-t border-outline-variant/40">
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">Your GitHub tokens are encrypted locally using Android Keystore AES/GCM, and your release keystore is generated on-device and sealed with LibSodium directly into your own GitHub Repository Secrets.</p>
+            </div>
+          </details>
         </div>
       </section>
 
-      <!-- 4. PIPELINE (Connected Horizontal Stepper on Desktop / Vertical Timeline on Mobile) -->
-      <section id="pipeline" class="py-section px-page-margin border-t border-outline-variant fade-up">
-        <div class="max-w-7xl mx-auto flex flex-col gap-12">
-          <div class="flex flex-col gap-2 max-w-2xl">
-            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="pipeTitle" data-design-text-token="headline-lg">
-              مسار التنفيذ الفعلي
-            </h2>
-            <p class="font-body text-body-md text-outline" data-i18n="pipeSub" data-design-text-token="body-md">
-              أربع مراحل مترابطة تحوّل ملفاتك على الهاتف إلى تطبيق مثبّت أو موقع منشور.
-            </p>
-          </div>
-
-          <!-- Desktop Connected Horizontal Stepper -->
-          <div class="hidden lg:block relative">
-            <div dir="ltr" class="absolute top-6 left-12 right-12 h-0.5 bg-outline-variant z-0">
-              <svg class="w-full h-full overflow-visible" aria-hidden="true">
-                <line x1="0" y1="1" x2="100%" y2="1" stroke="#3DDC97" stroke-width="2" stroke-dasharray="6 6" class="animate-stepper"></line>
-              </svg>
-            </div>
-
-            <div class="grid grid-cols-4 gap-8 relative z-10">
-              <div class="flex flex-col gap-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-primary flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">upload_file</span>
-                  </div>
-                  <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">01</span>
-                </div>
-                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe1Title" data-design-text-token="title-lg">استيراد محلي</h3>
-                <p class="font-body text-body-md text-outline" data-i18n="pipe1Desc" data-design-text-token="body-md">قراءة أرشيف ZIP أو ملف HTML على الهاتف وتنظيف المجلدات المتداخلة.</p>
-              </div>
-
-              <div class="flex flex-col gap-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">commit</span>
-                  </div>
-                  <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">02</span>
-                </div>
-                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe2Title" data-design-text-token="title-lg">رفع ذري عبر API</h3>
-                <p class="font-body text-body-md text-outline" data-i18n="pipe2Desc" data-design-text-token="body-md">إنشاء Blobs و Tree و Commit واحدة مباشرةً عبر Git Data API.</p>
-              </div>
-
-              <div class="flex flex-col gap-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-secondary text-title-lg" aria-hidden="true">memory</span>
-                  </div>
-                  <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">03</span>
-                </div>
-                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe3Title" data-design-text-token="title-lg">بناء سحابي</h3>
-                <p class="font-body text-body-md text-outline" data-i18n="pipe3Desc" data-design-text-token="body-md">تشغيل Gradle أو Flutter أو Node.js على خوادم Ubuntu في GitHub Actions.</p>
-              </div>
-
-              <div class="flex flex-col gap-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-12 h-12 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">rocket_launch</span>
-                  </div>
-                  <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">04</span>
-                </div>
-                <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe4Title" data-design-text-token="title-lg">تسليم مباشر</h3>
-                <p class="font-body text-body-md text-outline" data-i18n="pipe4Desc" data-design-text-token="body-md">تثبيت APK موقّع، نشر في GitHub Releases، أو إطلاق موقع على github.io.</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Mobile/Tablet Vertical Timeline -->
-          <div class="lg:hidden flex flex-col gap-6 border-s-2 border-outline-variant ps-6 ms-4">
-            <div class="relative flex flex-col gap-1.5">
-              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">01</span>
-              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe1Title" data-design-text-token="title-lg">استيراد محلي</h3>
-              <p class="font-body text-body-md text-outline" data-i18n="pipe1Desc" data-design-text-token="body-md">قراءة أرشيف ZIP أو ملف HTML على الهاتف وتنظيف المجلدات المتداخلة.</p>
-            </div>
-            <div class="relative flex flex-col gap-1.5">
-              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">02</span>
-              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe2Title" data-design-text-token="title-lg">رفع ذري عبر API</h3>
-              <p class="font-body text-body-md text-outline" data-i18n="pipe2Desc" data-design-text-token="body-md">إنشاء Blobs و Tree و Commit واحدة مباشرةً عبر Git Data API.</p>
-            </div>
-            <div class="relative flex flex-col gap-1.5">
-              <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">03</span>
-              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe3Title" data-design-text-token="title-lg">بناء سحابي</h3>
-              <p class="font-body text-body-md text-outline" data-i18n="pipe3Desc" data-design-text-token="body-md">تشغيل Gradle أو Flutter أو Node.js على خوادم Ubuntu في GitHub Actions.</p>
-            </div>
-            <div class="relative flex flex-col gap-1.5">
-              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">04</span>
-              <h3 class="font-title text-title-lg text-on-surface" data-i18n="pipe4Title" data-design-text-token="title-lg">تسليم مباشر</h3>
-              <p class="font-body text-body-md text-outline" data-i18n="pipe4Desc" data-design-text-token="body-md">تثبيت APK موقّع، نشر في GitHub Releases، أو إطلاق موقع على github.io.</p>
+      <!-- 9. FINAL CTA BANNER -->
+      <section class="max-w-6xl mx-auto px-5 md:px-8 py-section-sm md:py-section-lg reveal-item">
+        <div class="relative overflow-hidden rounded-xl bg-gradient-to-br from-deep-purple/80 via-primary-container/80 to-surface-container border border-outline/50 p-8 md:p-14 text-center shadow-[0_0_64px_rgba(139,92,246,0.35)]">
+          <div class="relative z-10 max-w-2xl mx-auto flex flex-col items-center gap-6">
+            <h2 class="font-display text-headline-lg-mobile md:text-display-lg text-on-surface text-balance">Your next APK is one ZIP away.</h2>
+            <p class="font-body text-body-lg text-on-surface-variant text-pretty">Install BuildBox, connect your GitHub account, and ship signed Android builds straight from your phone.</p>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 w-full sm:w-auto pt-2">
+              <a href="https://github.com/mohmaedeslam00116/Buildbox/releases/latest" target="_blank" rel="noopener noreferrer" class="btn-shimmer relative overflow-hidden min-h-14 inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full bg-primary text-on-primary border border-outline/60 shadow-[0_0_32px_rgba(168,85,247,0.55)] hover:bg-electric-purple transition-colors duration-state-change">
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                <span class="font-label text-label-lg"><span class="whitespace-nowrap">Download APK</span></span>
+              </a>
+              <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noopener noreferrer" class="min-h-14 inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-void-black/60 text-on-surface border border-outline/40 hover:border-outline transition-colors duration-state-change">
+                <span class="font-label text-label-lg"><span class="whitespace-nowrap">View on GitHub</span></span>
+                <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+              </a>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 5. SIGNING / SECURITY -->
-      <section id="signing" class="py-section px-page-margin border-t border-outline-variant fade-up">
-        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div class="lg:col-span-6 rounded-lg overflow-hidden border border-outline-variant bg-surface-container-lowest">
-            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBXaCvNkfpEGsRYcS74mTeUlXTKCjYyQWjqqBtSLnoSf21vFQSpZ0VGhFdlk1cQqd329pXMAKE5gVaD6QQJ44CdLtYIulheQ4TnTWYjzof8YXBn-Dmyr_Rj1GQN7pckkPWSLRbxfIWBqZ12ayM7WIHW8Df4M-G8WIzEc0ZBo7vV6cobUn-hECvn1MW1fet47zdSx0mcBAxoSnZ0AD8I-YIpXrQRUrfuowvMxbHMdXn7f2gHuR0dmQ0" alt="BuildBox cryptographic keystore vault" class="w-full h-72 object-cover">
-          </div>
-
-          <div class="lg:col-span-6 flex flex-col gap-6">
-            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface text-balance" data-i18n="signTitle" data-design-text-token="headline-lg">
-              مفتاح توقيع واحد، معزول لكل حساب.
-            </h2>
-            <p class="font-body text-body-md text-outline text-pretty max-w-prose" data-i18n="signBody" data-design-text-token="body-md">
-              بدلاً من فقدان التوقيع عند كل بناء سحابي، يظل مفتاحك معزولاً بالكامل في حسابك الشخصي ولا يُحقن أبداً في المستودعات العامة، مع إمكانية نسخه بصيغة Base64 إلى GitHub Secrets بضغطة زر.
-            </p>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">
-                <span class="material-symbols-outlined text-title-md" aria-hidden="true">key</span>
-                <span>RSA-2048 PKCS12</span>
-              </span>
-              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">
-                <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">enhanced_encryption</span>
-                <span>AES-GCM token vault</span>
-              </span>
-              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">
-                <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">lock</span>
-                <span>private repo buildbox-signing-key</span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. SUPPORTED STACKS (All 4 cards at once, no filter) -->
-      <section id="stacks" class="py-section px-page-margin border-t border-outline-variant fade-up">
-        <div class="max-w-7xl mx-auto flex flex-col gap-8">
-          <div class="flex flex-col gap-2">
-            <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="stacksTitle" data-design-text-token="headline-lg">
-              البيئات المدعومة
-            </h2>
-            <p class="font-body text-body-md text-outline" data-i18n="stacksSub" data-design-text-token="body-md">
-              دعم متكامل لتطبيقات أندرويد الأصلية ومشاريع الويب الحديثة.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <span class="material-symbols-outlined text-primary text-headline-md" aria-hidden="true">android</span>
-                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Android Kotlin / Compose</h3>
-                </div>
-                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Mobile → APK</span>
-              </div>
-              <p class="font-body text-body-md text-outline" data-i18n="stack1Desc" data-design-text-token="body-md">
-                توقيع موحّد تلقائي مع رفع رقم الإصدار وتثبيت مباشر عبر FileProvider.
-              </p>
-            </article>
-
-            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <span class="material-symbols-outlined text-primary text-headline-md" aria-hidden="true">flutter_dash</span>
-                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Flutter</h3>
-                </div>
-                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">Mobile → APK</span>
-              </div>
-              <p class="font-body text-body-md text-outline" data-i18n="stack2Desc" data-design-text-token="body-md">
-                تحديث تلقائي لملف pubspec وبناء Gradle سحابي متكامل.
-              </p>
-            </article>
-
-            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <span class="material-symbols-outlined text-secondary text-headline-md" aria-hidden="true">deployed_code</span>
-                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">React / Vite / Node</h3>
-                </div>
-                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">Web → Pages</span>
-              </div>
-              <p class="font-body text-body-md text-outline" data-i18n="stack3Desc" data-design-text-token="body-md">
-                تثبيت التبعيات وبناء حزمة الإنتاج عبر Node 20 ونشرها على GitHub Pages.
-              </p>
-            </article>
-
-            <article class="h-full p-6 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-3">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <span class="material-symbols-outlined text-secondary text-headline-md" aria-hidden="true">html</span>
-                  <h3 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Static HTML</h3>
-                </div>
-                <span class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">Web → Pages</span>
-              </div>
-              <p class="font-body text-body-md text-outline" data-i18n="stack4Desc" data-design-text-token="body-md">
-                نشر فوري لملفات HTML/CSS/JS بدون تبعيات أو إعدادات مسبقة.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- 7. GET STARTED IN 3 STEPS -->
-      <section id="get-started" class="py-section px-page-margin border-t border-outline-variant fade-up">
-        <div class="max-w-7xl mx-auto flex flex-col gap-8">
-          <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="startTitle" data-design-text-token="headline-lg">
-            ابدأ في 3 خطوات
-          </h2>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div class="flex flex-col gap-2">
-              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">01</span>
-              <h3 class="font-title text-title-lg text-on-surface" data-i18n="start1Title" data-design-text-token="title-lg">تنزيل التطبيق</h3>
-              <p class="font-body text-body-md text-outline" data-i18n="start1Desc" data-design-text-token="body-md">ثبّت أحدث ملف APK مباشرةً على هاتفك الأندرويد وسجّل الدخول بحساب GitHub.</p>
-            </div>
-            <div class="flex flex-col gap-2">
-              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">02</span>
-              <h3 class="font-title text-title-lg text-on-surface" data-i18n="start2Title" data-design-text-token="title-lg">ارفع مشروعك</h3>
-              <p class="font-body text-body-md text-outline text-pretty" data-i18n="start2Desc" data-design-text-token="body-md">اختر ملف ZIP أو ملف HTML من مدير الملفات ليبدأ البناء السحابي فوراً.</p>
-            </div>
-            <div class="flex flex-col gap-2">
-              <span class="font-mono text-mono-sm text-primary" data-design-text-token="mono-sm">03</span>
-              <h3 class="font-title text-title-lg text-on-surface" data-i18n="start3Title" data-design-text-token="title-lg">استلم الـ APK</h3>
-              <p class="font-body text-body-md text-outline" data-i18n="start3Desc" data-design-text-token="body-md">ثبّت التطبيق الموقّع مباشرةً على جهازك أو افتح رابط موقعك المنشور.</p>
-            </div>
-          </div>
-
-          <div class="p-4 rounded-md bg-surface-container-low border border-outline-variant flex items-center gap-3">
-            <span class="material-symbols-outlined text-warning text-title-lg shrink-0" aria-hidden="true">info</span>
-            <p class="font-body text-body-md text-outline" data-i18n="unknownSourcesNote" data-design-text-token="body-md">
-              ملاحظة: قد يطلب نظام Android تفعيل خيار &#34;التثبيت من مصادر غير معروفة&#34; عند تثبيت الـ APK للمرة الأولى.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- 8. AI PROJECT PROMPT (4-line preview + expander + copy) -->
-      <section id="prompt" class="py-section px-page-margin border-t border-outline-variant fade-up">
-        <div class="max-w-7xl mx-auto flex flex-col gap-6">
-          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div class="flex flex-col gap-2">
-              <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="promptTitle" data-design-text-token="headline-lg">
-                برومبت تجهيز المشاريع
-              </h2>
-              <p class="font-body text-body-md text-outline" data-i18n="promptSub" data-design-text-token="body-md">
-                استخدمه مع أي نموذج ذكاء اصطناعي لإنتاج أرشيف ZIP متوافق مع BuildBox من المحاولة الأولى.
-              </p>
-            </div>
-
-            <button id="copy-prompt-btn" type="button" class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change self-start shrink-0">
-              <span id="copy-prompt-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">content_copy</span>
-              <span id="copy-prompt-label" class="font-label text-label-md" data-i18n="copy" data-design-text-token="label-md">نسخ البرومبت</span>
-            </button>
-          </div>
-
-          <div class="p-5 rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-4">
-            <div dir="auto" id="prompt-code-box" class="font-mono text-mono-md text-on-surface leading-relaxed line-clamp-4">
-              أنشئ مشروع Android (Kotlin + Jetpack Compose) كامل داخل ملف ZIP جاهز للبناء عبر GitHub Actions،
-              بحيث يحتوي في جذره على build.gradle.kts و settings.gradle.kts و .github/workflows/build.yml،
-              مع تشغيل gradle :app:assembleDebug ورفع الـ APK عبر actions/upload-artifact@v4.
-              تأكد من توافق إصدارات Gradle و Kotlin مع Java 21 على خوادم ubuntu-latest،
-              ولا تضع المشروع داخل مجلد فرعي إضافي. فكرة التطبيق: [اكتب فكرتك هنا].
-            </div>
-
-            <button id="prompt-expand-btn" type="button" class="inline-flex items-center gap-1.5 min-h-[44px] self-start font-label text-label-md text-primary hover:underline">
-              <span id="prompt-expand-label" data-i18n="showMore" data-design-text-token="label-md">عرض المزيد</span>
-              <span id="prompt-expand-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">expand_more</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 9. FAQ ACCORDION -->
-      <section id="faq" class="py-section px-page-margin border-t border-outline-variant fade-up">
-        <div class="max-w-4xl mx-auto flex flex-col gap-6">
-          <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="faqTitle" data-design-text-token="headline-lg">
-            الأسئلة الشائعة
-          </h2>
-
-          <div class="divide-y divide-outline-variant border-y border-outline-variant">
-            <div class="faq-item">
-              <button type="button" aria-expanded="true" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
-                <span class="font-title text-title-md text-on-surface" data-i18n="faq1Q" data-design-text-token="title-md">هل التطبيق مجاني؟</span>
-                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_less</span>
-              </button>
-              <div class="faq-panel pb-4">
-                <p class="font-body text-body-md text-outline" data-i18n="faq1A" data-design-text-token="body-md">نعم، BuildBox أداة مجانية ومفتوحة المصدر بالكامل تحت رخصة GNU GPL v3، وتعتمد على دقائق GitHub Actions المجانية في حسابك.</p>
-              </div>
-            </div>
-
-            <div class="faq-item">
-              <button type="button" aria-expanded="false" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
-                <span class="font-title text-title-md text-on-surface" data-i18n="faq2Q" data-design-text-token="title-md">هل رمز GitHub Token الخاص بي آمن؟</span>
-                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_more</span>
-              </button>
-              <div class="faq-panel pb-4 hidden">
-                <p class="font-body text-body-md text-outline" data-i18n="faq2A" data-design-text-token="body-md">يُشفَّر الرمز محلياً داخل جهازك باستخدام Android Keystore ولا يُرسَل إلى أي خادم وسيط، بل يتواصل مباشرةً مع GitHub API.</p>
-              </div>
-            </div>
-
-            <div class="faq-item">
-              <button type="button" aria-expanded="false" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
-                <span class="font-title text-title-md text-on-surface" data-i18n="faq3Q" data-design-text-token="title-md">هل يحتاج إلى حاسوب؟</span>
-                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_more</span>
-              </button>
-              <div class="faq-panel pb-4 hidden">
-                <p class="font-body text-body-md text-outline" data-i18n="faq3A" data-design-text-token="body-md">لا، تتم جميع خطوات الرفع، البناء السحابي، التوقيع، والتثبيت مباشرةً من هاتفك الأندرويد.</p>
-              </div>
-            </div>
-
-            <div class="faq-item">
-              <button type="button" aria-expanded="false" class="faq-trigger w-full min-h-[56px] py-4 flex items-center justify-between gap-4 text-start">
-                <span class="font-title text-title-md text-on-surface" data-i18n="faq4Q" data-design-text-token="title-md">ما المشاريع المدعومة؟</span>
-                <span class="material-symbols-outlined text-outline text-title-lg faq-icon" aria-hidden="true">expand_more</span>
-              </button>
-              <div class="faq-panel pb-4 hidden">
-                <p class="font-body text-body-md text-outline" data-i18n="faq4A" data-design-text-token="body-md">يدعم مشاريع Android (Kotlin/Compose) وFlutter لإنتاج APK، بالإضافة إلى React/Vite/Node وStatic HTML للنشر على GitHub Pages.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 10. FINAL CTA BAND -->
-      <section class="py-section px-page-margin border-t border-outline-variant bg-surface-container-lowest">
-        <div class="max-w-4xl mx-auto text-center flex flex-col items-center gap-6">
-          <h2 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface" data-i18n="ctaTitle" data-design-text-token="headline-lg">
-            جاهز لبناء تطبيقك القادم من هاتفك؟
-          </h2>
-          <div class="flex flex-wrap items-center justify-center gap-4">
-            <a href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-8 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change">
-              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
-              <span class="font-label text-label-lg" data-i18n="btnDownloadHero" data-design-text-token="label-lg">تنزيل أحدث إصدار APK</span>
-            </a>
-            <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:border-primary transition-colors duration-state-change">
-              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">code</span>
-              <span class="font-label text-label-lg" data-i18n="btnSource" data-design-text-token="label-lg">المصدر على GitHub</span>
-            </a>
-          </div>
-        </div>
-      </section>
     </main>
 
-    <!-- 11. FOOTER -->
-    <footer class="border-t border-outline-variant bg-surface">
-      <div class="max-w-7xl mx-auto px-page-margin py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <span class="font-mono text-mono-sm text-outline" data-i18n="footerLeft" data-design-text-token="mono-sm">
-          BuildBox · رخصة MIT مفتوحة المصدر
-        </span>
-        <div class="flex items-center gap-4">
-          <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noreferrer" class="font-mono text-mono-sm text-outline hover:text-primary transition-colors duration-state-change" data-design-text-token="mono-sm">
-            github.com/mohmaedeslam00116/Buildbox
-          </a>
-          <button id="footer-lang-toggle" type="button" class="min-h-[44px] px-3 rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface hover:border-primary">
-            <span id="footer-lang-label" data-design-text-token="mono-sm">EN</span>
-          </button>
+    <!-- 10. FOOTER (Includes extra bottom padding on mobile for sticky bar) -->
+    <footer class="relative z-10 border-t border-outline-variant/60 bg-surface-container-lowest/90 pt-10 pb-28 md:pb-12">
+      <div class="max-w-6xl mx-auto px-5 md:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+        <div class="flex flex-col gap-2">
+          <div class="inline-flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-DEFAULT bg-primary-container border border-outline/40 flex items-center justify-center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"></path>
+                <circle cx="12" cy="12" r="2.2" fill="#A855F7"></circle>
+              </svg>
+            </span>
+            <span class="font-headline text-title-md text-on-surface">BuildBox</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">MIT License · Open Source</span>
+          </div>
+          <p class="font-body text-body-md text-on-surface-variant">Made for developers who ship from anywhere.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-6 font-label text-label-lg text-on-surface-variant">
+          <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noopener noreferrer" class="min-h-[48px] inline-flex items-center hover:text-on-surface transition-colors">GitHub</a>
+          <a href="https://github.com/mohmaedeslam00116/Buildbox/releases" target="_blank" rel="noopener noreferrer" class="min-h-[48px] inline-flex items-center hover:text-on-surface transition-colors">Releases</a>
+          <a href="https://github.com/mohmaedeslam00116/Buildbox/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer" class="min-h-[48px] inline-flex items-center hover:text-on-surface transition-colors">Privacy Policy</a>
         </div>
       </div>
     </footer>
+
+    <!-- Sticky Bottom Action Bar on Mobile -->
+    <div class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-outline/30 bg-void-black/90 backdrop-blur-xl px-4 py-3 flex items-center gap-3">
+      <a href="https://github.com/mohmaedeslam00116/Buildbox/releases/latest" target="_blank" rel="noopener noreferrer" class="btn-shimmer relative overflow-hidden flex-1 min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-primary text-on-primary border border-outline/60 shadow-[0_0_24px_rgba(139,92,246,0.5)] font-label text-label-lg">
+        <svg class="inline-block shrink-0 w-[1em] h-[1em] text-[20px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span><span class="whitespace-nowrap">Download APK</span></span>
+        <span class="font-mono text-mono-sm opacity-90 tabular-nums">v2.4.1</span>
+      </a>
+      <a href="https://github.com/mohmaedeslam00116/Buildbox" target="_blank" rel="noopener noreferrer" aria-label="View BuildBox on GitHub" class="w-12 h-12 shrink-0 inline-flex items-center justify-center rounded-full bg-surface-container border border-outline/40 text-on-surface">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"></path>
+        </svg>
+      </a>
+    </div>
+
   </div>
 
   <script>
     (function () {
-      const SIMULATIONS = {
-        debug: {
-          cmd: '$ gradle :app:assembleDebug --no-daemon',
-          logs: [
-            { t: 'muted', text: '[00:00.12] Reading archive compose-app.zip (765 KB)' },
-            { t: 'muted', text: '[00:02.41] Injecting unified keystore -> .buildbox/debug.keystore' },
-            { t: 'muted', text: '[00:04.18] Pushing atomic Git tree (75 blobs) to main' },
-            { t: 'task', text: '[00:38.60] > Task :app:compileDebugKotlin' },
-            { t: 'task', text: '[00:44.12] > Task :app:packageDebug' },
-            { t: 'success', text: '[00:45.00] Artifact ready: app-debug.apk (14.2 MB) · SHA-256 verified' },
-          ],
-        },
-        release: {
-          cmd: '$ gradle :app:assembleRelease --no-daemon',
-          logs: [
-            { t: 'muted', text: '[00:00.10] Reading archive & bumping versionCode (+1)' },
-            { t: 'muted', text: '[00:01.35] Loading keystore from buildbox-signing-key' },
-            { t: 'task', text: '[00:34.80] > Task :app:compileReleaseKotlin' },
-            { t: 'task', text: '[00:41.15] > Task :app:validateSigningRelease' },
-            { t: 'success', text: '[00:47.05] Done. Signed release v2.0.24 live on GitHub Releases.' },
-          ],
-        },
-        pages: {
-          cmd: '$ actions/deploy-pages@v4',
-          logs: [
-            { t: 'muted', text: '[00:00.08] Detecting package.json (React + Vite + Tailwind)' },
-            { t: 'task', text: '[00:14.22] > Task npm install && npm run build' },
-            { t: 'task', text: '[00:21.05] > Task actions/upload-pages-artifact@v3' },
-            { t: 'success', text: '[00:27.40] Deployed -> https://mohmaedeslam00116.github.io/Buildbox/' },
-          ],
-        },
-      };
-
-      let currentMode = 'debug';
-      let currentLang = 'ar';
-      let hasAutoPlayed = false;
-      let simTimer = null;
-
-      const logsContainer = document.getElementById('sim-logs-container');
-      const cmdLine = document.getElementById('sim-cmd-line');
-      const statusChip = document.getElementById('sim-status-chip');
-      const statusIcon = document.getElementById('sim-status-icon');
-      const statusText = document.getElementById('sim-status-text');
-      const progressBar = document.getElementById('sim-progress-bar');
-
-      function renderSimLines(mode, count) {
-        const sim = SIMULATIONS[mode];
-        cmdLine.textContent = sim.cmd;
-        const lines = sim.logs.slice(0, count);
-        progressBar.style.width = Math.round((lines.length / sim.logs.length) * 100) + '%';
-        logsContainer.innerHTML = '';
-        lines.forEach(function (item) {
-          const row = document.createElement('div');
-          row.className = 'flex items-center gap-2 break-words';
-          if (item.t === 'success') {
-            row.className += ' text-primary';
-            row.innerHTML = '<span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">check_circle</span><span></span>';
-            row.querySelector('span:last-child').textContent = item.text;
-          } else if (item.t === 'task') {
-            row.className += ' text-secondary';
-            row.textContent = item.text;
+      // Mobile hamburger menu toggle
+      var menuBtn = document.getElementById('menu-toggle-btn');
+      var menuDrawer = document.getElementById('mobile-nav-drawer');
+      var menuIcon = document.getElementById('menu-icon');
+      if (menuBtn && menuDrawer && menuIcon) {
+        menuBtn.addEventListener('click', function () {
+          var isHidden = menuDrawer.hasAttribute('hidden');
+          if (isHidden) {
+            menuDrawer.removeAttribute('hidden');
+            menuBtn.setAttribute('aria-expanded', 'true');
+            menuIcon.textContent = 'close';
           } else {
-            row.className += ' text-outline';
-            row.textContent = item.text;
+            menuDrawer.setAttribute('hidden', '');
+            menuBtn.setAttribute('aria-expanded', 'false');
+            menuIcon.textContent = 'menu';
           }
-          logsContainer.appendChild(row);
+        });
+        var navLinks = menuDrawer.querySelectorAll('.mobile-nav-link');
+        navLinks.forEach(function (link) {
+          link.addEventListener('click', function () {
+            menuDrawer.setAttribute('hidden', '');
+            menuBtn.setAttribute('aria-expanded', 'false');
+            menuIcon.textContent = 'menu';
+          });
         });
       }
 
-      function runSimulation(mode) {
-        if (simTimer) clearInterval(simTimer);
-        currentMode = mode;
-        const sim = SIMULATIONS[mode];
-        let count = 0;
-        progressBar.style.width = '0%';
-        statusChip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-warning shrink-0';
-        statusIcon.textContent = 'pending';
-        statusText.textContent = 'RUNNING';
-
-        document.querySelectorAll('.sim-tab').forEach(function (tab) {
-          const active = tab.getAttribute('data-sim-mode') === mode;
-          tab.setAttribute('aria-selected', active ? 'true' : 'false');
-          tab.className = active
-            ? 'sim-tab min-h-[44px] px-4 rounded-full bg-primary text-on-primary transition-colors duration-state-change'
-            : 'sim-tab min-h-[44px] px-4 rounded-full text-outline hover:text-on-surface transition-colors duration-state-change';
-        });
-
-        renderSimLines(mode, 0);
-        simTimer = setInterval(function () {
-          count += 1;
-          renderSimLines(mode, count);
-          if (count >= sim.logs.length) {
-            clearInterval(simTimer);
-            simTimer = null;
-            statusChip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary shrink-0';
-            statusIcon.textContent = 'verified';
-            statusText.textContent = 'VERIFIED';
-          }
-        }, 300);
-      }
-
-      document.querySelectorAll('.sim-tab').forEach(function (tab) {
-        tab.addEventListener('click', function () {
-          runSimulation(tab.getAttribute('data-sim-mode'));
-        });
-      });
-
-      document.getElementById('sim-replay-btn').addEventListener('click', function () {
-        runSimulation(currentMode);
-      });
-
-      // Auto-play runner once when scrolled into view; fade-up observer
-      const runnerEl = document.getElementById('runner');
+      // Scroll-reveal observer
+      var revealItems = document.querySelectorAll('.reveal-item');
       if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver(function (entries) {
+        var io = new IntersectionObserver(function (entries) {
           entries.forEach(function (entry) {
             if (entry.isIntersecting) {
               entry.target.classList.add('is-visible');
-              if (entry.target === runnerEl && !hasAutoPlayed) {
-                hasAutoPlayed = true;
-                runSimulation('debug');
-              }
+              io.unobserve(entry.target);
             }
           });
-        }, { threshold: 0.15 });
-        document.querySelectorAll('.fade-up').forEach(function (el) { io.observe(el); });
+        }, { threshold: 0.08 });
+        revealItems.forEach(function (el) { io.observe(el); });
       } else {
-        document.querySelectorAll('.fade-up').forEach(function (el) { el.classList.add('is-visible'); });
-        runSimulation('debug');
-      }
-      // Show initial state in static render before scroll
-      renderSimLines('debug', SIMULATIONS.debug.logs.length);
-      statusChip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-mono text-mono-sm text-primary shrink-0';
-      statusIcon.textContent = 'verified';
-      statusText.textContent = 'VERIFIED';
-
-      // Prompt expander + copy
-      const promptBox = document.getElementById('prompt-code-box');
-      const expandBtn = document.getElementById('prompt-expand-btn');
-      const expandLabel = document.getElementById('prompt-expand-label');
-      const expandIcon = document.getElementById('prompt-expand-icon');
-      let expanded = false;
-
-      expandBtn.addEventListener('click', function () {
-        expanded = !expanded;
-        promptBox.classList.toggle('line-clamp-4', !expanded);
-        expandIcon.textContent = expanded ? 'expand_less' : 'expand_more';
-        expandLabel.textContent = expanded ? (currentLang === 'ar' ? 'عرض أقل' : 'Show less') : (currentLang === 'ar' ? 'عرض المزيد' : 'Show more');
-      });
-
-      const copyBtn = document.getElementById('copy-prompt-btn');
-      const copyIcon = document.getElementById('copy-prompt-icon');
-      const copyLabel = document.getElementById('copy-prompt-label');
-      copyBtn.addEventListener('click', function () {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(promptBox.textContent.trim()).catch(function () {});
-        }
-        copyIcon.textContent = 'check';
-        copyLabel.textContent = currentLang === 'ar' ? 'تم النسخ' : 'Copied';
-        setTimeout(function () {
-          copyIcon.textContent = 'content_copy';
-          copyLabel.textContent = currentLang === 'ar' ? 'نسخ البرومبت' : 'Copy Prompt';
-        }, 1800);
-      });
-
-      // FAQ Accordion
-      document.querySelectorAll('.faq-trigger').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const panel = btn.nextElementSibling;
-          const icon = btn.querySelector('.faq-icon');
-          const isOpen = btn.getAttribute('aria-expanded') === 'true';
-          btn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
-          panel.classList.toggle('hidden', isOpen);
-          icon.textContent = isOpen ? 'expand_more' : 'expand_less';
-        });
-      });
-
-      // EN / AR toggle
-      const EN_DICT = {
-        navStudio: 'Studio', navPipeline: 'Pipeline', navStacks: 'Stacks', navPrompt: 'Prompt',
-        btnDownloadShort: 'Get APK', btnDownloadHero: 'Download Latest APK', btnSource: 'Source on GitHub',
-        heroTitle: 'Compile, sign, and ship from your pocket.',
-        heroSub: 'Upload a project ZIP from your phone to GitHub, and let GitHub Actions build signed Android APKs or deploy GitHub Pages—with no PC.',
-        runnerTitle: 'Live Cloud Runner', runnerSub: 'Watch BuildBox push your code and execute GitHub Actions runners in real time.',
-        simReplay: 'Replay', pipeTitle: 'How every build executes', pipeSub: 'Four connected stages from your phone to a signed APK or live site.',
-        pipe1Title: 'Local Ingestion', pipe1Desc: 'Reads ZIP or HTML files on-device and cleans nested folders.',
-        pipe2Title: 'Atomic Git Push', pipe2Desc: 'Creates blobs, tree, and commit directly via Git Data API.',
-        pipe3Title: 'Cloud Runner', pipe3Desc: 'Runs Gradle, Flutter, or Node.js on Ubuntu GitHub Actions.',
-        pipe4Title: 'Direct Delivery', pipe4Desc: 'Installs signed APKs, publishes Releases, or deploys github.io.',
-        signTitle: 'One signing key, isolated per GitHub account.',
-        signBody: 'Instead of ephemeral runner keys breaking updates, your key stays isolated in your account and never touches public repos, with 1-tap Base64 export for GitHub Secrets.',
-        stacksTitle: 'Supported Stacks', stacksSub: 'Built for native Android apps and modern web projects.',
-        startTitle: 'Get started in 3 steps',
-        start1Title: 'Download the app', start1Desc: 'Install the latest APK on your Android phone and sign in with GitHub.',
-        start2Title: 'Upload your project', start2Desc: 'Pick a ZIP archive or HTML file to trigger the cloud build immediately.',
-        start3Title: 'Receive your APK', start3Desc: 'Install the signed APK directly or open your live GitHub Pages URL.',
-        unknownSourcesNote: 'Note: Android may ask you to enable "Install from unknown sources" on first install.',
-        promptTitle: 'AI Project Prompt', promptSub: 'Paste this into any AI model to generate a build-ready ZIP archive.',
-        copy: 'Copy Prompt', showMore: 'Show more', faqTitle: 'Frequently Asked Questions',
-        faq1Q: 'Is it free?', faq1A: 'Yes, BuildBox is 100% free and open-source under GNU GPL v3, using your GitHub Actions free minutes.',
-        faq2Q: 'Is my GitHub token safe?', faq2A: 'Your token is encrypted on-device with Android Keystore and communicates directly with the GitHub API.',
-        faq3Q: 'Does it need a PC?', faq3A: 'No. Upload, cloud compilation, signing, and installation all happen from your Android phone.',
-        faq4Q: 'Which projects are supported?', faq4A: 'Android (Kotlin/Compose) and Flutter for APKs, plus React/Vite/Node and Static HTML for GitHub Pages.',
-        phoneBuilding: 'Build & Signing Complete',
-        phoneInstall: 'Install',
-        stack1Desc: 'Unified auto-signing, version bump, and direct install via FileProvider.',
-        stack2Desc: 'Automatic pubspec version bump and full cloud Gradle APK build.',
-        stack3Desc: 'Installs dependencies, builds production bundles on Node 20, and deploys to GitHub Pages.',
-        stack4Desc: 'Instant zero-config deployment for static HTML, CSS, and JS files.',
-        ctaTitle: 'Ready to ship your next app from your phone?',
-        footerLeft: 'BuildBox · Open Source under GNU GPL v3',
-      };
-      const AR_CACHE = {};
-      document.querySelectorAll('[data-i18n]').forEach(function (el) {
-        AR_CACHE[el.getAttribute('data-i18n')] = el.textContent;
-      });
-
-      function toggleLang() {
-        currentLang = currentLang === 'ar' ? 'en' : 'ar';
-        document.documentElement.lang = currentLang;
-        document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
-        document.getElementById('lang-toggle-label').textContent = currentLang === 'ar' ? 'EN' : 'AR';
-        document.getElementById('footer-lang-label').textContent = currentLang === 'ar' ? 'EN' : 'AR';
-        document.querySelectorAll('[data-i18n]').forEach(function (el) {
-          const key = el.getAttribute('data-i18n');
-          el.textContent = currentLang === 'ar' ? AR_CACHE[key] : (EN_DICT[key] || AR_CACHE[key]);
-        });
-        if (expanded) {
-          expandLabel.textContent = currentLang === 'ar' ? 'عرض أقل' : 'Show less';
-        }
-      }
-      document.getElementById('lang-toggle').addEventListener('click', toggleLang);
-      document.getElementById('footer-lang-toggle').addEventListener('click', toggleLang);
-
-      // Mobile drawer toggle
-      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-      const mobileDrawer = document.getElementById('mobile-drawer');
-      const mobileMenuIcon = document.getElementById('mobile-menu-icon');
-      if (mobileMenuBtn && mobileDrawer) {
-        mobileMenuBtn.addEventListener('click', function () {
-          const isOpen = !mobileDrawer.classList.contains('hidden');
-          mobileDrawer.classList.toggle('hidden', isOpen);
-          mobileMenuBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
-          if (mobileMenuIcon) mobileMenuIcon.textContent = isOpen ? 'menu' : 'close';
-        });
-        document.querySelectorAll('.mobile-nav-link').forEach(function (link) {
-          link.addEventListener('click', function () {
-            mobileDrawer.classList.add('hidden');
-            mobileMenuBtn.setAttribute('aria-expanded', 'false');
-            if (mobileMenuIcon) mobileMenuIcon.textContent = 'menu';
-          });
-        });
+        revealItems.forEach(function (el) { el.classList.add('is-visible'); });
       }
 
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && mobileDrawer && !mobileDrawer.classList.contains('hidden')) {
-          mobileDrawer.classList.add('hidden');
-          if (mobileMenuBtn) mobileMenuBtn.setAttribute('aria-expanded', 'false');
-          if (mobileMenuIcon) mobileMenuIcon.textContent = 'menu';
-        }
-      });
+      // Glowing timeline spine fill on scroll
+      var timelineContainer = document.getElementById('timeline-container');
+      var timelineProgress = document.getElementById('timeline-progress');
+      function updateTimeline() {
+        if (!timelineContainer || !timelineProgress) return;
+        var rect = timelineContainer.getBoundingClientRect();
+        var vh = window.innerHeight || 800;
+        var total = rect.height - 32;
+        if (total <= 0) return;
+        var progress = Math.min(1, Math.max(0, (vh * 0.65 - rect.top) / rect.height));
+        timelineProgress.style.height = Math.round(progress * total) + 'px';
+      }
+      window.addEventListener('scroll', updateTimeline, { passive: true });
+      updateTimeline();
 
-      // Live GitHub Release version, APK size, & Repo Stars fetch
-      fetch('https://api.github.com/repos/mohmaedeslam00116/Buildbox/releases/latest')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (data) {
-          if (!data || !data.tag_name) return;
-          const verEl = document.getElementById('nav-version-text');
-          const phoneVerEl = document.getElementById('phone-version-text');
-          if (verEl) verEl.textContent = data.tag_name;
-          if (phoneVerEl) phoneVerEl.textContent = data.tag_name;
-          const apkAsset = Array.isArray(data.assets)
-            ? data.assets.find(function (a) { return a.name && a.name.toLowerCase().endsWith('.apk'); })
-            : null;
-          const heroMeta = document.getElementById('hero-release-meta');
-          if (heroMeta) {
-            const sizeMb = apkAsset && apkAsset.size ? (apkAsset.size / (1024 * 1024)).toFixed(1) + ' MB' : 'APK';
-            heroMeta.textContent = data.tag_name + ' · ' + sizeMb;
-          }
-          const targetUrl = (apkAsset && apkAsset.browser_download_url) || data.html_url;
-          if (targetUrl) {
-            document.querySelectorAll('a[href="https://github.com/mohmaedeslam00116/Buildbox/releases"]').forEach(function (a) {
-              a.href = targetUrl;
+      // Terminal typing/replay animation
+      var replayBtn = document.getElementById('replay-terminal-btn');
+      var terminalLogs = document.getElementById('terminal-logs');
+      function playTerminal() {
+        if (!terminalLogs) return;
+        var lines = terminalLogs.querySelectorAll('.term-line');
+        lines.forEach(function (line) { line.classList.remove('is-shown'); });
+        lines.forEach(function (line, idx) {
+          setTimeout(function () {
+            line.classList.add('is-shown');
+          }, idx * 280);
+        });
+      }
+      if (replayBtn) {
+        replayBtn.addEventListener('click', playTerminal);
+      }
+
+      // Optional live GitHub repo & release metadata hydration (with v2.4.1 fallback)
+      if (typeof fetch === 'function') {
+        fetch('https://api.github.com/repos/mohmaedeslam00116/Buildbox')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data || typeof data.stargazers_count !== 'number') return;
+            var stars = data.stargazers_count;
+            var formatted = stars >= 1000 ? (stars / 1000).toFixed(1) + 'k' : String(stars);
+            document.querySelectorAll('.js-github-stars').forEach(function (el) {
+              el.textContent = formatted + ' ★';
             });
-          }
-        })
-        .catch(function () {});
+            document.querySelectorAll('.js-github-stars-pill').forEach(function (el) {
+              el.textContent = stars.toLocaleString() + ' Stars';
+            });
+          })
+          .catch(function () {});
 
-      fetch('https://api.github.com/repos/mohmaedeslam00116/Buildbox')
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (repoData) {
-          if (!repoData || typeof repoData.stargazers_count !== 'number') return;
-          const starsEl = document.getElementById('hero-stars-meta');
-          if (starsEl) starsEl.textContent = 'GitHub Stars: ' + repoData.stargazers_count;
-        })
-        .catch(function () {});
+        fetch('https://api.github.com/repos/mohmaedeslam00116/Buildbox/releases/latest')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (rel) {
+            if (!rel || !rel.tag_name) return;
+            var tag = rel.tag_name;
+            var apkAsset = (rel.assets || []).find(function (a) { return a.name && a.name.endsWith('.apk'); });
+            var sizeMb = apkAsset && apkAsset.size ? Math.round(apkAsset.size / (1024 * 1024)) + ' MB' : '18 MB';
+            document.querySelectorAll('.js-live-version-badge').forEach(function (el) {
+              el.textContent = tag + ' · ' + sizeMb;
+            });
+            document.querySelectorAll('.js-live-tag-pill').forEach(function (el) {
+              el.textContent = 'Latest: ' + tag;
+            });
+            document.querySelectorAll('.js-live-size-pill').forEach(function (el) {
+              el.textContent = 'APK Size: ' + sizeMb;
+            });
+            document.querySelectorAll('.js-release-tag').forEach(function (el) {
+              el.textContent = tag;
+            });
+            if (apkAsset && apkAsset.browser_download_url) {
+              document.querySelectorAll('a[href="https://github.com/mohmaedeslam00116/Buildbox/releases/latest"]').forEach(function (a) {
+                a.href = apkAsset.browser_download_url;
+              });
+            }
+          })
+          .catch(function () {});
+      }
     })();
   </script>
 
