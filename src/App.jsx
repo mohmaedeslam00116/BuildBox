@@ -109,7 +109,7 @@ const DATA = {
     copied: 'نُسخ',
     promptText:
       'أنشئ مشروع Android (Kotlin + Jetpack Compose) كامل داخل ملف ZIP جاهز للبناء عبر GitHub Actions، بحيث يحتوي في جذره على build.gradle.kts و settings.gradle.kts و .github/workflows/build.yml مع تشغيل gradle :app:assembleDebug ورفع الـ APK عبر actions/upload-artifact@v4. فكرة التطبيق: [اكتب فكرتك هنا].',
-    footerLeft: 'BuildBox · رخصة MIT مفتوحة المصدر',
+    footerLeft: 'BuildBox · رخصة GPL-3.0 مفتوحة المصدر',
   },
   en: {
     dir: 'ltr',
@@ -163,7 +163,7 @@ const DATA = {
     copied: 'Copied',
     promptText:
       'Create a complete Android (Kotlin + Jetpack Compose) project inside a ZIP archive ready for GitHub Actions, with build.gradle.kts, settings.gradle.kts, and .github/workflows/build.yml at the root running gradle :app:assembleDebug and uploading the APK with actions/upload-artifact@v4. App idea: [Write your idea here].',
-    footerLeft: 'BuildBox · Open Source under MIT License',
+    footerLeft: 'BuildBox · Open Source under GPL-3.0 License',
   },
 }
 
@@ -341,7 +341,7 @@ export default function App() {
                   GitHub Stars: <strong className="text-zinc-200">{stars}</strong>
                 </span>
               )}
-              <span>License: <strong className="text-zinc-200">MIT</strong></span>
+              <span>License: <strong className="text-zinc-200">GPL-3.0</strong></span>
             </div>
           </div>
 
