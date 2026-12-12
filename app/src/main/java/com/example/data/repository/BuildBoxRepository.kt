@@ -2031,12 +2031,12 @@ class BuildBoxRepository(
             return
         }
         val contentsReadIdx = lines.indexOfFirst {
-            it.trim().matches(Regex("^contents:\s*read$"))
+            it.trim().matches(Regex("^contents:\\s*read$"))
         }
         if (contentsReadIdx != -1) {
-            lines[contentsReadIdx] = lines[contentsReadIdx].replace(Regex("contents:\s*read"), "contents: write")
+            lines[contentsReadIdx] = lines[contentsReadIdx].replace(Regex("contents:\\s*read"), "contents: write")
         } else if (lines.none { it.trim().startsWith("contents:") }) {
-            val indent = lines[permIdx].takeWhile { it == ' ' || it == '	' } + "  "
+            val indent = lines[permIdx].takeWhile { it == ' ' || it == '\t' } + "  "
             lines.add(permIdx + 1, "${indent}contents: write")
         }
     }
@@ -2044,8 +2044,7 @@ class BuildBoxRepository(
     private fun injectGitHubReleaseStep(yamlText: String): String {
         val lines = yamlText.lines().toMutableList()
         ensureContentsWritePermission(lines)
-        val normalizedYaml = lines.joinToString("
-")
+        val normalizedYaml = lines.joinToString("\n")
         if (normalizedYaml.contains("Publish APK to GitHub Releases")) {
             return normalizedYaml.replace(
                 "gh release create \"\$TAG\" \"\$APK_FILE\" --title \"BuildBox \$TAG\" --notes \"تم النشر تلقائياً عبر BuildBox\" || true",
