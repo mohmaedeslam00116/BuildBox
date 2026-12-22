@@ -189,7 +189,8 @@ data class GitTreeEntryDto(
     val path: String,
     val mode: String = "100644",
     val type: String = "blob",
-    val sha: String
+    val sha: String? = null,
+    val content: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -666,7 +667,15 @@ interface GitHubApiService {
                 redactHeader("Authorization")
                 redactHeader("Cookie")
             }
+            val dispatcher = okhttp3.Dispatcher().apply {
+                maxRequests = 32
+                maxRequestsPerHost = 12
+            }
+            val connectionPool = okhttp3.ConnectionPool(16, 5, TimeUnit.MINUTES)
             return OkHttpClient.Builder()
+                .dispatcher(dispatcher)
+                .connectionPool(connectionPool)
+                .retryOnConnectionFailure(true)
                 .addInterceptor { chain ->
                     val request = chain.request().newBuilder()
                         .header("Accept", "application/vnd.github+json")
@@ -676,9 +685,9 @@ interface GitHubApiService {
                     chain.proceed(request)
                 }
                 .addInterceptor(logging)
-                .connectTimeout(20, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
-                .writeTimeout(60, TimeUnit.SECONDS)
+                .connectTimeout(25, TimeUnit.SECONDS)
+                .readTimeout(120, TimeUnit.SECONDS)
+                .writeTimeout(180, TimeUnit.SECONDS)
                 .build()
         }
 

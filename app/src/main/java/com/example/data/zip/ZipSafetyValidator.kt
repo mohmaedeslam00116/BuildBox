@@ -10,9 +10,9 @@ import java.util.zip.ZipInputStream
  * zip bombs, duplicate normalized paths, and excessive memory allocation.
  */
 object ZipSafetyValidator {
-    const val DEFAULT_MAX_ENTRIES = 2500
-    const val DEFAULT_MAX_ENTRY_BYTES = 15L * 1024L * 1024L // 15 MB per file
-    const val DEFAULT_MAX_TOTAL_BYTES = 80L * 1024L * 1024L // 80 MB total uncompressed
+    const val DEFAULT_MAX_ENTRIES = 5000
+    const val DEFAULT_MAX_ENTRY_BYTES = 50L * 1024L * 1024L // 50 MB per file (matches GitHub REST API practical limit)
+    const val DEFAULT_MAX_TOTAL_BYTES = 250L * 1024L * 1024L // 250 MB total uncompressed
     const val DEFAULT_MAX_PATH_LENGTH = 512
     const val DEFAULT_MAX_PATH_DEPTH = 24
     const val DEFAULT_MAX_COMPRESSION_RATIO = 100L
@@ -209,7 +209,7 @@ object ZipSafetyValidator {
         entry: ZipEntry,
         limits: Limits
     ): Long? {
-        val buffer = ByteArray(8192)
+        val buffer = ByteArray(65536)
         var entryTotal = 0L
         while (true) {
             val read = zis.read(buffer)
@@ -231,7 +231,7 @@ object ZipSafetyValidator {
         limits: Limits
     ): ByteArray? {
         val baos = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
+        val buffer = ByteArray(65536)
         var entryTotal = 0L
         while (true) {
             val read = zis.read(buffer)

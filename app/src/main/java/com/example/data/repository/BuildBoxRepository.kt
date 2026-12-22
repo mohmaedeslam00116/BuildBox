@@ -50,7 +50,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
@@ -488,38 +495,16 @@ class BuildBoxRepository(
                 }
             }
 
-            val entries = mutableListOf<GitTreeEntryDto>()
-            val totalFiles = filesToUpload.size
-            var uploadedCount = 0
-            for ((path, bytes) in filesToUpload) {
-                uploadedCount++
-                if (uploadedCount == 1 || uploadedCount % 5 == 0 || uploadedCount == totalFiles) {
-                    onStepProgress("جاري رفع الملفات ($uploadedCount / $totalFiles)...")
-                }
-                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                val blobResp = gitHubApi.createBlob(
-                    authHeader = auth,
-                    owner = owner,
-                    repo = repo,
-                    body = CreateBlobRequestDto(content = b64, encoding = "base64")
-                )
-                if (!blobResp.isSuccessful) {
-                    throw IllegalStateException("فشل رفع الملف $path (${blobResp.code()})")
-                }
-                val blobSha = blobResp.body()?.sha
-                    ?: throw IllegalStateException("لم يُرجع GitHub معرف الملف $path")
-                entries.add(GitTreeEntryDto(path = path, sha = blobSha))
-            }
-
-            onStepProgress("جاري إنشاء حزمة التغييرات (Commit) وتشغيل البناء...")
-            val treeResp = gitHubApi.createTree(
-                authHeader = auth,
+            val newTreeSha = uploadFilesFastAndCreateTree(
+                auth = auth,
                 owner = owner,
                 repo = repo,
-                body = CreateTreeRequestDto(baseTree = baseTreeSha, tree = entries)
+                baseTreeSha = baseTreeSha,
+                filesToUpload = filesToUpload,
+                progressPrefix = "جاري رفع الملفات بسرعة",
+                onStepProgress = onStepProgress
             )
-            val newTreeSha = treeResp.body()?.sha
-                ?: throw IllegalStateException("فشل إنشاء شجرة الملفات (${treeResp.code()})")
+            onStepProgress("جاري إنشاء حزمة التغييرات (Commit) وتشغيل البناء...")
 
             val commitResp = gitHubApi.createCommit(
                 authHeader = auth,
@@ -1064,24 +1049,16 @@ class BuildBoxRepository(
                 }
             }
 
-            val entries = mutableListOf<GitTreeEntryDto>()
-            val totalFiles = filesToUpload.size
-            var uploadedCount = 0
-            for ((path, bytes) in filesToUpload) {
-                uploadedCount++
-                if (uploadedCount == 1 || uploadedCount % 5 == 0 || uploadedCount == totalFiles) {
-                    onStepProgress("جاري رفع التحديثات ($uploadedCount / $totalFiles)...")
-                }
-                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                val blobResp = gitHubApi.createBlob(auth, owner, repo, CreateBlobRequestDto(content = b64, encoding = "base64"))
-                val blobSha = blobResp.body()?.sha
-                    ?: throw IllegalStateException("فشل رفع الملف $path (${blobResp.code()})")
-                entries.add(GitTreeEntryDto(path = path, sha = blobSha))
-            }
-
+            val newTreeSha = uploadFilesFastAndCreateTree(
+                auth = auth,
+                owner = owner,
+                repo = repo,
+                baseTreeSha = baseTreeSha,
+                filesToUpload = filesToUpload,
+                progressPrefix = "جاري رفع التحديثات بسرعة",
+                onStepProgress = onStepProgress
+            )
             onStepProgress("جاري حفظ التحديث وتشغيل البناء...")
-            val newTreeSha = gitHubApi.createTree(auth, owner, repo, CreateTreeRequestDto(baseTree = baseTreeSha, tree = entries)).body()?.sha
-                ?: throw IllegalStateException("فشل إنشاء شجرة التحديث")
             val newCommitSha = gitHubApi.createCommit(
                 auth, owner, repo,
                 CreateCommitRequestDto(
@@ -2899,36 +2876,16 @@ class BuildBoxRepository(
                 }
             }
 
-            val entries = mutableListOf<GitTreeEntryDto>()
-            val totalFiles = filesToUpload.size
-            var uploadedCount = 0
-            for ((path, bytes) in filesToUpload) {
-                uploadedCount++
-                if (uploadedCount == 1 || uploadedCount % 5 == 0 || uploadedCount == totalFiles) {
-                    onStepProgress("جاري رفع ملفات الموقع ($uploadedCount / $totalFiles)...")
-                }
-                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                val blobResp = gitHubApi.createBlob(
-                    authHeader = auth,
-                    owner = owner,
-                    repo = repo,
-                    body = CreateBlobRequestDto(content = b64, encoding = "base64")
-                )
-                if (!blobResp.isSuccessful) {
-                    throw IllegalStateException("فشل رفع الملف $path (${blobResp.code()})")
-                }
-                val blobSha = blobResp.body()?.sha ?: throw IllegalStateException("لم يرجع GitHub معرف الملف $path")
-                entries.add(GitTreeEntryDto(path = path, sha = blobSha))
-            }
-
-            onStepProgress("جاري حفظ ملفات الموقع في الفرع $targetBranch...")
-            val treeResp = gitHubApi.createTree(
-                authHeader = auth,
+            val newTreeSha = uploadFilesFastAndCreateTree(
+                auth = auth,
                 owner = owner,
                 repo = repo,
-                body = CreateTreeRequestDto(baseTree = useBaseTree, tree = entries)
+                baseTreeSha = useBaseTree,
+                filesToUpload = filesToUpload,
+                progressPrefix = "جاري رفع ملفات الموقع بسرعة",
+                onStepProgress = onStepProgress
             )
-            val newTreeSha = treeResp.body()?.sha ?: throw IllegalStateException("فشل إنشاء شجرة الملفات")
+            onStepProgress("جاري حفظ ملفات الموقع في الفرع $targetBranch...")
 
             val commitResp = gitHubApi.createCommit(
                 authHeader = auth,
@@ -3278,6 +3235,191 @@ $buildBlock
                 createdNew = putResp.code() == 201
             )
         }
+    }
+
+
+    private fun computeGitBlobSha1(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        val header = "blob ${bytes.size}\u0000".toByteArray(Charsets.UTF_8)
+        digest.update(header)
+        digest.update(bytes)
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun isInlineTextCandidate(path: String, bytes: ByteArray): Boolean {
+        if (bytes.size > 64 * 1024) return false // inline text files <= 64 KB
+        val ext = path.substringAfterLast('.', "").lowercase()
+        val textExts = setOf(
+            "kt", "kts", "java", "xml", "yml", "yaml", "json", "md", "txt",
+            "gradle", "properties", "pro", "dart", "js", "ts", "jsx", "tsx",
+            "html", "css", "svg", "sh", "py", "gitignore", "gitattributes",
+            "toml", "cfg", "ini", "csv", "sql", "c", "h", "cpp", "hpp"
+        )
+        val fileName = path.substringAfterLast('/').lowercase()
+        if (ext !in textExts && fileName !in setOf("dockerfile", "makefile", "license", "readme", "procfile")) {
+            return false
+        }
+        // Quick binary/null-byte guard
+        for (i in bytes.indices) {
+            if (bytes[i] == 0.toByte()) return false
+        }
+        return true
+    }
+
+    /**
+     * High-speed Git Data uploader:
+     * 1) Skips unchanged files via local Git Blob SHA-1 diff against baseTreeSha.
+     * 2) Inlines small UTF-8 text files (<= 64 KB) directly inside createTree (saves hundreds of HTTP calls).
+     * 3) Uploads binary/large blobs concurrently (up to 8 parallel requests) with exponential-backoff retries.
+     * 4) Chunks massive tree creation requests safely (<= 400 entries per call).
+     */
+    private suspend fun uploadFilesFastAndCreateTree(
+        auth: String,
+        owner: String,
+        repo: String,
+        baseTreeSha: String?,
+        filesToUpload: Map<String, ByteArray>,
+        progressPrefix: String,
+        onStepProgress: (String) -> Unit
+    ): String {
+        // Step 1: Fetch existing tree SHA map to skip unchanged files
+        val existingShaMap: Map<String, String> = if (!baseTreeSha.isNullOrBlank()) {
+            onStepProgress("جاري مقارنة الملفات لتخطّي غير المتغيرة...")
+            runCatching {
+                val resp = gitHubApi.getGitTreeRecursive(auth, owner, repo, baseTreeSha, recursive = 1)
+                if (resp.isSuccessful && resp.body()?.truncated != true) {
+                    resp.body()?.tree.orEmpty()
+                        .filter { it.type == "blob" && it.path.isNotBlank() && it.sha.isNotBlank() }
+                        .associate { it.path to it.sha }
+                } else {
+                    emptyMap()
+                }
+            }.getOrDefault(emptyMap())
+        } else {
+            emptyMap()
+        }
+
+        // Step 2: Classify files into skipped, inline text, or blob upload
+        val inlineEntries = mutableListOf<GitTreeEntryDto>()
+        val blobQueue = mutableListOf<Pair<String, ByteArray>>()
+        var skippedCount = 0
+
+        for ((path, bytes) in filesToUpload) {
+            if (bytes.size > 50L * 1024L * 1024L) {
+                throw IllegalStateException(
+                    "الملف '$path' حجمه يتجاوز 50 MB (حد GitHub REST API). يُنصح برفعه عبر GitHub Releases."
+                )
+            }
+            if (existingShaMap.isNotEmpty()) {
+                val localSha = computeGitBlobSha1(bytes)
+                if (existingShaMap[path] == localSha) {
+                    skippedCount++
+                    continue
+                }
+            }
+            if (isInlineTextCandidate(path, bytes)) {
+                inlineEntries.add(
+                    GitTreeEntryDto(
+                        path = path,
+                        mode = "100644",
+                        type = "blob",
+                        sha = null,
+                        content = bytes.toString(Charsets.UTF_8)
+                    )
+                )
+            } else {
+                blobQueue.add(path to bytes)
+            }
+        }
+
+        val allEntries = mutableListOf<GitTreeEntryDto>()
+        allEntries.addAll(inlineEntries)
+
+        // Step 3: Parallel bounded upload for remaining binary/large files
+        if (blobQueue.isNotEmpty()) {
+            val semaphore = Semaphore(8)
+            val totalBlobs = blobQueue.size
+            val doneCounter = AtomicInteger(0)
+            onStepProgress("$progressPrefix (0 / $totalBlobs — تخطّي $skippedCount بدون تغيير)...")
+
+            val uploadedEntries = coroutineScope {
+                blobQueue.map { (path, bytes) ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                            var lastError: Exception? = null
+                            var blobSha: String? = null
+                            for (attempt in 0 until 4) {
+                                try {
+                                    val blobResp = gitHubApi.createBlob(
+                                        authHeader = auth,
+                                        owner = owner,
+                                        repo = repo,
+                                        body = CreateBlobRequestDto(content = b64, encoding = "base64")
+                                    )
+                                    if (blobResp.isSuccessful) {
+                                        blobSha = blobResp.body()?.sha?.takeIf { it.isNotBlank() }
+                                        if (blobSha != null) break
+                                    } else {
+                                        val code = blobResp.code()
+                                        if (code == 429 || code in 500..599) {
+                                            val backoffMs = 800L * (1L shl attempt)
+                                            delay(backoffMs)
+                                        } else {
+                                            throw IllegalStateException("فشل رفع الملف $path ($code)")
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    lastError = e
+                                    if (attempt < 3) {
+                                        delay(800L * (1L shl attempt))
+                                    }
+                                }
+                            }
+                            val finalSha = blobSha
+                                ?: throw IllegalStateException(
+                                    lastError?.message ?: "فشل رفع الملف $path بعد عدة محاولات."
+                                )
+                            val count = doneCounter.incrementAndGet()
+                            if (count == 1 || count % 5 == 0 || count == totalBlobs) {
+                                onStepProgress("$progressPrefix ($count / $totalBlobs)...")
+                            }
+                            GitTreeEntryDto(path = path, mode = "100644", type = "blob", sha = finalSha)
+                        }
+                    }
+                }.awaitAll()
+            }
+            allEntries.addAll(uploadedEntries)
+        } else {
+            onStepProgress("تم تجهيز ${inlineEntries.size} ملف نصي (تخطّي $skippedCount بدون تغيير)...")
+        }
+
+        // If nothing changed at all and we already have a base tree, reuse it immediately
+        if (allEntries.isEmpty() && !baseTreeSha.isNullOrBlank()) {
+            return baseTreeSha
+        }
+
+        // Step 4: Create tree in safe chunks so huge projects never overflow JSON body limits
+        var currentBaseTree = baseTreeSha
+        val chunkSize = 400
+        val chunks = allEntries.chunked(chunkSize)
+        for ((idx, chunk) in chunks.withIndex()) {
+            if (chunks.size > 1) {
+                onStepProgress("جاري حفظ شجرة الملفات (${idx + 1} / ${chunks.size})...")
+            }
+            val treeResp = gitHubApi.createTree(
+                authHeader = auth,
+                owner = owner,
+                repo = repo,
+                body = CreateTreeRequestDto(baseTree = currentBaseTree, tree = chunk)
+            )
+            if (!treeResp.isSuccessful) {
+                throw IllegalStateException("فشل إنشاء شجرة الملفات (${treeResp.code()})")
+            }
+            currentBaseTree = treeResp.body()?.sha
+                ?: throw IllegalStateException("لم يُرجع GitHub معرف شجرة الملفات")
+        }
+        return currentBaseTree ?: throw IllegalStateException("فشل إنشاء شجرة الملفات")
     }
 
 }
