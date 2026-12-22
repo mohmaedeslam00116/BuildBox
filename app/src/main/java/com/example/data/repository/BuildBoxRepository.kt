@@ -578,7 +578,7 @@ class BuildBoxRepository(
                 errorHeadline = null,
                 errorDetail = null,
                 errorSuggestion = null,
-                logsText = "[00:01] تم إنشاء المستودع ${createdRepo.fullName} ورفع $totalFiles ملفاً.\n[00:02] تم تشغيل Workflow: .github/workflows/$activeWorkflowFileName\n[00:03] بانتظار خادم GitHub Actions...",
+                logsText = "[00:01] تم إنشاء المستودع ${createdRepo.fullName} ورفع ${filesToUpload.size} ملفاً.\n[00:02] تم تشغيل Workflow: .github/workflows/$activeWorkflowFileName\n[00:03] بانتظار خادم GitHub Actions...",
                 startedAtMillis = System.currentTimeMillis(),
                 finishedAtMillis = null,
                 iconKey = project.iconKey
@@ -1123,7 +1123,7 @@ class BuildBoxRepository(
                 errorHeadline = null,
                 errorDetail = null,
                 errorSuggestion = null,
-                logsText = "[00:01] تم رفع $totalFiles ملفاً محدثاً إلى ${project.repoFullName}\n[00:02] بانتظار خادم GitHub Actions...",
+                logsText = "[00:01] تم رفع ${filesToUpload.size} ملفاً محدثاً إلى ${project.repoFullName}\n[00:02] بانتظار خادم GitHub Actions...",
                 startedAtMillis = System.currentTimeMillis(),
                 finishedAtMillis = null,
                 iconKey = project.iconKey
